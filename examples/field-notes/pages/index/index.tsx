@@ -26,16 +26,16 @@ export default function FieldNotes() {
     } finally { setScanning(false) }
   }
   return <Screen title="项目手记" caption="看最近的更新，随手记下一个编号。">
-    <Group title="最近更新">
+    <Group title="最近更新" variant="list" action={
+      <Action busy={busy} secondary onPress={reload}>{busy ? '正在刷新…' : error ? '重试' : '刷新更新'}</Action>}>
       {data?.map(row => <Entry key={row.sha} title={row.commit.message.split('\n')[0]} note={row.sha.slice(0, 7)} />)}
-      {!data?.length && <Entry title={error || (busy ? '正在获取更新…' : '还没有提交记录')} />}
-      {!!data?.length && error && <Entry title={error} />}
-      <Action busy={busy} onPress={reload}>{busy ? '正在刷新…' : error ? '重试' : '刷新更新'}</Action>
+      {!data?.length && <Entry tone={error ? 'error' : busy ? 'loading' : 'info'} title={error || (busy ? '正在获取更新…' : '还没有提交记录')} />}
+      {!!data?.length && error && <Entry tone="error" title={error} />}
     </Group>
     <Group title="采集编号">
       <ManualInput value={code} onChange={setCode} label="可扫码，也可手动输入" />
-      {notice && <Entry title={notice} />}
-      <Action busy={scanning} secondary onPress={scan}>{scanning ? '正在扫码…' : '扫码填入'}</Action>
+      <Action busy={scanning} onPress={scan}>{scanning ? '正在扫码…' : '扫码填入'}</Action>
+      {notice && <Entry tone="info" title={notice} />}
     </Group>
   </Screen>
 }

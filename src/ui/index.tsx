@@ -1,33 +1,47 @@
-import type { PropsWithChildren } from 'react'
+import { useState, type PropsWithChildren, type ReactNode } from 'react'
 import { Button, Input, Text, View } from '@tarojs/components'
 import '../theme/tokens.css'
 import './theme.css'
 
 type WithTitle = PropsWithChildren<{ title: string }>
-/** 页面标题、内容区和通用视觉变量：<Screen title="项目手记">…</Screen>。 */
+/** 共享页面骨架；品牌和业务标题各保留一层，不做装饰性大卡片。 */
 export function Screen({ title, caption, brand = 'SINDRE MOBILE', children }: WithTitle & { caption: string; brand?: string }) {
   return <View className="sm-page"><View className="sm-shell">
     <View className="sm-signature"><View className="sm-mark" /><Text>{brand}</Text></View>
-    <Text className="sm-title">{title}</Text><Text className="sm-caption">{caption}</Text>{children}
+    {process.env.TARO_ENV === 'h5' ? <h1 className="sm-title">{title}</h1> : <Text className="sm-title">{title}</Text>}
+    <Text className="sm-caption">{caption}</Text>{children}
   </View></View>
 }
-/** 内容分区：<Group title="最近更新">…</Group>。 */
-export function Group({ title, children }: WithTitle) {
-  return <View className="sm-group"><Text className="sm-label">{title}</Text>{children}</View>
+/** 分区标题旁可放低强调的工具动作；list 预留内容高度，panel 突出输入或操作。 */
+export function Group({ title, children, action, variant = 'panel' }: WithTitle & { action?: ReactNode; variant?: 'panel' | 'list' }) {
+  return <View className={'sm-group sm-group-' + variant}><View className="sm-group-head">
+    {process.env.TARO_ENV === 'h5' ? <h2 className="sm-label">{title}</h2> : <Text className="sm-label">{title}</Text>}
+    {action}</View><View className="sm-group-body">{children}</View></View>
 }
-/** 紧凑列表行：<Entry title="改进网络" note="刚刚" />。 */
-export function Entry({ title, note }: { title: string; note?: string }) {
+/** 普通行的说明与主标题分列；可选 tone 用于空、忙、错误及降级等状态。 */
+export function Entry({ title, note, tone }: { title: string; note?: string; tone?: 'info' | 'loading' | 'error' }) {
+  if (tone) {
+    const className = 'sm-status sm-status-' + tone
+    return process.env.TARO_ENV === 'h5' ? <div className={className} role="status" aria-live="polite">{title}</div> :
+      <View className={className}><Text>{title}</Text></View>
+  }
   return <View className="sm-entry"><Text className="sm-entry-title">{title}</Text>{note && <Text className="sm-note">{note}</Text>}</View>
 }
-/** <Action onPress={refresh}>刷新</Action>；busy 同步禁用，避免重复请求。 */
+/** 主操作与辅助操作复用 44px 触区；仅原生命中后执行，不在按下时抢发动作。 */
 export function Action({ children, onPress, busy = false, secondary = false }: PropsWithChildren<{
   onPress: () => void; busy?: boolean; secondary?: boolean
 }>) {
-  const className = 'sm-action' + (secondary ? ' sm-secondary' : '')
-  // Taro 的 H5 自定义按钮不提供原生键盘语义；预览端使用真正的按钮。
-  if (process.env.TARO_ENV === 'h5') return <button type="button" className={className}
-    disabled={busy} aria-busy={busy} onClick={onPress}>{children}</button>
-  return <Button className={className} hoverClass="sm-pressed"
+  const [pressed, setPressed] = useState(false)
+  const className = 'sm-action' + (secondary ? ' sm-secondary' : '') + (busy ? ' sm-busy' : '') + (!busy && pressed ? ' sm-pressed' : '')
+  // 触屏浏览器不会稳定保持 :active；失去捕获、滑动取消、失焦都要立即复位。
+  if (process.env.TARO_ENV === 'h5') return <button type="button" className={className} disabled={busy} aria-busy={busy}
+    onPointerDown={e => { if (e.isPrimary && e.button === 0) setPressed(true) }}
+    onTouchStart={() => setPressed(true)} onTouchEnd={() => setPressed(false)} onTouchCancel={() => setPressed(false)}
+    onPointerUp={() => setPressed(false)} onPointerCancel={() => setPressed(false)} onPointerLeave={() => setPressed(false)}
+    onLostPointerCapture={() => setPressed(false)} onBlur={() => setPressed(false)}
+    onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') setPressed(true) }}
+    onKeyUp={() => setPressed(false)} onClick={onPress}>{children}</button>
+  return <Button className={className} hoverClass="sm-pressed" hoverStartTime={0} hoverStayTime={90}
     disabled={busy} aria-busy={busy} onClick={onPress}>{children}</Button>
 }
 /** <ManualInput value={value} onChange={setValue} label="编号" />。 */
