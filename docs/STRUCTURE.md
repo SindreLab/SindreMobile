@@ -1,0 +1,48 @@
+# 目录结构规范
+
+按功能组织，统一公开入口，平台差异内部适配。初期单包，按需导入；不提前创建空目录或拆分大量包。
+
+```text
+src/
+  ui/ (basic, layout, form, navigation, feedback, display, overlay)
+  theme/ (tokens, presets, typography, icons, provider)
+  animation/
+  gesture/
+  app/
+  graphics/ (canvas, svg, image, chart, three)
+  media/ (audio, video, stream)
+  hardware/ (camera, bluetooth, wifi, nfc, usb, sensor, location, haptics, biometric, device)
+  network/ (http, websocket, sse, webrtc, mqtt, tcp, udp, transfer)
+  storage/
+  auth/
+  system/
+  ai/
+  utils/
+  platform/
+  index.ts
+cli/
+templates/
+examples/
+showcase/
+tests/
+docs/
+scripts/
+.github/workflows/
+AGENTS.md
+README.md
+package.json
+tsconfig.json
+bun.lock
+```
+
+## 模块规则
+功能模块拥有自身的平台实现及测试，platform 仅提供共用平台检测与适配基础，不集中堆积业务实现。模块公开 index.ts，内部实现不对外暴露。支持根入口与按需子路径导入，避免根入口加载全部原生依赖。平台文件后缀及构建解析规则在 P0 实测后确定。
+
+## 视觉系统
+theme/tokens 统一颜色、字体、间距、圆角、阴影、材质、动效；presets 提供 Modern、Premium、Studio 候选主题。UI 消费统一设计变量，支持局部覆盖。showcase 为组件展示、真实截图与交互验收应用。
+
+## 应用开发
+cli 管理创建、调试、环境检查、一键编译；templates 保存可运行模板；examples 包含不超过 50 行手写业务代码的基础应用及专业示例。tests 包含单元、集成、构建、视觉回归和真机验收。
+
+## 边界
+auth 管理身份认证，network 负责通信并接入认证，不重复实现；media 管理播放录制，hardware 管理设备访问；app 管理应用壳与路由。禁止循环依赖、无意义转发层、提前抽象。目录按实际需求创建。Taro 及具体平台适配方式仍待验证。
