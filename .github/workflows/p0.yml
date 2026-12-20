@@ -17,3 +17,12 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck && bun run test && bun test
       - run: bun run build weapp && bun run build h5
+      - name: Real Chromium H5 gate (development-only)
+        working-directory: qa
+        run: |
+          bun install --frozen-lockfile
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(command -v google-chrome || command -v chromium || true)"
+          if [ -z "$PLAYWRIGHT_CHROMIUM_EXECUTABLE" ]; then
+            node node_modules/playwright-core/cli.js install --only-shell chromium
+          fi
+          bun run browser

@@ -1,0 +1,7 @@
+{
+  "name": "sindremobile-browser-qa",
+  "private": true,
+  "type": "module",
+  "scripts": { "browser": "node browser.mjs" },
+  "devDependencies": { "playwright-core": "1.66.1" }
+}
