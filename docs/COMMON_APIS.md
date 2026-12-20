@@ -30,3 +30,9 @@ P0 优先验证扫码、Wi-Fi 检测、BLE 搜索连接及权限拒绝/不支持
 - flashlight.on()/off()；sensor.getAcceleration()/getGyroscope()/getCompass()/getLight()/getProximity()/getPressure()/getSteps()；device.getBattery()；screen.setBrightness(value)；usb.scan()/connect(deviceId)。持续传感器采样提供可取消订阅，自动释放资源。
 - 扩展考察振动、屏幕方向、距离、温湿度、磁场、深度相机、LiDAR、UWB、外部串口及医疗设备 SDK；按硬件与系统开放能力验证，不默认宣称支持。
 - 录音列入高频 P0 验证、P1 交付；红外及特殊硬件按真实设备需求验证，缺失能力仍可编译，运行时统一警告。权限拒绝、设备缺失、取消和执行失败必须区分。
+
+## 系统服务与跨平台生命周期（拟议 API）
+- alarm.set(time, options)/cancel(id)/getAll()：应用管理的闹钟，支持重复、时区、取消及能力报告；区分系统闹钟、精确后台提醒、普通通知和前台计时，不能将通知冒充闹钟。
+- timer.countdown(seconds)/start()；notification.schedule(options)/show(message)；calendar.add(event)；contacts.getAll()/add(contact)；background.schedule(task)；screen.keepAwake()；share.text(text)；system.openSettings()；network.getStatus()；app.getVersion()/checkUpdate()。
+- Android 精确闹钟、后台执行及通知受系统版本、权限和电池策略限制；iOS 按系统版本验证 AlarmKit、通知及后台能力；微信小程序不假设具有系统闹钟或持续后台执行能力。替代方案须明确说明可靠性和行为差异，未经用户授权不得擅自订阅消息。
+- 计时器基于目标时间恢复显示，不依赖后台 JS 持续运行。测试前后台切换、进程退出、重启、时区变化、权限撤销、重复提醒与取消；无法保证触发时明确警告，不伪造成功。
