@@ -40,3 +40,13 @@ P0 优先验证扫码、Wi-Fi 检测、BLE 搜索连接及权限拒绝/不支持
 ## 辅助自动化与主动授权引导（拟议 API）
 automation.tap/doubleTap/longPress/swipe/scroll/back/home/screenshot/find/tapText/input/openApp/isEnabled/enable：区分应用内部操作与系统级辅助操作。Android 在用户明确开启辅助服务且符合系统及分发政策时适配；iOS 和微信小程序不假设支持跨应用自动化。截图等能力独立检查授权。自动化须由用户明确授权和控制，提供可见运行状态、停止机制，不自动点击系统授权确认、不绕过安全限制。
 permission.request(name)/ensure(name)/getStatus(name)/openSettings(name)/requestAll(names)：默认检查能力与授权状态，优先调用系统授权弹窗；需要手动开启时解释用途并提供直达对应设置的按钮，无法直达则打开应用设置或提供操作指引。返回应用时自动重新检测，授权成功后在适当情况下恢复原操作；拒绝或取消不循环弹窗。区分未授权、永久拒绝、系统限制、设备缺失。只请求当前任务必要权限，不擅自开启权限。
+
+## 综合能力扩展（候选 API）
+- 应用基础：state.set、router.push、app.onError、logger.info、i18n.setLanguage、theme.set、app.checkUpdate/getCrashReport/openLink/openApp。
+- 文件数据：file.pick/read/zip/unzip/preview、pdf.open、db.query、secureStorage.set、storage.backup/restore、sync.start、download.resume。
+- 图像智能：ocr.scan、document.scan、image.crop/compress/removeBackground/annotate、qrcode.generate、vision.detectFace/detect、screen.record。
+- 语音 AI：speech.recognize/speak/listen、audio.denoise、ai.chat/stream/vision/infer/run/downloadModel。
+- 设备互联：lan.scan/discover/sendFile、network.check、tcp.connect、udp.send、mqtt.connect、bluetooth.write、serial.connect、server.start、p2p.connect、remote.connect；后期评估 SindreLink 集成。
+- 系统集成：widget、overlay、pip、shortcut、share、intent、keyboard、display、cast、printer、health、map、payment、purchase。按平台授权、政策及设备能力验证，不承诺全部支持。
+- 完整业务组件：登录注册、扫码配网与设备连接、文件管理、AI 对话、设置中心、设备监控；默认精致主题、完整交互状态、单行或极简调用。
+- 统一基础设施：生命周期、资源释放、任务取消/超时/进度/重试、权限、兼容性、性能、安全存储、视觉回归、硬件模拟、原生 SDK 插件。模拟结果必须标识，不替代真机验收。以上名称为候选，避免重复接口和依赖。
