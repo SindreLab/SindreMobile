@@ -50,3 +50,5 @@ permission.request(name)/ensure(name)/getStatus(name)/openSettings(name)/request
 - 系统集成：widget、overlay、pip、shortcut、share、intent、keyboard、display、cast、printer、health、map、payment、purchase。按平台授权、政策及设备能力验证，不承诺全部支持。
 - 完整业务组件：登录注册、扫码配网与设备连接、文件管理、AI 对话、设置中心、设备监控；默认精致主题、完整交互状态、单行或极简调用。
 - 统一基础设施：生命周期、资源释放、任务取消/超时/进度/重试、权限、兼容性、性能、安全存储、视觉回归、硬件模拟、原生 SDK 插件。模拟结果必须标识，不替代真机验收。以上名称为候选，避免重复接口和依赖。
+
+端侧 AI 优先采用 MediaPipe Tasks，统一单次识别、实时跟踪、可视化组件与自动模型管理；具体 API、平台适配、性能及验收规范以 [AI.md](AI.md) 为准。先验证原生桥接与三端降级，再按需实现，LiteRT/LiteRT-LM 后续扩展。
