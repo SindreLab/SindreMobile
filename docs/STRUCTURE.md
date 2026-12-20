@@ -61,3 +61,5 @@ src/automation/ 管理应用内及平台允许的系统级自动化，按需划�
 
 ## 综合能力目录扩展
 按实际需求在 src/ 增加 state/、i18n/、vision/、speech/、sync/、plugins/；文件、数据库及安全存储归 storage/，局域网、P2P、串口等按通信与硬件职责归 network/ 或 hardware/，系统集成归 system/，完整业务组件归 ui/ 或 app/ 对应模块。复用已有模块，禁止重复实现。CLI 扩展环境、兼容性、权限、图标、启动页、测试、性能、签名和发布工具。
+
+端侧 AI 优先采用 MediaPipe Tasks，统一单次识别、实时跟踪、可视化组件与自动模型管理；具体 API、平台适配、性能及验收规范以 [AI.md](AI.md) 为准。先验证原生桥接与三端降级，再按需实现，LiteRT/LiteRT-LM 后续扩展。
