@@ -52,3 +52,15 @@ await bluetooth.connect(deviceId);
 ```
 声明式组件直接接收资源，例如 ThreeViewer 的 src 属性；不要求使用者手动创建渲染器、场景和相机。交互权限和资源生命周期仍遵守平台约束。
 
+## 应用创建与构建 CLI（拟议）
+提供统一 CLI，隐藏非必要的构建细节，支持默认模板、主题、路由、平台配置和依赖检查。
+```sh
+bunx sindremobile create MyApp
+cd MyApp
+bun run dev
+bun run build android
+bun run build ios
+bun run build weapp
+bun run build all
+```
+命令为设计目标，尚未实现。build all 应检查各平台环境，报告各平台独立结果，不得静默跳过失败。iOS 原生编译需要符合要求的 macOS/Xcode 环境或远程构建节点；发布签名及微信审核仍遵守平台要求。支持 doctor 环境检查、清晰错误提示、构建产物目录及可选高级配置。
