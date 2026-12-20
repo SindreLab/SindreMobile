@@ -58,3 +58,5 @@
 设备互联以中国大陆可用、离线优先、通用标准、简单稳定为原则；局域网文件传输、近距离分享、聊天为核心验收场景。优先标准局域网通信及 LocalSend 兼容，Google Nearby Connections 仅可选，跨网复用 SindreLink；禁止核心功能依赖 GMS 或境外服务。统一 API、组件、平台降级及验收详见 [docs/CONNECT.md](docs/CONNECT.md)。
 
 应用管理与安全：支持平台允许的应用查询、跳转、分享、安装引导、自身应用锁、生物识别、安全存储及文件加密；系统权限不可绕过，能力不足统一提示且不影响编译。复用已有模块，详细 API 与验收见 [docs/APP_SECURITY.md](docs/APP_SECURITY.md)。
+
+地图与定位优先中国大陆可用的系统定位及高德地图可选适配，支持外部地图启动、导航、地点搜索、位置选择、坐标系管理和权限引导；多端受限时统一警告。详见 [docs/MAP_LOCATION.md](docs/MAP_LOCATION.md)。
