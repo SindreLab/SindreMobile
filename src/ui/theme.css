@@ -17,7 +17,7 @@
 .sm-secondary { color: var(--sm-accent); background: transparent; border-color: var(--sm-line); }
 .sm-action:active,.sm-pressed { transform: translateY(1px) scale(.988); }
 .sm-action[disabled] { color: var(--sm-muted); background: var(--sm-paper); border-color: var(--sm-line); opacity: .85; }
-.sm-input-wrap { margin-top: var(--sm-s2); }
-.sm-input { display: block; box-sizing: border-box; min-height: 44px; padding: 0 12px; font-size: 16px; color: var(--sm-ink); border: 1px solid var(--sm-line); border-radius: 7px; background: var(--sm-paper); }
+.sm-input-wrap { display: block; margin-top: var(--sm-s2); }
+.sm-input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; font-size: 16px; color: var(--sm-ink); border: 1px solid var(--sm-line); border-radius: 7px; background: var(--sm-paper); }
 .sm-action:focus-visible,.sm-input:focus-within { outline: 3px solid var(--sm-focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .sm-action { transition: none; } .sm-action:active,.sm-pressed { transform: none; } }

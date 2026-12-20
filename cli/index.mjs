@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
+import { inspectToolchains } from './doctor.mjs'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, join, relative, resolve } from 'node:path'
@@ -73,8 +74,17 @@ try {
   if (rest.length || !['create','doctor','dev','build'].includes(action)) throw Error('用法：create <新目录> | doctor | dev [h5|weapp] | build <weapp|h5|android|ios|all>')
   if (action === 'create') createProject(arg)
   else if (action === 'doctor') {
-    console.log('Node ' + process.version)
-    try { console.log('Taro CLI: ' + taroPath()) } catch { console.log('Taro CLI: 未安装') }
+    if (arg && arg !== '--json') throw Error('用法：doctor [--json]')
+    let taro
+    try { taro = require('@tarojs/cli/package.json').version } catch {}
+    const info = inspectToolchains({ taro })
+    if (arg === '--json') { console.log(JSON.stringify(info, null, 2)); process.exit(0) }
+    const yn = v => v ? '已发现' : '未发现'
+    console.log('Node ' + info.node + '；Bun 命令 ' + yn(info.bun) + '；Taro ' + (info.taro || '未安装'))
+    console.log('Android：SDK 平台 ' + info.android.platforms.length + ' 个，build-tools ' + info.android.buildTools.length + ' 套，adb ' + yn(info.android.adb))
+    console.log('iOS：' + (info.ios.hostOS ? 'macOS，xcodebuild ' + yn(info.ios.xcodebuild) : '此主机非 macOS'))
+    console.log('微信开发者工具 CLI：' + yn(info.weapp.devtools) + '；可用 WECHAT_DEVTOOLS_CLI 指定实际位置。')
+    console.log('这是工具探测，不代表原生宿主、签名、微信权限或真机通过。')
     for (const [p,n] of Object.entries(hostNote)) console.log(p + ': ' + n)
   } else if (action === 'dev') {
     const platform = arg || 'h5'

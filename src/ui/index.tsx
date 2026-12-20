@@ -23,11 +23,18 @@ export function Entry({ title, note }: { title: string; note?: string }) {
 export function Action({ children, onPress, busy = false, secondary = false }: PropsWithChildren<{
   onPress: () => void; busy?: boolean; secondary?: boolean
 }>) {
-  return <Button className={'sm-action' + (secondary ? ' sm-secondary' : '')} hoverClass="sm-pressed"
+  const className = 'sm-action' + (secondary ? ' sm-secondary' : '')
+  // Taro 的 H5 自定义按钮不提供原生键盘语义；预览端使用真正的按钮。
+  if (process.env.TARO_ENV === 'h5') return <button type="button" className={className}
+    disabled={busy} aria-busy={busy} onClick={onPress}>{children}</button>
+  return <Button className={className} hoverClass="sm-pressed"
     disabled={busy} aria-busy={busy} onClick={onPress}>{children}</Button>
 }
 /** <ManualInput value={value} onChange={setValue} label="编号" />。 */
 export function ManualInput({ value, onChange, label }: { value: string; onChange: (s: string) => void; label: string }) {
+  if (process.env.TARO_ENV === 'h5') return <label className="sm-input-wrap">
+    <span className="sm-input-label">{label}</span><input className="sm-input" value={value} maxLength={256}
+      placeholder="输入编号" onChange={e => onChange(e.currentTarget.value)} /></label>
   return <View className="sm-input-wrap"><Text className="sm-input-label">{label}</Text>
     <Input className="sm-input" maxlength={256} value={value} ariaLabel={label}
       placeholder="输入编号" onInput={e => onChange(e.detail.value)} /></View>
