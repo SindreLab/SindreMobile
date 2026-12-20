@@ -31,7 +31,7 @@ bun run check:hosts
 - Linux / Node 24.24.0 / Bun 1.3.14，原生实验目录的 JS 依赖约 383 MiB，未安装 Android SDK、Xcode、CocoaPods。H5/小程序的依赖及构建未作改动。
 - Android：Metro 611 模块，6.69 秒（有缓存的一次样本），Hermes 字节码 1,223,644 B；iOS：613 模块，8.33 秒，1,219,708 B。不是下载大小或手机启动耗时。
 - 两端的 sourcemap 中均找到了 Git 页面 `a5ff1191` 对应的同一份 41 行源码，并与磁盘源码逐字节匹配；原生 UI/网络/扫码适配来源也逐字节匹配。两个包均未捎带 Taro 运行时。
-- 首轮从官方随包模板生成 Android Gradle 工程与 iOS Xcode project/Podfile；随后 Android debug APK 已通过下方独立验收。iOS 仅生成过工程和 JS 包，未编译 App。两端皆无手机安装或交互成绩。
+- 首轮从官方随包模板生成 Android Gradle 工程与 iOS Xcode project/Podfile；随后 Android debug APK 已通过下方独立验收。iOS 仅生成工程和 JS 包，标准 macOS 实验在依赖预检未通过，未进入 App 编译。两端皆无手机安装或交互成绩。
 - 上述体积、时间是这一候选的单次记录，不是推荐门槛。可重跑 `check:bundles` 查看本次字节数与散列。
 
 ## 是否采用
@@ -57,11 +57,13 @@ bash android-debug-check.sh ndk && bash android-debug-check.sh project
 bash android-debug-check.sh apk
 ```
 
-### iOS Simulator（独立限时验证；未启动 App）
+### iOS Simulator（预检未通过，未开始编译）
 
 [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/) 要求 Xcode 26.4+；[标准 macOS 26 镜像](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md) 的 20261207 清单有 Xcode 26.6、CocoaPods 1.17.0 和 iOS Simulator SDK。已[复核](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md)镜像为 arm64/M1、Ruby 3.4.13、CocoaPods 1.17.0，满足[官方 Gem 要求](https://rubygems.org/gems/cocoapods/versions/1.17.0)。仅在已装这些工具的 macOS 上从本目录运行；`SCHEME` 按生成的 workspace 列出的实际应用 scheme 设置。[一次性 CI](../../.github/workflows/p0-ios-simulator-once.yml) 只使用公有仓免费的 `macos-26` 标准规格，最多 45 分钟；核对硬件/工具、磁盘和六个公开链接，只编译通用 iOS Simulator 的 Debug `.app`，不启动设备，不接证书，不生成或上传 IPA。`xcodebuild` 成功也不算真机交互通过。
 
 官方 RN 0.88.2 和 Hermes 260318099.0.5 的 core、dependencies、Hermes 三件各有 debug/release 两档。独立 HEAD 验证六档合计 **261,743,897 B（249.62 MiB）**，CI 先逐项复核尺寸。Expo 的冻结 npm 依赖内已含 11 个模块预编译包（44,104,710 B），不另装 Xcode、SDK、Ruby 或 CocoaPods。其余 Pods 元数据、依赖和编译临时容量另计；前置检查至少 12 GiB 可用空间。
+**实测没有生成 `.app`。** [标准 macOS 作业](https://github.com/SindreYang/SindreMobile/actions/runs/50643602729/job/156269094715)（`f8cef4b`）成功核对工具与约 96 GiB 可用空间；但该 runner 对公开 RN core Debug 的元数据探测未取得可用的长度，最后一个端点返回 HTTP 403。此前的公开 Windows 网络上这六个 URL 实际均返回 HTTP 200。不能据此判定 CocoaPods 本身失败，或断言文件不存在；项目依赖安装、Xcode 编译、启动和签名步骤均未执行，CI 未上传 artifact。没有自动重跑或改用私有镜像。下面是工具准备齐全的 Apple 主机上的复现方法。
+
 ```sh
 bun install --frozen-lockfile
 CI=1 EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 node node_modules/expo/bin/cli prebuild --platform ios --no-install --template "$PWD/node_modules/expo/template.tgz"
