@@ -35,3 +35,20 @@ await client.download('/models/crown.stl', { onProgress });
 
 ## 安全
 最小权限、HTTPS、敏感凭据安全存储、日志脱敏；医疗数据不进入普通日志和测试样例。平台权限不足时明确提示，禁止绕过系统限制。
+
+## API 易用性设计（强制）
+以人的任务为入口：获取数据、播放音频、查看模型、连接设备，而非管理内部对象。采用合理默认值、自动初始化、自动清理及可选配置。一次全局配置可以复用，不要求每次调用重复配置。简单 API 与高级扩展共存，不强制业务依赖复杂抽象。
+
+拟议调用示例（尚未实现，最终命名需与 SindreJS 对齐）：
+```ts
+await http.get('/orders');
+await http.post('/orders', data);
+await audio.play(url);
+await video.play(url);
+await camera.takePhoto();
+await haptics.light();
+await storage.set('theme', 'dark');
+await bluetooth.connect(deviceId);
+```
+声明式组件直接接收资源，例如 ThreeViewer 的 src 属性；不要求使用者手动创建渲染器、场景和相机。交互权限和资源生命周期仍遵守平台约束。
+
