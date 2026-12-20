@@ -1,0 +1,10 @@
+page, :root {
+  --sm-paper: #f5f5ee; --sm-panel: #fffef9; --sm-ink: #192f29; --sm-muted: #52645e;
+  --sm-line: #d0d8ce; --sm-accent: #175841; --sm-on-accent: #fff; --sm-focus: #186fb2;
+  --sm-radius: 14px; --sm-s1: 8px; --sm-s2: 16px; --sm-s3: 24px;
+  --sm-press: 110ms;
+}
+@media (prefers-color-scheme: dark) {
+  page, :root { --sm-paper: #101a16; --sm-panel: #17251f; --sm-ink: #eaf5e9; --sm-muted: #b2c4b8;
+    --sm-line: #384c40; --sm-accent: #aad9ac; --sm-on-accent: #112c1c; --sm-focus: #a7d5ff; }
+}

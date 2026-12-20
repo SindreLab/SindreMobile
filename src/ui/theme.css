@@ -1,0 +1,23 @@
+.sm-page { min-height: 100vh; box-sizing: border-box; background: var(--sm-paper); color: var(--sm-ink);
+  padding: var(--sm-s3) var(--sm-s2) calc(32px + env(safe-area-inset-bottom, 0px)); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+.sm-shell { width: 100%; max-width: 520px; margin: 0 auto; }
+.sm-signature { display: flex; align-items: center; color: var(--sm-accent); gap: 8px; font-size: 12px; letter-spacing: 1.7px; font-weight: 700; }
+.sm-mark { width: 10px; height: 10px; border-radius: 2px; transform: rotate(45deg); background: var(--sm-accent); }
+.sm-title,.sm-caption,.sm-label,.sm-entry-title,.sm-note,.sm-input-label { display: block; }
+.sm-title { margin: 20px 0 6px; font-size: 32px; line-height: 1.3; font-weight: 720; letter-spacing: -1px; }
+.sm-caption,.sm-note,.sm-input-label { color: var(--sm-muted); font-size: 14px; line-height: 1.5; }
+.sm-group { margin-top: var(--sm-s3); padding: var(--sm-s2); border-radius: var(--sm-radius); border: 1px solid var(--sm-line); background: var(--sm-panel); }
+.sm-label { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+.sm-entry { padding: 12px 0; border-bottom: 1px solid var(--sm-line); }
+.sm-entry-title { font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.sm-action { width: 100%; box-sizing: border-box; margin: var(--sm-s2) 0 0; padding: 0 16px; min-height: 46px; line-height: 46px;
+  font-size: 16px; font-weight: 650; color: var(--sm-on-accent); border: 1px solid transparent;
+  border-radius: 9px; background: var(--sm-accent); transition: transform var(--sm-press), opacity var(--sm-press); }
+.sm-action::after { border: 0; }
+.sm-secondary { color: var(--sm-accent); background: transparent; border-color: var(--sm-line); }
+.sm-action:active,.sm-pressed { transform: translateY(1px) scale(.988); }
+.sm-action[disabled] { color: var(--sm-muted); background: var(--sm-paper); border-color: var(--sm-line); opacity: .85; }
+.sm-input-wrap { margin-top: var(--sm-s2); }
+.sm-input { display: block; box-sizing: border-box; min-height: 44px; padding: 0 12px; font-size: 16px; color: var(--sm-ink); border: 1px solid var(--sm-line); border-radius: 7px; background: var(--sm-paper); }
+.sm-action:focus-visible,.sm-input:focus-within { outline: 3px solid var(--sm-focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .sm-action { transition: none; } .sm-action:active,.sm-pressed { transform: none; } }

@@ -1,6 +1,6 @@
 # SindreMobile
 
-面向 Android、iOS、微信小程序的移动应用开发基础库。独立于 SindreJS（Web）和 SindrePy（算法及后端）。当前处于规划阶段，尚未实现功能。
+面向 Android、iOS、微信小程序的移动应用开发基础库。独立于 SindreJS（Web）和 SindrePy（算法及后端）。当前处于 P0 技术验证。首个可运行切片是「项目手记」：从同一份业务源码请求公开项目动态、刷新、扫码或手输编号。详见 [运行示例及平台实测矩阵](docs/P0.md)；尚未达到三端正式发布条件。
 
 - [长期规划](docs/ROADMAP.md)
 - [架构与技术选型](docs/ARCHITECTURE.md)
