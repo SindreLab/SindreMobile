@@ -55,3 +55,6 @@ hardware/ 按实际实现增加 infrared/、flashlight/、screen/，sensor/ 管�
 
 ## 系统服务扩展
 system/ 按需增加 alarm/、timer/、notification/、calendar/、contacts/、background/、settings/；app/ 管理版本、更新和生命周期；复用统一权限、能力检测及警告机制。
+
+## 辅助自动化与权限
+src/automation/ 管理应用内及平台允许的系统级自动化，按需划分 gesture、element、screen、service；src/system/permission/ 为唯一权限管理入口，统一授权引导、设置跳转、前后台恢复检测及警告；UI 复用统一主题。
