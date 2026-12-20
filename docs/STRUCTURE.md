@@ -58,3 +58,6 @@ system/ 按需增加 alarm/、timer/、notification/、calendar/、contacts/、b
 
 ## 辅助自动化与权限
 src/automation/ 管理应用内及平台允许的系统级自动化，按需划分 gesture、element、screen、service；src/system/permission/ 为唯一权限管理入口，统一授权引导、设置跳转、前后台恢复检测及警告；UI 复用统一主题。
+
+## 综合能力目录扩展
+按实际需求在 src/ 增加 state/、i18n/、vision/、speech/、sync/、plugins/；文件、数据库及安全存储归 storage/，局域网、P2P、串口等按通信与硬件职责归 network/ 或 hardware/，系统集成归 system/，完整业务组件归 ui/ 或 app/ 对应模块。复用已有模块，禁止重复实现。CLI 扩展环境、兼容性、权限、图标、启动页、测试、性能、签名和发布工具。
