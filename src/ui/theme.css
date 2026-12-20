@@ -14,7 +14,7 @@
 .sm-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10PX; }
 .sm-label { min-width: 0; margin: 0; font-size: 19PX; line-height: 1.35; letter-spacing: -.35PX; font-weight: 720; }
 .sm-group-list .sm-group-head { border-bottom: 1PX solid var(--sm-line); }
-.sm-group-list .sm-group-body { box-sizing: border-box; min-height: 159PX; }
+.sm-group-list .sm-group-body { display: flex; flex-direction: column; box-sizing: border-box; min-height: 159PX; }
 .sm-entry { display: flex; align-items: baseline; gap: 10PX; box-sizing: border-box; min-height: 51PX; padding: 12PX 0; border-bottom: 1PX solid var(--sm-line); }
 .sm-entry-title { flex: 1; min-width: 0; font-size: 16PX; line-height: 1.45; font-weight: 530; overflow-wrap: anywhere; word-break: break-word; }
 .sm-note { flex: none; color: var(--sm-muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13PX; line-height: 1.4; letter-spacing: .1PX; }

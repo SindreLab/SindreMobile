@@ -38,19 +38,25 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port)
   const loading = page.getByRole('button', {name:'正在刷新…'})
   await loading.waitFor(); assert.ok(await loading.isDisabled()); assert.equal(await loading.getAttribute('aria-busy'),'true')
-  const groupY = async () => (await page.getByRole('heading',{name:'采集编号'}).boundingBox()).y
+  // Compare layout in the same local coordinate space, before focus/scroll from later manual-input tests.
+  const groupY = () => page.getByRole('heading',{name:'采集编号'}).evaluate(el =>
+    el.getBoundingClientRect().top - el.closest('.sm-shell').getBoundingClientRect().top)
   const baseline = await groupY()
+  async function assertStable(phase) {
+    const actual = await groupY()
+    assert.ok(Math.abs(actual-baseline) <= 8, `${phase}: input offset ${baseline.toFixed(1)} → ${actual.toFixed(1)} CSS px`)
+  }
   await page.getByRole('heading',{level:1,name:'项目手记'}).waitFor()
   await page.getByRole('status').filter({hasText:'正在获取更新…'}).waitFor()
   release()
   const retry = page.getByRole('button',{name:'重试'})
-  await retry.waitFor(); assert.equal(calls,1)
+  await retry.waitFor(); await assertStable('503'); assert.equal(calls,1)
   await page.keyboard.press('Tab'); assert.ok(await retry.evaluate(el => el === document.activeElement))
   await page.keyboard.press('Enter')
   await Promise.race([secondRequest,page.waitForTimeout(10000).then(() => { throw Error('键盘重试没有发出第二次请求') })])
   await loading.waitFor(); releaseMalformed(); await retry.waitFor()
   await retry.click()
-  await page.getByText('浏览器回归记录',{exact:true}).waitFor()
+  await page.getByText('浏览器回归记录',{exact:true}).waitFor(); await assertStable('已加载')
   assert.equal(calls,3,'首请求 + 每次显式重试各一次')
   const refresh = page.getByRole('button',{name:'刷新更新'})
   await refresh.focus(); await page.keyboard.press('Tab')
@@ -62,7 +68,6 @@ try {
   await page.keyboard.press('Space')
   await page.getByText('此平台暂不支持扫码，可手动输入编号。',{exact:true}).waitFor()
   assert.equal(await input.inputValue(),'QA-204'); assert.ok(await refresh.isEnabled())
-  assert.ok(Math.abs((await groupY()) - baseline) <= 8,'短列表、忙以及错误状态不应让输入区跳动')
   assert.ok(await page.getByRole('status').filter({hasText:'此平台暂不支持扫码，可手动输入编号。'}).isVisible())
   for (const colorScheme of ['light','dark']) {
     await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
