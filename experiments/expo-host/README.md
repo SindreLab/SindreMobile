@@ -37,3 +37,33 @@ bun run check:hosts
 ## 是否采用
 
 只把本实验作为选型证据。接受这一路线前需要消除 Metro 的实验性传输别名，将平台选择正式归位到 SDK 适配层；在真实 Android/iOS 上拿到同一示例的可重现安装与交互证据，再决定是否接入主 CLI。目前根目录的原生状态仍是“未构建”，不会把 JS 字节码当安装包。
+
+## Android debug 验证边界
+
+以 [RN 0.88.2 的版本清单](https://github.com/facebook/react-native/blob/v0.88.2/packages/react-native/gradle/libs.versions.toml) 为准：构建平台 API 37、Build Tools 37.0.0、NDK **27.1.12297006**；Expo 随包模板的 wrapper 是 Gradle **9.4.1**，与 [AGP 9.2 / JDK 17 要求](https://developer.android.com/build/releases/agp-9-2-0-release-notes) 一致。不要把 runner 默认 NDK 27.3 当作 27.1。
+
+[官方 Ubuntu 22.04 镜像](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2204-Readme.md) 有 API 37、Build Tools 37、JDK 17 和 CMake 3.22.1，但没有对应 NDK。[r27b 官方表](https://github.com/android/ndk/releases/tag/r27b) 的 Linux 压缩包是 **663,976,775 B**；解包占用另计。[公有仓标准 Ubuntu 配额](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 为免费 4 核、16 GB RAM、14 GB SSD，非 larger runner。
+
+[独立的一次性验证配置](../../.github/workflows/p0-android-debug-once.yml) 仅在本实验分支的指定提交条件触发，最多 45 分钟。安装前检查三个路径至少 12 GiB 可用空间；缺工具即停止。尽量复用镜像，唯一允许新增的平台组件为 `sdkmanager "ndk;27.1.12297006"`，不代为确认许可。JS/Maven/Gradle 依赖正常下载；禁用 Gradle 自动补装 SDK，只构建 arm64-v8a 标准 debug，再核 APK 文件、包名、debug 标志、签名有效性、DEX/本地库及大小摘要。**不上传 APK、不写远端构建缓存、无商店签名或 Expo/EAS 登录，不代表手机测试。** Debug 运行通常需要 Metro，不能用它代表离线生产包。
+
+已有相同工具链的 Linux 主机可以在本实验目录执行：
+```sh
+bun install --frozen-lockfile
+CI=1 EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 node node_modules/expo/bin/cli prebuild --platform android --no-install --template "$PWD/node_modules/expo/template.tgz"
+bash android-debug-check.sh ndk && bash android-debug-check.sh project
+(cd android && ./gradlew --no-daemon --no-build-cache :app:assembleDebug -PreactNativeArchitectures=arm64-v8a -Pandroid.builder.sdkDownload=false)
+bash android-debug-check.sh apk
+```
+
+### iOS Simulator（仅复现步骤，未运行）
+
+[Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/) 要求 Xcode 26.4+；[标准 macOS 26 镜像](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md) 的 20261207 清单有 Xcode 26.6、CocoaPods 1.17.0 和 iOS Simulator SDK。仅在已装这些工具的 macOS 上从本目录运行；`SCHEME` 按生成的 workspace 列出的实际应用 scheme 设置。此处不触发 iOS CI，不接证书，不生成商店 IPA。
+```sh
+bun install --frozen-lockfile
+CI=1 EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 node node_modules/expo/bin/cli prebuild --platform ios --no-install --template "$PWD/node_modules/expo/template.tgz"
+(cd ios && pod install)
+WORKSPACE="$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)"
+xcodebuild -workspace "$WORKSPACE" -list
+: "${SCHEME:?请按上一步设置实际应用 scheme}"
+xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
