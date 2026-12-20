@@ -78,3 +78,5 @@ bun run build all
 设备互联以中国大陆可用、离线优先、通用标准、简单稳定为原则；局域网文件传输、近距离分享、聊天为核心验收场景。优先标准局域网通信及 LocalSend 兼容，Google Nearby Connections 仅可选，跨网复用 SindreLink；禁止核心功能依赖 GMS 或境外服务。统一 API、组件、平台降级及验收详见 [CONNECT.md](CONNECT.md)。
 
 通用会员系统作为独立可选能力，提供认证、用户中心、会员权益、支付订阅及产品级组件；服务端负责真实权益和支付校验，遵守平台支付政策，国内可用且不引入无关依赖。详细 API、架构与验收见 [MEMBERSHIP.md](MEMBERSHIP.md)。
+
+通用能力优先于垂直业务：核心库只沉淀可自由组合的基础能力和跨行业业务组件；商城等常见应用通过可编辑源码模板提供，不建立独立 Commerce 大模块，不内置垂直业务规则。模板按需生成，不增加核心运行时依赖。详见 [APP_TEMPLATES.md](APP_TEMPLATES.md)。
