@@ -52,3 +52,6 @@ platform/ 负责能力检测、统一警告和降级契约；各功能模块提�
 
 ## 扩展硬件目录
 hardware/ 按实际实现增加 infrared/、flashlight/、screen/，sensor/ 管理各类传感器；录音与音频处理归 media/audio/，不重复建设麦克风业务接口。特殊设备 SDK 按需隔离。
+
+## 系统服务扩展
+system/ 按需增加 alarm/、timer/、notification/、calendar/、contacts/、background/、settings/；app/ 管理版本、更新和生命周期；复用统一权限、能力检测及警告机制。
