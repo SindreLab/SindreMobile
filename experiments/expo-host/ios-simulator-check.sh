@@ -32,7 +32,8 @@ PY
     test ! -f "$app/embedded.mobileprovision"
     name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$info")"
     test -x "$app/$name"
-    xcrun lipo -verify_arch arm64 "$app/$name"
+    echo "dev.sindremobile.probe: simulator Info.plist, unsigned provisioning and executable present."
+    xcrun lipo "$app/$name" -verify_arch arm64
     xcrun vtool -show-build "$app/$name" >"$RUNNER_TEMP/sm-ios-platform.txt"
     grep -Ei 'platform[[:space:]]+(IOSSIMULATOR|7)($|[[:space:]])' "$RUNNER_TEMP/sm-ios-platform.txt"
     du -sk "$app"; stat -f 'Executable bytes: %z' "$app/$name"

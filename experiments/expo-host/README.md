@@ -31,7 +31,7 @@ bun run check:hosts
 - Linux / Node 24.24.0 / Bun 1.3.14，原生实验目录的 JS 依赖约 383 MiB，未安装 Android SDK、Xcode、CocoaPods。H5/小程序的依赖及构建未作改动。
 - Android：Metro 611 模块，6.69 秒（有缓存的一次样本），Hermes 字节码 1,223,644 B；iOS：613 模块，8.33 秒，1,219,708 B。不是下载大小或手机启动耗时。
 - 两端的 sourcemap 中均找到了 Git 页面 `a5ff1191` 对应的同一份 41 行源码，并与磁盘源码逐字节匹配；原生 UI/网络/扫码适配来源也逐字节匹配。两个包均未捎带 Taro 运行时。
-- 首轮从官方随包模板生成 Android Gradle 工程与 iOS Xcode project/Podfile；随后 Android debug APK 已通过下方独立验收。iOS 仅生成工程和 JS 包，标准 macOS 实验在依赖预检未通过，未进入 App 编译。两端皆无手机安装或交互成绩。
+- 首轮从官方随包模板生成 Android Gradle 工程与 iOS Xcode project/Podfile；随后 Android debug APK 已通过下方独立验收。iOS 第一次未过依赖预检；第二次由 Xcode 成功生成未签名 Simulator .app，但最终机器码架构校验未通过。两端皆无手机安装或交互成绩。
 - 上述体积、时间是这一候选的单次记录，不是推荐门槛。可重跑 `check:bundles` 查看本次字节数与散列。
 
 ## 是否采用
@@ -57,19 +57,22 @@ bash android-debug-check.sh ndk && bash android-debug-check.sh project
 bash android-debug-check.sh apk
 ```
 
-### iOS Simulator（预检未通过，未开始编译）
+### iOS Simulator（.app 已编译，产物架构尚未独立核验）
 
-[Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/) 要求 Xcode 26.4+；[标准 macOS 26 镜像](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md) 的 20261207 清单有 Xcode 26.6、CocoaPods 1.17.0 和 iOS Simulator SDK。已[复核](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md)镜像为 arm64/M1、Ruby 3.4.13、CocoaPods 1.17.0，满足[官方 Gem 要求](https://rubygems.org/gems/cocoapods/versions/1.17.0)。仅在已装这些工具的 macOS 上从本目录运行；`SCHEME` 按生成的 workspace 列出的实际应用 scheme 设置。[一次性 CI](../../.github/workflows/p0-ios-simulator-once.yml) 只使用公有仓免费的 `macos-26` 标准规格，最多 45 分钟；核对硬件/工具、磁盘和六个公开链接，只编译通用 iOS Simulator 的 Debug `.app`，不启动设备，不接证书，不生成或上传 IPA。`xcodebuild` 成功也不算真机交互通过。
+[Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/) 要求 Xcode 26.4+；[标准 macOS 26 镜像](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md) 的 20261207 清单有 Xcode 26.6、CocoaPods 1.17.0 和 iOS Simulator SDK。已[复核](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md)镜像为 arm64/M1、Ruby 3.4.13、CocoaPods 1.17.0，满足[官方 Gem 要求](https://rubygems.org/gems/cocoapods/versions/1.17.0)。仅在已装这些工具的 macOS 上从本目录运行；脚本从生成的 workspace 复核应用 scheme。[一次性 CI](../../.github/workflows/p0-ios-simulator-once.yml) 只使用公有仓免费的 `macos-26` 标准规格，最多 45 分钟；核对硬件/工具、磁盘和六个公开链接，只编译通用 iOS Simulator 的 Debug `.app`，不启动设备，不接证书，不生成或上传 IPA。`xcodebuild` 成功也不算真机交互通过。
 
 官方 RN 0.88.2 和 Hermes 260318099.0.5 的 core、dependencies、Hermes 三件各有 debug/release 两档。独立 HEAD 验证六档合计 **261,743,897 B（249.62 MiB）**，CI 先逐项复核尺寸。Expo 的冻结 npm 依赖内已含 11 个模块预编译包（44,104,710 B），不另装 Xcode、SDK、Ruby 或 CocoaPods。其余 Pods 元数据、依赖和编译临时容量另计；前置检查至少 12 GiB 可用空间。
-**实测没有生成 `.app`。** [标准 macOS 作业](https://github.com/SindreYang/SindreMobile/actions/runs/50643602729/job/156269094715)（`f8cef4b`）成功核对工具与约 96 GiB 可用空间；但该 runner 对公开 RN core Debug 的元数据探测未取得可用的长度，最后一个端点返回 HTTP 403。此前的公开 Windows 网络上这六个 URL 实际均返回 HTTP 200。不能据此判定 CocoaPods 本身失败，或断言文件不存在；项目依赖安装、Xcode 编译、启动和签名步骤均未执行，CI 未上传 artifact。没有改用私有镜像。独立 Windows 对同一官方仓同一文件复核：默认 curl HEAD 是 200；默认 Python urllib HEAD 是 403。唯一一次定向复验因此采用[上游 Pod 自带的行为](https://github.com/react/react-native/blob/v0.88.2/packages/react-native/scripts/cocoapods/utils.rb#L879-L895)：标准 `curl -I -L`、正常公开仓，不携带额外身份或请求头；逐项对比已确认大小，遇首个 403 立即停，不自动重试。下面是工具准备齐全的 Apple 主机上的复现方法。
+**首次预检没有生成 `.app`。** [标准 macOS 作业](https://github.com/SindreYang/SindreMobile/actions/runs/50643602729/job/156269094715)（`f8cef4b`）成功核对工具与约 96 GiB 可用空间；但该 runner 对公开 RN core Debug 的元数据探测未取得可用的长度，最后一个端点返回 HTTP 403。此前的公开 Windows 网络上这六个 URL 实际均返回 HTTP 200。不能据此判定 CocoaPods 本身失败，或断言文件不存在；项目依赖安装、Xcode 编译、启动和签名步骤均未执行，CI 未上传 artifact。没有改用私有镜像。独立 Windows 对同一官方仓同一文件复核：默认 curl HEAD 是 200；默认 Python urllib HEAD 是 403。唯一一次定向复验因此采用[上游 Pod 自带的行为](https://github.com/react/react-native/blob/v0.88.2/packages/react-native/scripts/cocoapods/utils.rb#L879-L895)：标准 `curl -I -L`、正常公开仓，不携带额外身份或请求头；逐项对比已确认大小，遇首个 403 立即停，不自动重试。
+
+**第二次的实际结果：** [macOS 作业 50644079239](https://github.com/SindreYang/SindreMobile/actions/runs/50644079239/job/156270636243)（`14f97f5`）使用相同公共仓和上游默认 curl；六件体积比对、冻结依赖、CocoaPods 都通过。Xcode 在 4 分 19 秒内完成 Debug / iphonesimulator 的 `** BUILD SUCCEEDED **`，限定 `CODE_SIGNING_ALLOWED=NO`。后验脚本已找到唯一的 `.app`、读到 `dev.sindremobile.probe` 与 `iphonesimulator`、检查无 embedded.mobileprovision，且执行文件存在。**整个作业仍为失败**：先前的 `lipo -verify_arch arm64 <文件>` 把路径误当成另一架构，之后的 `vtool`、产物体积也未执行。这里修正为 `xcrun lipo "$app/$name" -verify_arch arm64`。没有再次编译，没有上传产物，也没有启动模拟器、真机或做商店签名；不能把这次记录称为完整原生运行或架构检查通过。
+
+下面是在工具已备齐的 Apple 主机上的复现方法；若保留了同一份未变产物，可直接走最后一行验证，不重新编译。
 
 ```sh
 bun install --frozen-lockfile
 CI=1 EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 node node_modules/expo/bin/cli prebuild --platform ios --no-install --template "$PWD/node_modules/expo/template.tgz"
 (cd ios && pod install)
-WORKSPACE="$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)"
-xcodebuild -workspace "$WORKSPACE" -list
-: "${SCHEME:?请按上一步设置实际应用 scheme}"
-xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+export RUNNER_TEMP="$(mktemp -d)"  # 验证保留的产物时用原有 RUNNER_TEMP
+bash ios-simulator-check.sh build
+bash ios-simulator-check.sh verify
 ```
