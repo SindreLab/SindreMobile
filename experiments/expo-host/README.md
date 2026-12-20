@@ -1,0 +1,39 @@
+# Android / iOS 原生候选：项目手记
+
+这是 P0 对照实验，**不是已可发布的原生应用**。示例直接导入 [微信/H5 的同一页面](../../examples/field-notes/pages/index/index.tsx)，不复制页面、不使用 WebView。这里的实验依赖和产物均不进入主包或生成项目。
+
+## 为什么另测 Expo
+
+| 路线 | 实际版本和证据 | 意义 |
+|---|---|---|
+| Taro 4.3.3 + 原生壳 | [原生适配层](https://github.com/NervJS/taro/blob/v4.3.3/packages/taro-rn/package.json) 有 22 项 peer，要求 React ^18、RN ^0.73.1、Expo ~50.0.0。[官方配套壳](https://github.com/NervJS/taro-native-shell/blob/v0.73.0-15/package.json) 的 18.2 / 0.73.1 / ~50.0.2 三项满足约束。 | 兼容性实验，不把 [已过官方支持期的 RN 0.73](https://reactnative.dev/blog/2024/10/23/release-0.76-new-architecture) 直接选为长期生产宿主。未安装或编译这套旧壳。 |
+| Expo 58 原生壳 + Taro 微信端 | [SDK 58 矩阵](https://docs.expo.dev/versions/v58.0.0/) 对应 React 19.3 和 RN 0.88；[官方空模板](https://github.com/expo/expo/blob/sdk-58/templates/expo-template-blank/package.json) 固定 RN 0.88.2。本探针锁 Expo 58.1.4 / React 19.3.0 / RN 0.88.2。 | 这三项直接套入上行 Taro peer 会全部不相容，所以原生编译独立，不强制安装冲突的 peer。只有平台控件和传输入口用适配器。 |
+
+**共享的是真实业务。** 页面代码、取数 Hook、响应解码、错误和扫码降级沿用主实现。原生采用系统控件、原生安全区、系统浅/深色，默认配色构建时直接读共享 CSS token。暂未接原生相机，不会无故申请权限，手工录入保留。
+
+## 在仓库的这个实验目录执行
+
+```sh
+bun install --frozen-lockfile
+bun run bundle:android
+bun run bundle:ios
+bun run check:bundles
+bun run check:hosts
+```
+
+- 推荐 Node 22.18+ 或当前 24 LTS、Bun 1.3.14。初次仅安装 JS 工具。后续可设置 `EXPO_OFFLINE=1`、`EXPO_NO_TELEMETRY=1` 以离线执行，不需要登录 Expo、EAS 或签名。
+- 两个 `bundle` 用 Metro + Hermes 保存各自平台字节码和 sourcemap。`check:bundles` 检查生产 HBC 和真实页面、原生控件、原生传输路径，阻止意外把 Taro 打进 RN 包。
+- `check:hosts` 只在它自己新建的临时目录从 **Expo 自带模板**离线生成 Android Gradle、iOS Xcode 工程，检查后收起；不会改现有客户端、申请权限或进行安装/签名。
+- **JS bundle ≠ APK/IPA，生成工程 ≠ 已安装、已运行**。Android 下步需要实际 SDK、对应 JDK/Gradle、设备或模拟器；iOS 需要 macOS/Xcode、CocoaPods、模拟器或授权设备。两端需分别从应用入口操作，实测网络/取消、键盘、长列表、深浅色、安全区、退出/恢复、权限及扫码。
+
+## 本次实测（仅此实验环境）
+
+- Linux / Node 24.24.0 / Bun 1.3.14，原生实验目录的 JS 依赖约 383 MiB，未安装 Android SDK、Xcode、CocoaPods。H5/小程序的依赖及构建未作改动。
+- Android：Metro 611 模块，6.69 秒（有缓存的一次样本），Hermes 字节码 1,223,644 B；iOS：613 模块，8.33 秒，1,219,708 B。不是下载大小或手机启动耗时。
+- 两端的 sourcemap 中均找到了 Git 页面 `a5ff1191` 对应的同一份 41 行源码，并与磁盘源码逐字节匹配；原生 UI/网络/扫码适配来源也逐字节匹配。两个包均未捎带 Taro 运行时。
+- 从官方随包模板生成了 Android Gradle wrapper/应用 manifest、iOS Xcode project/Podfile；两端**没有**编译成安装包，**没有**手机安装或交互成绩。
+- 上述体积、时间是这一候选的单次记录，不是推荐门槛。可重跑 `check:bundles` 查看本次字节数与散列。
+
+## 是否采用
+
+只把本实验作为选型证据。接受这一路线前需要消除 Metro 的实验性传输别名，将平台选择正式归位到 SDK 适配层；在真实 Android/iOS 上拿到同一示例的可重现安装与交互证据，再决定是否接入主 CLI。目前根目录的原生状态仍是“未构建”，不会把 JS 字节码当安装包。

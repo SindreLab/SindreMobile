@@ -1,0 +1,19 @@
+{
+  "name": "sindremobile-expo-host-probe",
+  "version": "0.0.0",
+  "private": true,
+  "main": "./index.js",
+  "scripts": {
+    "bundle:android": "expo export --platform android --source-maps --max-workers 2 --output-dir dist/android",
+    "bundle:ios": "expo export --platform ios --source-maps --max-workers 2 --output-dir dist/ios",
+    "check:bundles": "node verify-bundles.mjs",
+    "check:hosts": "node verify-hosts.mjs"
+  },
+  "dependencies": {
+    "expo": "58.1.4",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "expo-system-ui": "58.0.7",
+    "react-native-safe-area-context": "5.11.1"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "SindreMobile 项目手记",
+    "slug": "sindremobile-host-probe",
+    "version": "0.0.0",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "dev.sindremobile.probe"
+    },
+    "ios": {
+      "bundleIdentifier": "dev.sindremobile.probe"
+    }
+  }
+}
