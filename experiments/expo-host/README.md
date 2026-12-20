@@ -31,7 +31,7 @@ bun run check:hosts
 - Linux / Node 24.24.0 / Bun 1.3.14，原生实验目录的 JS 依赖约 383 MiB，未安装 Android SDK、Xcode、CocoaPods。H5/小程序的依赖及构建未作改动。
 - Android：Metro 611 模块，6.69 秒（有缓存的一次样本），Hermes 字节码 1,223,644 B；iOS：613 模块，8.33 秒，1,219,708 B。不是下载大小或手机启动耗时。
 - 两端的 sourcemap 中均找到了 Git 页面 `a5ff1191` 对应的同一份 41 行源码，并与磁盘源码逐字节匹配；原生 UI/网络/扫码适配来源也逐字节匹配。两个包均未捎带 Taro 运行时。
-- 从官方随包模板生成了 Android Gradle wrapper/应用 manifest、iOS Xcode project/Podfile；两端**没有**编译成安装包，**没有**手机安装或交互成绩。
+- 首轮从官方随包模板生成 Android Gradle 工程与 iOS Xcode project/Podfile；随后 Android debug APK 已通过下方独立验收。iOS 仅生成过工程和 JS 包，未编译 App。两端皆无手机安装或交互成绩。
 - 上述体积、时间是这一候选的单次记录，不是推荐门槛。可重跑 `check:bundles` 查看本次字节数与散列。
 
 ## 是否采用
@@ -45,6 +45,8 @@ bun run check:hosts
 [官方 Ubuntu 22.04 镜像](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2204-Readme.md) 有 API 37、Build Tools 37、JDK 17 和 CMake 3.22.1，但没有对应 NDK。[r27b 官方表](https://github.com/android/ndk/releases/tag/r27b) 的 Linux 压缩包是 **663,976,775 B**；解包占用另计。[公有仓标准 Ubuntu 配额](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 为免费 4 核、16 GB RAM、14 GB SSD，非 larger runner。
 
 [独立的一次性验证配置](../../.github/workflows/p0-android-debug-once.yml) 仅在本实验分支的指定提交条件触发，最多 45 分钟。安装前检查三个路径至少 12 GiB 可用空间；缺工具即停止。尽量复用镜像，唯一允许新增的平台组件为 `sdkmanager "ndk;27.1.12297006"`，不代为确认许可。JS/Maven/Gradle 依赖正常下载；禁用 Gradle 自动补装 SDK，只构建 arm64-v8a 标准 debug，再核 APK 文件、包名、debug 标志、签名有效性、DEX/本地库及大小摘要。**不上传 APK、不写远端构建缓存、无商店签名或 Expo/EAS 登录，不代表手机测试。** Debug 运行通常需要 Metro，不能用它代表离线生产包。
+
+**实测结果：** [Ubuntu 标准 runner 实际作业](https://github.com/SindreYang/SindreMobile/actions/runs/50642185493/job/156264638303)（候选 `002d4ca`）中，正式 Gradle `:app:assembleDebug` 用时 **5 分 27 秒**，198 个任务全部实际执行。APK **47,682,778 B（45.47 MiB）**，包名 `dev.sindremobile.probe`，debug 标志及标准 APK v2 签名通过；包含 DEX、Manifest、**17 个 arm64-v8a 原生库**。下载前可用约 85.6 GiB，安装后的单个 r27b 占 2.0 GiB。此作业未上传任何 artifact，未安装/启动模拟器或真机；摘要属于这一临时 debug 签名构建，不是 Release 校验值。
 
 已有相同工具链的 Linux 主机可以在本实验目录执行：
 ```sh
