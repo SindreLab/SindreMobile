@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   simulator-app:
-    if: github.repository == 'SindreYang/SindreMobile' && github.event.before == 'b3173361478225595fbebadd2385e678b3c472df'
+    if: github.repository == 'SindreYang/SindreMobile' && github.event.before == '2d02210a8ced3c72318e7df1e940aed0fd5b1c26'
     runs-on: macos-26
     timeout-minutes: 45
     defaults:
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify already installed Apple tools, free disk and bounded dependency metadata
+      - name: Verify existing Apple tools, free disk and publisher curl HEAD
         timeout-minutes: 3
         run: |
           test "$(uname -m)" = arm64

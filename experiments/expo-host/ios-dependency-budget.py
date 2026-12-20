@@ -1,47 +1,58 @@
-"""Read-only HEAD to the immutable RN/Hermes public artifacts; no archive is downloaded."""
-from concurrent.futures import ThreadPoolExecutor
+"""Use the default public origin and the same HEAD/redirect method as RN CocoaPods, without logging in."""
+import re
+import subprocess
+import tempfile
+from pathlib import Path
 from urllib.parse import urlparse
-from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 RN, HERMES = "0.88.2", "260318099.0.5"
-ORIGINS = ("repo.reactnative.dev", "repo1.maven.org", "repo.maven.apache.org")
-EXPECTED = [100978789, 32044469, 39463291, 32024545, 31849331, 25383472]
+ORIGIN = "https://repo.reactnative.dev/maven2"
+ALLOWED = {"repo.reactnative.dev", "repo1.maven.org", "repo.maven.apache.org"}
 PATHS = [
-    f"com/facebook/react/react-native-artifacts/{RN}/react-native-artifacts-{RN}-reactnative-{kind}-{build}.tar.gz"
-    for kind in ("core", "dependencies") for build in ("debug", "release")
-] + [f"com/facebook/hermes/hermes-ios/{HERMES}/hermes-ios-{HERMES}-hermes-ios-{build}.tar.gz"
-     for build in ("debug", "release")]
+    f"com/facebook/react/react-native-artifacts/{RN}/react-native-artifacts-{RN}-reactnative-{kind}-{mode}.tar.gz"
+    for kind in ("core", "dependencies") for mode in ("debug", "release")
+] + [f"com/facebook/hermes/hermes-ios/{HERMES}/hermes-ios-{HERMES}-hermes-ios-{mode}.tar.gz"
+     for mode in ("debug", "release")]
+EXPECTED = [100978789, 32044469, 39463291, 32024545, 31849331, 25383472]
 
 
-class PublicHeadRedirect(HTTPRedirectHandler):
-    """Never forward credentials or downgrade from an approved https artifact origin."""
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        target = urlparse(newurl)
-        if target.scheme != "https" or target.hostname not in ORIGINS:
-            raise ValueError("Unexpected redirect; archive not read")
-        return Request(newurl, method="HEAD")
+def final_content_length(headers):
+    last = re.split(r"(?m)^HTTP/\S+[ \t]+\d{3}[^\r\n]*", headers)[-1]
+    sizes = re.findall(r"(?im)^Content-Length:[ \t]*([0-9]+)[ \t]*\r?$", last)
+    return int(sizes[0]) if len(sizes) == 1 else None
 
 
 def size(path):
-    last = None
-    for origin in ORIGINS:
-        try:
-            req = Request(f"https://{origin}/maven2/{path}", method="HEAD")
-            with build_opener(PublicHeadRedirect()).open(req, timeout=8) as res:
-                count = int(res.headers["Content-Length"])
-                if res.status != 200 or count <= 0:
-                    raise ValueError(f"unavailable artifact (status {res.status}, size {count})")
-                return count
-        except (OSError, ValueError, TypeError) as error:
-            last = error
-    raise SystemExit(f"Missing authoritative HEAD for {path.rsplit('/',1)[-1]}: {last}")
+    # The release Pods themselves use curl -I -L. Additional flags cap time and redirects, require
+    # HTTPS and log only public endpoint status/host/length. No auth, alternate endpoint or archive GET.
+    with tempfile.TemporaryDirectory(prefix="sm-head-") as directory:
+        headers = Path(directory, "headers")
+        result = subprocess.run([
+            "curl", "-o", "/dev/null", "--silent", "--show-error", "-I", "-L",
+            "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "3",
+            "--connect-timeout", "5", "--max-time", "14", "-D", str(headers),
+            "-w", "%{http_code}\t%{url_effective}", f"{ORIGIN}/{path}",
+        ], capture_output=True, text=True)
+        fields = result.stdout.split("\t", 1)
+        code = fields[0] if fields else "000"
+        host = urlparse(fields[1]).hostname if len(fields) == 2 else None
+        print(f"{path.rsplit('/',1)[-1]}: HTTP {code}, host={host}, curl={result.returncode}", flush=True)
+        if result.returncode or code != "200" or host not in ALLOWED:
+            raise SystemExit("Upstream public HEAD did not confirm artifact; stop before installation.")
+        count = final_content_length(headers.read_text(encoding="iso-8859-1"))
+        if count is None:
+            raise SystemExit("Missing authoritative content length; stop before installation.")
+        print(f"  compressed bytes: {count}", flush=True)
+        return count
 
 
 if __name__ == "__main__":
-    with ThreadPoolExecutor(max_workers=6) as workers:
-        sizes = list(workers.map(size, PATHS))
-    for path, count in zip(PATHS, sizes):
-        print(path.rsplit("/", 1)[-1], count)
-    print("Six primary archives, compressed bytes:", sum(sizes))
-    if sizes != EXPECTED or sum(sizes) > 270_000_000:
-        raise SystemExit("Public artifact size differs from the reviewed archive set; no archives downloaded.")
+    total = 0
+    for path, expected in zip(PATHS, EXPECTED):
+        count = size(path)
+        if count != expected:
+            raise SystemExit("Public artifact size differs from the independently confirmed size; stopping.")
+        total += count
+    if total > 270_000_000:
+        raise SystemExit("Primary dependency budget exceeded; no archives downloaded.")
+    print(f"Six primary archives, compressed bytes: {total}")
