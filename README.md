@@ -24,3 +24,5 @@
 
 ## 综合能力定位
 SindreMobile 是跨平台移动应用基础库，覆盖应用框架、视觉组件、文件数据、图像与语音 AI、设备互联、系统服务、辅助自动化及开发发布工具。优先交付精致默认体验和极简调用，专业能力按需求扩展。详细候选能力见 [COMMON_APIS.md](docs/COMMON_APIS.md)。
+
+端侧 AI 优先采用 MediaPipe Tasks，统一单次识别、实时跟踪、可视化组件与自动模型管理；具体 API、平台适配、性能及验收规范以 [docs/AI.md](docs/AI.md) 为准。先验证原生桥接与三端降级，再按需实现，LiteRT/LiteRT-LM 后续扩展。
