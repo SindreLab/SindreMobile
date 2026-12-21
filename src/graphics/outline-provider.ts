@@ -1,13 +1,13 @@
-import { createContext, createElement, type ComponentType, type PropsWithChildren } from 'react'
+import { createContext, createElement, type JSXElementConstructor, type PropsWithChildren } from 'react'
 
 /** 最小 SVG 宿主契约；图形 SDK 不导入第三方原生依赖。 */
-type Svg = ComponentType<PropsWithChildren<{
+type Svg = JSXElementConstructor<PropsWithChildren<{
   width: '100%'
   height: '100%'
   viewBox: string
   preserveAspectRatio: 'xMidYMid meet'
 }>>
-type Path = ComponentType<{
+type Path = JSXElementConstructor<{
   d: string
   fill: 'none'
   stroke: string

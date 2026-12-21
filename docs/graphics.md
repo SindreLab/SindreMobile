@@ -74,4 +74,4 @@ node qa/native-graphics.mjs /path/to/native-cli-checkout android dist/native-gra
 node qa/native-graphics.mjs /path/to/native-cli-checkout ios dist/native-graphics-ios
 ```
 
-脚本只在独立样例宿主加可选依赖，不改 SDK 根包、默认 Expo 模板、手机权限或任何业务订单。样例全部使用合成件。截图与记录由 [P0 Expo graphics 工作流](../.github/workflows/p0-native-graphics.yml) 保存；Android 真机、iPhone 真机及原生 3D 均不在本次验证内。
+`bundle` 还使用 React 19 与 SVG 的实际类型，对上面的接入示例作严格类型检查。脚本只在独立样例宿主加可选依赖，不改 SDK 根包、默认 Expo 模板、手机权限或任何业务订单。样例全部使用合成件。截图与记录由 [P0 Expo graphics 工作流](../.github/workflows/p0-native-graphics.yml) 保存；Android 真机、iPhone 真机及原生 3D 均不在本次验证内。
