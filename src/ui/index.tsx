@@ -20,14 +20,30 @@ export function Group({ title, children, action, variant = 'panel' }: WithTitle 
     {process.env.TARO_ENV === 'h5' ? <h2 className="sm-label">{title}</h2> : <Text className="sm-label">{title}</Text>}
     {action}</View><View className="sm-group-body">{children}</View></View>
 }
-/** 普通行的说明在标题下一行，共用左对齐；可选 tone 用于空、忙、错误及降级等状态。 */
-export function Entry({ title, note, tone }: { title: string; note?: string; tone?: 'info' | 'loading' | 'error' }) {
+// 只接受明确的 UTC 时间戳；无值或错误日期不伪造元数据。
+function utcDay(value?: string) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) return
+  const date = new Date(value)
+  const day = value.slice(0, 10)
+  if (Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day) return day
+}
+/** 可选 UTC 时间和说明共享标题下方的元信息行；tone 用于状态反馈。 */
+export function Entry({ title, note, timestamp, tone }: {
+  title: string; note?: string; timestamp?: string; tone?: 'info' | 'loading' | 'error'
+}) {
   if (tone) {
     const className = 'sm-status sm-status-' + tone
     return process.env.TARO_ENV === 'h5' ? <div className={className} role="status" aria-live="polite">{title}</div> :
       <View className={className}><Text>{title}</Text></View>
   }
-  return <View className="sm-entry"><Text className="sm-entry-title">{title}</Text>{note && <Text className="sm-note">{note}</Text>}</View>
+  const day = utcDay(timestamp)
+  return <View className="sm-entry"><Text className="sm-entry-title">{title}</Text>
+    {(day || note) && <View className="sm-entry-meta">
+      {day && (process.env.TARO_ENV === 'h5' ? <time className="sm-entry-date" dateTime={timestamp}>{day}</time> :
+        <Text className="sm-entry-date">{day}</Text>)}
+      {note && <Text className="sm-note">{note}</Text>}
+    </View>}
+  </View>
 }
 /** 主操作与辅助操作复用 44px 触区；仅原生命中后执行，不在按下时抢发动作。 */
 export function Action({ children, onPress, busy = false, secondary = false }: PropsWithChildren<{

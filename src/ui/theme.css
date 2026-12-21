@@ -17,6 +17,8 @@
 .sm-group-list .sm-entry:last-child { border-bottom: 0; }
 .sm-entry-title { min-width: 0; font-size: 16PX; line-height: 1.42; font-weight: 500;
   overflow-wrap: anywhere; word-break: break-word; }
+.sm-entry-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9PX; }
+.sm-entry-date { color: var(--sm-muted); font-size: 13PX; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .sm-note { min-width: 0; color: var(--sm-muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 13PX; line-height: 1.4; overflow-wrap: anywhere; word-break: break-word; }
 
