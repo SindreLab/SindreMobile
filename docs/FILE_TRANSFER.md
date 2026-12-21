@@ -23,7 +23,7 @@ const downloaded = await http.download(downloadURL)
 | --- | --- | --- | --- |
 | H5 | 浏览器原生单文件选择；旧 WebView 不支持取消事件时明确返回不支持 | XHR/FormData + Blob，含进度、取消、超时 | 本机 HTTPS + Chromium 消费端验证；不是 iOS/Android 原生 |
 | 微信小程序 | `chooseMessageFile`，仅可选微信会话文件，不是系统任意目录 | Taro 的 `uploadFile`、`downloadFile` 与临时路径 | 消费页面编译；适配契约用可控任务验证，账号、合法域名、手机授权与实网仍待真机 |
-| Android / iOS 原生 | 未接宿主文件适配 | 明确返回不支持，不模拟成功 | 未验，不占原生通过数 |
+| Android / iOS 原生 | `sindremobile/storage/file` 不需 Taro；`pick()` 返回 `unsupported` | `sindremobile/network/transfer` 不需 Taro；上传/下载返回 `TransferError(unsupported)`，未接原生插件 | 已验两处 `.native` 入口导入不加载 Taro、无网络/文件操作；宿主 Metro、真机选择和传输单独验收 |
 
 ## 复验
 
