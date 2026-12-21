@@ -1,4 +1,6 @@
 import { capabilityFailure } from '../../platform/capability.ts'
+import { createGatt } from './gatt.ts'
+export type { BleService, BleCharacteristic, GattService, GattTarget, GattRead, GattWrite, GattSubscription } from './gatt.ts'
 import { checkedText, method, native, NativeIssue, optional, systemInfo, wechat, type WechatContext, type NativeWait } from '../../platform/wechat.ts'
 
 export type BluetoothDevice = { id: string; name?: string; rssi?: number }
@@ -7,8 +9,18 @@ type AdapterState = { available?: boolean; discovering?: boolean }
 type DeviceList = { devices?: { deviceId?: string; name?: string; localName?: string; RSSI?: number }[] }
 type LinkEvent = { deviceId?: string; connected?: boolean }
 type EventHook<T> = (fn: (event: T) => void) => void
-type Session = { busy: boolean; owned: boolean; ids: Set<string>; pending?: string; lost?: boolean; removeLink?: () => void }
+type Session = { busy: boolean; owned: boolean; ids: Map<string, symbol>; pending?: string; lost?: boolean; removeLink?: () => void }
 const sessions = new WeakMap<object, Session>()
+const gatt = createGatt({
+  link(host, id) { return host.runtime && sessions.get(host.runtime)?.ids.get(id) },
+  async run(host, id, task) {
+    const session = sessionFor(host)
+    return inSession(host, session, async () => {
+      if (!session.ids.has(id)) throw new NativeIssue('unavailable', '请先通过本 SDK 连接选中的蓝牙设备。')
+      return task()
+    })
+  },
+})
 const fallback = { unsupported: '此端未接入蓝牙低功耗操作；可使用设备提供的其他连接方式。' }
 const cleanupOptions = { timeoutMs: 1800 }
 function cleanupWarning(host: WechatContext) {
@@ -32,7 +44,7 @@ function sessionFor(host: WechatContext): Session {
   const runtime = host.runtime!
   const existing = sessions.get(runtime)
   if (existing) return existing
-  const created = { busy: false, owned: false, ids: new Set<string>() }
+  const created = { busy: false, owned: false, ids: new Map<string, symbol>() }
   sessions.set(runtime, created)
   return created
 }
@@ -91,7 +103,9 @@ function listenForDisconnect(host: WechatContext, session: Session) {
     const id = event?.deviceId
     if (event?.connected !== false || typeof id !== 'string') return
     if (session.pending === id) { session.lost = true; return }
-    if (session.ids.delete(id) && !session.busy) {
+    if (!session.ids.delete(id)) return
+    gatt.dropped(host, id)
+    if (!session.busy) {
       session.busy = true
       void release(host, session).catch(() => cleanupWarning(host)).finally(() => { session.busy = false })
     }
@@ -110,6 +124,7 @@ function dwell(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 export const bluetooth = {
+  ...gatt.api,
   /** 例：await bluetooth.scan()；只搜索这一轮实际广播，按设备 ID 去重。 */
   async scan(options: BluetoothScan = {}) {
     const host = wechat()
@@ -198,7 +213,7 @@ export const bluetooth = {
             throw cause
           }
           if (session.lost) throw new NativeIssue('unavailable', '设备在连接过程中已断开。')
-          session.ids.add(id)
+          session.ids.set(id, Symbol())
           return { id }
         } finally { session.pending = undefined }
       })
@@ -216,6 +231,7 @@ export const bluetooth = {
         try { await native(host, 'closeBLEConnection', { deviceId: id }, cleanupOptions) }
         catch (fault) { if ((fault as NativeIssue).code !== 10006) throw fault }
         session.ids.delete(id)
+        gatt.dropped(host, id)
         return { id }
       })
     }, fallback)

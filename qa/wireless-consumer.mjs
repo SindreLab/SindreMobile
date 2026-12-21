@@ -22,9 +22,12 @@ const source = [
   '  const [note,setNote] = useState("SM-WIRELESS-CONSUMER")',
   '  const check = async () => {',
   '    if (process.env.TARO_ENV === "weapp") {',
-  '      setNote([wifi.isConnected.name,bluetooth.scan.name,permission.getStatus.name].join(",")); return',
+  '      setNote([wifi.isConnected.name,bluetooth.scan.name,permission.getStatus.name,bluetooth.getServices.name,bluetooth.getCharacteristics.name,bluetooth.read.name,bluetooth.write.name,bluetooth.subscribe.name].join(",")); return',
   '    }',
-  '    const list = await Promise.all([wifi.isConnected("QA-ONLY"),bluetooth.scan(),permission.getStatus("camera")])',
+  '    const target = {deviceId:"QA-ONLY",serviceId:"180D",characteristicId:"2A37"}',
+  '    const list = await Promise.all([wifi.isConnected("QA-ONLY"),bluetooth.scan(),permission.getStatus("camera"),',
+  '      bluetooth.getServices(target.deviceId),bluetooth.getCharacteristics(target),bluetooth.read(target),',
+  '      bluetooth.write({...target,value:new Uint8Array([1])}),bluetooth.subscribe(target,()=>{})])',
   '    setNote(list.map(value => value.ok ? "unexpected" : value.reason).join(","))',
   '  }',
   '  return <Screen title="无线兼容验收"><Action onPress={check}>查看兼容性</Action><Entry title={note}/></Screen>',
@@ -62,10 +65,10 @@ async function browserGate(root) {
     await page.getByText('SM-WIRELESS-CONSUMER', { exact: true }).waitFor()
     page.on('request', req => requests.push(new URL(req.url()).pathname))
     await page.getByRole('button', { name: '查看兼容性' }).click()
-    await page.getByText('unsupported,unsupported,unsupported', { exact: true }).waitFor()
+    await page.getByText(Array(8).fill('unsupported').join(','), { exact: true }).waitFor()
     assert.deepEqual(requests, [])
     assert.deepEqual(failures, [])
-    console.log('真 H5 浏览器：Wi-Fi/BLE/权限全部明确 unsupported；没有原生宿主调用、没有请求或页面错误。')
+    console.log('真 H5 浏览器：Wi-Fi/BLE/权限及 GATT 共8项明确 unsupported；没有原生宿主调用、没有请求或页面错误。')
   } finally { try { await browser?.close() } finally { server.closeAllConnections(); server.close() } }
 }
 
@@ -80,7 +83,8 @@ try {
     const js = (await Promise.all(files.filter(name => name.endsWith('.js')).map(name => readFile(join(root,name),'utf8')))).join('\n')
     assert.ok(js.includes('SM-WIRELESS-CONSUMER'), '独立业务页确实进入产物')
     if (platform === 'weapp') {
-      for (const name of ['getConnectedWifi', 'startBluetoothDevicesDiscovery', 'getSetting']) assert.ok(js.includes(name), name + ' 进入微信产物')
+      for (const name of ['getConnectedWifi','startBluetoothDevicesDiscovery','getSetting','getBLEDeviceServices','getBLEDeviceCharacteristics',
+        'readBLECharacteristicValue','writeBLECharacteristicValue','notifyBLECharacteristicValueChange']) assert.ok(js.includes(name), name + ' 进入微信产物')
       const config = JSON.parse(await readFile(join(root,'app.json'),'utf8'))
       assert.deepEqual(config.pages, ['pages/index/index'])
       assert.ok((await stat(join(root,config.pages[0]+'.wxml'))).size > 0)
