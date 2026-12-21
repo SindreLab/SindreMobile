@@ -1,5 +1,6 @@
 import Taro from '@tarojs/taro'
 import { getBrowserJson, type ReadOptions } from './fetch'
+import { request, post } from './http'
 import { unwrap } from './response'
 export { HttpError } from './response'
 
@@ -16,4 +17,8 @@ export const http = {
     try { return unwrap(await task) }
     finally { signal?.removeEventListener('abort', abort) }
   },
+  request, post,
 }
+
+export { HttpRequestError } from './http/request'
+export type { HttpMethod, RequestOptions, HttpResponse, RequestTask } from './http/request'
