@@ -11,7 +11,8 @@
     ".": "./src/index.ts",
     "./network": "./src/network/index.ts",
     "./hardware/camera": "./src/hardware/camera/index.ts",
-    "./ui": "./src/ui/index.tsx"
+    "./ui": "./src/ui/index.tsx",
+    "./graphics": "./src/graphics/index.ts"
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",
@@ -44,6 +45,16 @@
     "@tarojs/plugin-framework-react": "4.3.3",
     "@tarojs/plugin-platform-h5": "4.3.3",
     "@vitejs/plugin-react": "4.3.4",
-    "@babel/preset-react": "7.27.1"
+    "@babel/preset-react": "7.27.1",
+    "@types/three": "0.185.1",
+    "three": "0.185.1"
+  },
+  "peerDependencies": {
+    "three": "~0.185.1"
+  },
+  "peerDependenciesMeta": {
+    "three": {
+      "optional": true
+    }
   }
 }
