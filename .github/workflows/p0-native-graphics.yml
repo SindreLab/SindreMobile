@@ -1,0 +1,166 @@
+name: P0 Expo graphics
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - src/graphics/**
+      - examples/graphics-preview/**
+      - tests/graphics.test.mjs
+      - qa/native-graphics*
+      - .github/workflows/p0-native-graphics.yml
+permissions:
+  contents: read
+env:
+  # 独立使用 #4 的已审原生工具链，不抄写构建器或将 #4 的代码混进这个 PR。
+  NATIVE_CLI_REF: '3585041c3750958ab3d3439d9d886226e11ec96d'
+jobs:
+  hermes:
+    if: github.repository == 'SindreYang/SindreMobile' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.NATIVE_CLI_REF }}
+          path: .ci-native-cli
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Shared outline and Android/iOS Hermes with and without SVG
+        run: |
+          node --test tests/graphics.test.mjs
+          node qa/native-graphics.mjs .ci-native-cli bundle dist/native-graphics-hermes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-graphics-hermes
+          path: dist/native-graphics-hermes/hermes.json
+          retention-days: 7
+  android:
+    if: github.repository == 'SindreYang/SindreMobile' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    needs: hermes
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      SINDRE_ANDROID_ABIS: arm64-v8a
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.NATIVE_CLI_REF }}
+          path: .ci-native-cli
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Same Android toolchain as original native preview
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          sdk="$ANDROID_HOME"
+          test -r "$sdk/platforms/android-37.0/android.jar" || test -r "$sdk/platforms/android-37/android.jar"
+          test -x "$sdk/build-tools/37.0.0/aapt"
+          test -x "$sdk/cmake/3.22.1/bin/cmake"
+          ndk=27.1.12297006
+          if ! test -x "$sdk/ndk/$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"; then
+            test -s "$sdk/licenses/android-sdk-license"
+            timeout 9m "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" "ndk;$ndk" </dev/null
+          fi
+          grep -Eq '^Pkg\.Revision[[:space:]]*=[[:space:]]*27\.1\.12297006[[:space:]]*$' "$sdk/ndk/$ndk/source.properties"
+      - name: Build and inspect Android native SVG fixture
+        run: |
+          set -euo pipefail
+          out=dist/native-graphics-android
+          node qa/native-graphics.mjs .ci-native-cli android "$out"
+          python3 -c 'import sys, zipfile; z=zipfile.ZipFile(sys.argv[1]); ds=[x for x in z.namelist() if x.startswith("classes") and x.endswith(".dex")]; assert ds and any(b"com/horcrux/svg" in z.read(d) for d in ds), "APK lacks native SVG code"' "$out/app-preview.apk"
+          echo 'Android debug-signed APK includes native SVG and embedded Hermes. Runtime and hardware not verified.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-graphics-android-inspection
+          path: dist/native-graphics-android/native.json
+          retention-days: 7
+  ios-simulator:
+    if: github.repository == 'SindreYang/SindreMobile' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    needs: hermes
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.NATIVE_CLI_REF }}
+          path: .ci-native-cli
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Build the optional iOS SVG dependency in the sample app
+        timeout-minutes: 34
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          out=dist/native-graphics-ios
+          node qa/native-graphics.mjs .ci-native-cli ios "$out"
+      - name: Launch Simulator, capture true SVG, unsupported 3D, no backend, and restored outline
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          out=dist/native-graphics-ios
+          udid=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("node:fs").readFileSync(0,"utf8")).devices;const p=Object.entries(d).filter(([k])=>k.includes("SimRuntime.iOS")).sort(([a],[b])=>b.localeCompare(a,undefined,{numeric:true})).flatMap(([,v])=>v).find(p=>p.isAvailable&&/^iPhone/.test(p.name));if(!p)process.exit(1);process.stdout.write(p.udid)')
+          state=$(xcrun simctl list devices -j | node -e 'const d=JSON.parse(require("node:fs").readFileSync(0,"utf8")).devices;process.stdout.write(Object.values(d).flat().find(p=>p.udid===process.argv[1])?.state||"")' "$udid")
+          if [ "$state" != Booted ]; then xcrun simctl boot "$udid"; fi
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl ui "$udid" appearance light
+          app=$(node -p 'require("./dist/native-graphics-ios/native.json").artifact')
+          xcrun simctl install "$udid" "$out/$app"
+          pid=$(xcrun simctl launch --terminate-running-process "$udid" dev.sindremobile.graphicslab | awk -F': ' 'END{print $2}')
+          test "$pid" -gt 1
+          sleep 8
+          kill -0 "$pid"
+          grab() { xcrun simctl io "$udid" screenshot "$out/$1.png"; }
+          grab outline
+          xcrun simctl openurl "$udid" sindre-graphics-qa://model
+          sleep 2
+          grab unsupported-3d
+          xcrun simctl openurl "$udid" sindre-graphics-qa://without-svg
+          sleep 2
+          grab without-svg-provider
+          xcrun simctl openurl "$udid" sindre-graphics-qa://outline
+          sleep 2
+          grab restored
+          swift qa/native-graphics-pixels.swift "$out/outline.png" "$out/unsupported-3d.png" "$out/without-svg-provider.png" "$out/restored.png" | tee "$out/pixels.txt"
+          xcrun simctl ui "$udid" appearance dark
+          sleep 2
+          grab outline-dark
+          kill -0 "$pid"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-graphics-ios-screenshot-evidence
+          path: |
+            dist/native-graphics-ios/native.json
+            dist/native-graphics-ios/*.png
+            dist/native-graphics-ios/pixels.txt
+          retention-days: 7

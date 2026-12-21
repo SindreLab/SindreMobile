@@ -28,5 +28,6 @@
   "include": [
     "src",
     "examples"
-  ]
+  ],
+  "exclude": ["src/**/*.native.ts", "src/**/*.native.tsx"]
 }

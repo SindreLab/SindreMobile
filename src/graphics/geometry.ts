@@ -38,3 +38,15 @@ export function fitPaths(paths: readonly Outline[]) {
   return {strokes, width, height}
 }
 export type FittedPaths = NonNullable<ReturnType<typeof fitPaths>>
+
+/** SVG 共用的视口和路径文本：原生与 H5 保持同一留边、视角和连线方向。 */
+export function getSvgOutline(drawing: FittedPaths) {
+  const width = Math.max(drawing.width, .015) / .85, height = Math.max(drawing.height, .015) / .85
+  return {
+    width,
+    height,
+    viewBox: [-width / 2, -height / 2, width, height].join(' '),
+    paths: drawing.strokes.map(({ points, closed }) =>
+      points.map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y).join(' ') + (closed ? ' Z' : '')),
+  }
+}
