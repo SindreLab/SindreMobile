@@ -1,4 +1,5 @@
-export { http, HttpError } from './network'
+export { http, HttpError, HttpRequestError } from './network'
+export type { HttpMethod, RequestOptions, HttpResponse, RequestTask } from './network'
 export { camera } from './hardware/camera'
 export type { Reason, Result } from './platform/capability'
 export { Screen, Group, Entry, Action, ManualInput } from './ui'
