@@ -32,6 +32,8 @@ P0 优先验证扫码、Wi-Fi 检测、BLE 搜索连接及权限拒绝/不支持
 - 录音列入高频 P0 验证、P1 交付；红外及特殊硬件按真实设备需求验证，缺失能力仍可编译，运行时统一警告。权限拒绝、设备缺失、取消和执行失败必须区分。
 
 ## 系统服务与跨平台生命周期（拟议 API）
+已实现的阶段入口参见[生命周期与立即本地通知](P0_LIFECYCLE_NOTIFICATIONS.md)，以下拟议项不等于可用能力。
+
 - alarm.set(time, options)/cancel(id)/getAll()：应用管理的闹钟，支持重复、时区、取消及能力报告；区分系统闹钟、精确后台提醒、普通通知和前台计时，不能将通知冒充闹钟。
 - timer.countdown(seconds)/start()；notification.schedule(options)/show(message)；calendar.add(event)；contacts.getAll()/add(contact)；background.schedule(task)；screen.keepAwake()；share.text(text)；system.openSettings()；network.getStatus()；app.getVersion()/checkUpdate()。
 - Android 精确闹钟、后台执行及通知受系统版本、权限和电池策略限制；iOS 按系统版本验证 AlarmKit、通知及后台能力；微信小程序不假设具有系统闹钟或持续后台执行能力。替代方案须明确说明可靠性和行为差异，未经用户授权不得擅自订阅消息。
