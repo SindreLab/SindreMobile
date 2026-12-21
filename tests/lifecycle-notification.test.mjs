@@ -148,3 +148,20 @@ test('绑定期间立即 abort 保持 cancelled，释放已安装的原生监听
   assert.equal(lifecycle.getState().value, 'unknown')
   return notification.show('测试', null).then(r => assert.equal(r.reason, 'execution_failed'))
 })
+
+test('iOS 安静/临时授权可提交，任一明确拒绝都不能发送', async t => {
+  let permission, sends = 0
+  setExpoNotificationHost({getPermissionsAsync: async () => permission,
+    scheduleNotificationAsync: async () => { sends++; return 'local-fixture' }})
+  t.after(() => setExpoNotificationHost(undefined))
+  for (const status of [3, 4]) {
+    permission = {granted: false, status: 'undetermined', ios: {status}}
+    assert.ok((await notification.show('测试')).ok)
+  }
+  for (const denied of [{granted: true, status: 'granted', ios: {status: 1}},
+    {granted: false, status: 'denied', ios: {status: 3}}]) {
+    permission = denied
+    assert.equal((await notification.show('测试')).reason, 'permission_denied')
+  }
+  assert.equal(sends, 2)
+})

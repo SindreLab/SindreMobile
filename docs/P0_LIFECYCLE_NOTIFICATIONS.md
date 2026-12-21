@@ -47,7 +47,7 @@ setExpoNotificationHost(notifications, { channelId: 'updates' })
 // 测试/卸载宿主绑定：setExpoNotificationHost(undefined)
 ```
 
-每次调用都检查宿主当前权限；已拒绝返回 `permission_denied`，还未授权返回 `unavailable`。只有业务明确需要时才由宿主引导授权。成功仅表示系统 API 接收：勿扰、系统设置、Android 渠道及 iOS 前台策略均可能阻止可见提示。未接入远程推送、令牌、未来定时发送、精确闹钟或后台保活。
+每次调用都检查宿主当前权限；已拒绝返回 `permission_denied`，还未授权返回 `unavailable`。iOS 的临时或安静授权可提交，但不承诺显示横幅。只有业务明确需要时才由宿主引导授权。成功仅表示系统 API 接收：勿扰、系统设置、Android 渠道及 iOS 前台策略均可能阻止可见提示。未接入远程推送、令牌、未来定时发送、精确闹钟或后台保活。
 
 ## 如何验证
 

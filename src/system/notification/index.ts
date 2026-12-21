@@ -2,7 +2,7 @@ import { capabilityFailure, type Reason, type Result } from '../../platform/capa
 
 /** 仅使用 Expo 本地通知的两项公开方法；其他端无需安装该可选原生模块。 */
 export interface ExpoNotificationHost {
-  getPermissionsAsync(): Promise<{ granted: boolean; status: string }>
+  getPermissionsAsync(): Promise<{ granted: boolean; status: string; ios?: { status: number } }>
   scheduleNotificationAsync(request: {
     content: { title: string; body?: string }
     trigger: null | { channelId: string }
@@ -39,7 +39,11 @@ export const notification = {
       if (native) {
         platform = 'RN'
         const permission = await native.api.getPermissionsAsync()
-        if (!permission.granted) return notGranted(platform, permission.status === 'denied')
+        // Expo IosAuthorizationStatus: DENIED=1，PROVISIONAL=3，EPHEMERAL=4。
+        // 有限授权允许系统安静/临时呈现；绝不把明确的拒绝当作授权。
+        const ios = permission.ios?.status
+        if (permission.status === 'denied' || ios === 1) return notGranted(platform, true)
+        if (!permission.granted && ios !== 3 && ios !== 4) return notGranted(platform, false)
         const id = await native.api.scheduleNotificationAsync({
           content, trigger: native.channelId ? { channelId: native.channelId } : null,
         })
