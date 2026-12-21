@@ -8,6 +8,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # PR 测试合并提交与第一父提交对比，按影响范围跑连接状态浏览器门槛。
       - uses: actions/setup-node@v4
         with:
           node-version: '22.18.0'
@@ -26,3 +28,10 @@ jobs:
             node node_modules/playwright-core/cli.js install --only-shell chromium
           fi
           bun run browser
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1 || \
+             ! git diff --quiet HEAD^1 HEAD -- ':(top)src/network' ':(top)src/platform' ':(top)src/index.ts' \
+               ':(top)package.json' ':(top)bun.lock' ':(top)qa/network-status.mjs' ':(top)qa/package.json' \
+               ':(top)qa/bun.lock' ':(top)cli' ':(top)config' ':(top).github/workflows/p0.yml'; then
+            node network-status.mjs
+            node network-status.mjs --weapp
+          fi

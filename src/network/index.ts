@@ -2,6 +2,7 @@ import Taro from '@tarojs/taro'
 import { getBrowserJson, type ReadOptions } from './fetch'
 import { unwrap } from './response'
 export { HttpError } from './response'
+export { network, type NetworkState } from './status'
 
 /** 最简用法：http.get<T>(httpsURL)。可传 timeout 与 signal；不后台发送凭证，不默认重试。 */
 export const http = {
