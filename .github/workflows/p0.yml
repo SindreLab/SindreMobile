@@ -26,3 +26,4 @@ jobs:
             node node_modules/playwright-core/cli.js install --only-shell chromium
           fi
           bun run browser
+          node storage.mjs
