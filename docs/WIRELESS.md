@@ -26,7 +26,7 @@ await bluetooth.disconnect(chosenDevice.id)
 ```
 
 - 由用户点击开始。搜索默认 4 秒；可选 `services` 过滤、`durationMs`（最多 15 秒）及 `signal` 取消。只返回本轮事件的 `{ id, name?, rssi? }`，去重、不输出广告广播原始数据。监听与本次扫描在正常、取消和报错路径释放，不打断别处已开始的扫描。
-- `connect` 只连接显式选择的低功耗设备，支持本地取消等待与失败清理；`disconnect` 只关闭 SDK 自己成功建立的连接。连接和蓝牙系统配对不等同。需要权限或配对时遵守宿主系统提示，本阶段不调用 Android 专用 PIN 配对、GATT 读写/订阅，也不模拟它们成功。
+- `connect` 只连接显式选择的低功耗设备，支持本地取消等待与失败清理；`disconnect` 只关闭 SDK 自己成功建立的连接。连接和蓝牙系统配对不等同。需要权限或配对时遵守宿主系统提示，本阶段不调用 Android 专用 PIN 配对，也不模拟配对成功。连接后的服务/特征操作见 [BLE GATT](BLE_GATT.md)。
 
 ## 授权
 
@@ -49,7 +49,7 @@ const deviceSetting = await permission.openSettings('bluetooth') // 系统设置
 | BLE | 官方发现、连接、断开接口；系统蓝牙关闭、权限拒绝、已有扫描等分别处理 | 明确不可用；未接 Web Bluetooth | 未接原生适配 |
 | 授权 | 小程序白名单选择性请求；系统设置只在有可复检的前后台接口时启动 | 此批不接浏览器权限弹窗 | 未接原生适配 |
 
-验证入口：`bun run typecheck`、`bun run test`、`bun test`；从 `qa` 运行 `node wireless-consumer.mjs --browser`，使用已有 Playwright Chromium。消费者测试只创建临时项目：微信仅编译，不触发无线动作；H5 实际点击并检查三个 `unsupported`、零请求、无页面异常。模拟只使用虚构 SSID、设备、权限回调，不访问测试机真实 Wi-Fi/蓝牙。
+验证入口：`bun run typecheck`、`bun run test`、`bun test`；从 `qa` 运行 `node wireless-consumer.mjs --browser`，使用已有 Playwright Chromium。消费者测试只创建临时项目：微信仅编译，不触发无线动作；H5 实际点击并检查 `unsupported`、零请求、无页面异常。模拟只使用虚构 SSID、设备、权限回调，不访问测试机真实 Wi-Fi/蓝牙。
 
 真机未验：授权过的微信 Android/iOS、系统及宿主版本、同名网络及拒绝/取消、带/不带位置限制、单一测试 BLE 外设、回前台、主动关闭开关、超时/迟到结果和长时间资源稳定性。需单独验安卓/iOS 原生适配；H5 不予冒充。
 

@@ -7,8 +7,11 @@ declare const wx: Runtime | undefined
 
 /** 只选择本次构建的平台；不会在导入模块时请求权限或启动硬件。 */
 export function wechat(): Context {
-  if (process.env.TARO_ENV === 'weapp') return { platform: 'WEAPP', runtime: typeof wx === 'undefined' ? undefined : wx }
-  return { platform: process.env.TARO_ENV === 'h5' ? 'H5' : 'UNKNOWN' }
+  let env: string | undefined
+  // 某些原生宿主不提供 Node 的 process；避免这种宿主在可选能力降级前崩溃。
+  try { env = process.env.TARO_ENV } catch { return { platform: 'UNKNOWN' } }
+  if (env === 'weapp') return { platform: 'WEAPP', runtime: typeof wx === 'undefined' ? undefined : wx }
+  return { platform: env === 'h5' ? 'H5' : 'UNKNOWN' }
 }
 export type WechatContext = ReturnType<typeof wechat>
 
