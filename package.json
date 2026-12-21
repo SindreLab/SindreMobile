@@ -12,7 +12,8 @@
     "./network": "./src/network/index.ts",
     "./hardware/camera": "./src/hardware/camera/index.ts",
     "./ui": "./src/ui/index.tsx",
-    "./media": "./src/media/index.ts"
+    "./media": "./src/media/index.ts",
+    "./media/expo": "./src/media/expo/index.ts"
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",
