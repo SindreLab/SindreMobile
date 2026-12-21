@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
 import { inspectToolchains } from './doctor.mjs'
-import { buildNative, EXPO_HOST_FILES } from './native.mjs'
+import { buildNative, EXPO_HOST_FILES, isStarterSource } from './native.mjs'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, join, relative, resolve } from 'node:path'
@@ -67,9 +67,9 @@ function createProject(where) {
   if (existsSync(dest)) throw Error('目录已存在，不会覆盖：' + dest)
   mkdirSync(dest)
   try {
-    for (const file of ['package.json','bun.lock','tsconfig.json','babel.config.js','config','src','cli','examples','tests','.gitignore','project.config.json','docs/P0.md','docs/NATIVE_CLI.md',...EXPO_HOST_FILES.map(name => 'templates/expo/' + name)]) {
+    for (const file of ['package.json','bun.lock','tsconfig.json','babel.config.js','config','src','cli','examples/field-notes','tests','.gitignore','project.config.json','docs/P0.md','docs/NATIVE_CLI.md',...EXPO_HOST_FILES.map(name => 'templates/expo/' + name)]) {
       mkdirSync(dirname(join(dest,file)), { recursive: true })
-      cpSync(join(root, file), join(dest, file), { recursive: true })
+      cpSync(join(root, file), join(dest, file), { recursive: true, filter: isStarterSource })
     }
   } catch (e) { rmSync(dest, { recursive: true, force: true }); throw e }
   console.log('已创建 ' + basename(dest) + '。进入目录后 bun install --frozen-lockfile，再 bun run dev。')

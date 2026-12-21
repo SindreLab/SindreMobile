@@ -4,8 +4,9 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { androidArchitectures, EXPO_HOST_FILES, getNativePalette, nativeEnvironment, prepareNativeProject } from '../cli/native.mjs'
+import { androidArchitectures, EXPO_HOST_FILES, getNativeExports, getNativePalette, nativeEnvironment, prepareNativeProject } from '../cli/native.mjs'
 import { inspectToolchains, NATIVE_ANDROID } from '../cli/doctor.mjs'
+import { network as nativeNetwork } from '../src/network/index.native.ts'
 import getSampleEndpoint from '../config/sample-endpoint.cjs'
 
 test('兼容 37/37.0 SDK 目录，NDK 与 CMake 单独检查，不透露本地路径', () => {
@@ -44,6 +45,20 @@ test('三端复用同一 HTTPS 配置和主题；未知颜色或携凭据的地�
   assert.throws(()=>getNativePalette(css.replaceAll('--sm-paper','--other')),/缺少 paper/)
 })
 
+test('Metro 构建入口跟随公开导出，并优先原生条件', () => {
+  const entries = {'.':'./src/index.ts',
+    './storage/file':'./src/storage/file/index.ts',
+    './app/lifecycle': { 'react-native':'./src/app/lifecycle/index.native.ts', default:'./src/app/lifecycle/index.ts' },
+    './graphics': { 'react-native':'./src/graphics/index.native.tsx', default:'./src/graphics/index.ts' },
+    './package.json':'./package.json', './mock/*':'./src/mock/*.ts'}
+  assert.deepEqual(getNativeExports(entries), {
+    sindremobile:'src/index', 'sindremobile/storage/file':'src/storage/file/index',
+    'sindremobile/app/lifecycle':'src/app/lifecycle/index.native', 'sindremobile/graphics':'src/graphics/index.native',
+  })
+  assert.throws(()=>getNativeExports({ ...entries, './bad':'./src/../foo.ts' }),/无效的 SDK 源码导出/)
+  assert.throws(()=>getNativeExports({ './standalone':'./src/only.ts' }),/主源码入口/)
+})
+
 test('生成独立 RN 构建目录共享真实业务源码，不复制账号配置或 JS 依赖', () => {
   const temp = mkdtempSync(join(tmpdir(),'sm-test-native-'))
   try {
@@ -51,14 +66,30 @@ test('生成独立 RN 构建目录共享真实业务源码，不复制账号配�
     const repo = fileURLToPath(new URL('..',import.meta.url))
     const sdk = join(source,'templates','expo')
     const page = 'examples/field-notes/pages/index/index.tsx'
-    const files = [...EXPO_HOST_FILES.map(f=>'templates/expo/'+f), 'src/theme/tokens.css', page]
+    const files = [...EXPO_HOST_FILES.map(f=>'templates/expo/'+f), 'src/theme/tokens.css', 'package.json', page]
     for (const f of files) { const p=join(source,f); mkdirSync(dirname(p),{recursive:true});copyFileSync(join(repo,f),p) }
     mkdirSync(join(sdk,'node_modules','expo'),{recursive:true})
     writeFileSync(join(sdk,'.env'),'EXAMPLE_PRIVATE=sentinel-not-for-artifacts')
+    mkdirSync(join(source,'examples','field-notes','node_modules'))
+    writeFileSync(join(source,'examples','field-notes','.env.local'),'EXAMPLE_PRIVATE=sentinel-not-for-artifacts')
     const env = { ...nativeEnvironment(), SINDRE_FEED_URL:'https://example.com/entries' }
     assert.equal(prepareNativeProject(source,dest,env,{install:false}),join(sdk,'node_modules','expo'))
     assert.deepEqual(readFileSync(join(dest,page)),readFileSync(join(repo,page)))
     assert.equal(JSON.parse(readFileSync(join(dest,'sample-feed.json'),'utf8')),'https://example.com/entries')
+    assert.equal(JSON.parse(readFileSync(join(dest,'sindre-exports.json'),'utf8')).sindremobile,'src/index')
     assert.throws(()=>readFileSync(join(dest,'.env')), {code:'ENOENT'})
+    assert.throws(()=>readFileSync(join(dest,'examples','field-notes','.env.local')), {code:'ENOENT'})
+    assert.throws(()=>readFileSync(join(dest,'examples','field-notes','node_modules')), {code:'ENOENT'})
   } finally { rmSync(temp,{recursive:true,force:true}) }
+})
+
+test('原生网络状态可调用并明确不支持，不探测服务或阻止业务请求', async () => {
+  const original = globalThis.fetch
+  let calls = 0
+  globalThis.fetch = () => { calls++; throw Error('不得发探针请求') }
+  try {
+    const status = await nativeNetwork.getStatus()
+    assert.deepEqual(status, {ok:false,reason:'unsupported',message:'此平台不能读取网络状态，仍可尝试原操作。'})
+    assert.equal(calls,0)
+  } finally { globalThis.fetch = original }
 })

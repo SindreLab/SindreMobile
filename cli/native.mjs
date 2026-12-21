@@ -8,6 +8,14 @@ import { androidSdk, findProgram, inspectToolchains, NATIVE_ANDROID } from './do
 import getSampleEndpoint from '../config/sample-endpoint.cjs'
 
 export const EXPO_HOST_FILES = ['package.json', 'bun.lock', 'app.json', 'index.js', 'babel.config.js', 'metro.config.js']
+
+const generated = new Set(['node_modules', 'dist', '.expo', '.taro', '.swc', '.git', '.cache', 'test-results'])
+/** 生成 starter 时仅保存源码，不携带本机依赖、产物或环境配置。 */
+export function isStarterSource(path) {
+  const name = basename(path).toLowerCase()
+  return !generated.has(name) && name !== '.env' && !name.startsWith('.env.')
+}
+
 const terminal = (title, bin, args, { cwd, env, capture = false } = {}) => {
   const r = spawnSync(bin, args, { cwd, env, encoding: 'utf8', stdio: capture ? 'pipe' : 'inherit', windowsHide: true })
   if (r.error || r.status !== 0) {
@@ -56,11 +64,34 @@ export function getNativePalette(css) {
   }))
 }
 
+/**
+ * 只把已公开的本地源码入口交给 Metro。新增 SDK 子模块不用再改构建模板；
+ * 条件入口优先选择 react-native，普通无后缀入口继续由 Metro 选择 .native 文件。
+ */
+export function getNativeExports(entries) {
+  const paths = []
+  for (const [key, entry] of Object.entries(entries ?? {})) {
+    if (!(key === '.' || /^\.\/[\w-]+(?:\/[\w-]+)*$/.test(key))) continue
+    let target = entry
+    while (target && typeof target === 'object' && !Array.isArray(target))
+      target = target['react-native'] ?? target.import ?? target.default
+    if (typeof target !== 'string' || !target.startsWith('./src/')) continue
+    const parts = target.slice(2).split('/')
+    if (!parts.every(part => /^[\w.-]+$/.test(part) && part !== '.' && part !== '..') ||
+        !/\.(?:[mc]?[jt]sx?)$/.test(target)) throw Error('无效的 SDK 源码导出：' + key)
+    const name = key === '.' ? 'sindremobile' : 'sindremobile/' + key.slice(2)
+    paths.push([name, target.slice(2).replace(/\.(?:[mc]?[jt]sx?)$/, '')])
+  }
+  if (!paths.some(([name]) => name === 'sindremobile')) throw Error('缺少 SindreMobile 主源码入口')
+  return Object.fromEntries(paths)
+}
+
 /** 可选 Expo 工具链只在正式原生构建或原生验收时安装，不进入 Taro 依赖。 */
 export function prepareNativeProject(root, host, env, { install = true } = {}) {
   const template = join(root, 'templates', 'expo')
   const source = join(root, 'src')
   const colors = getNativePalette(readFileSync(join(source, 'theme', 'tokens.css'), 'utf8'))
+  const exportsMap = getNativeExports(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).exports)
   const url = getSampleEndpoint(env.SINDRE_FEED_URL)
   if (install) {
     const bun = findProgram('bun', env)
@@ -70,12 +101,13 @@ export function prepareNativeProject(root, host, env, { install = true } = {}) {
   const modules = realpathSync(join(template, 'node_modules'))
   mkdirSync(host)
   for (const file of EXPO_HOST_FILES) cpSync(join(template, file), join(host, file))
-  cpSync(source, join(host, 'src'), { recursive: true })
+  cpSync(source, join(host, 'src'), { recursive: true, filter: isStarterSource })
   mkdirSync(join(host, 'examples'))
-  cpSync(join(root, 'examples', 'field-notes'), join(host, 'examples', 'field-notes'), { recursive: true })
+  cpSync(join(root, 'examples', 'field-notes'), join(host, 'examples', 'field-notes'), { recursive: true, filter: isStarterSource })
   symlinkSync(modules, join(host, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
   writeFileSync(join(host, 'src', 'theme', 'native-tokens.json'), JSON.stringify(colors))
   writeFileSync(join(host, 'sample-feed.json'), JSON.stringify(url))
+  writeFileSync(join(host, 'sindre-exports.json'), JSON.stringify(exportsMap))
   return join(modules, 'expo')
 }
 

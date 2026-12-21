@@ -1,10 +1,10 @@
 # P0：同一份项目手记的构建和设备验收
 
-业务只维护 [一份页面](../examples/field-notes/pages/index/index.tsx)。微信/H5 仍用 Taro；Android/iOS 用本地 Expo/React Native。原生工程按次生成，不用 WebView，不要手动维护两份页面或第二套颜色。当前未发布 npm 包。
+业务只维护 [一份页面](../examples/field-notes/pages/index/index.tsx)。微信/H5 仍用 Taro；Android/iOS 用本地 Expo/React Native。原生工程按次生成，不用 WebView，不要手动维护两份页面或第二套颜色。公开子路径从 SDK 的 exports 中读取，平台特有模块选择原生入口；新增模块不必改宿主模板。通用入口为 .ts 而原生入口为 .native.tsx 时，请在 exports 显式给出 react-native 条件，不能依赖 Metro 跨扩展名的隐式优先级。当前未发布 npm 包。
 
 ## 构建
 
-Node 22.18+，Bun 1.3.14。由源码创建项目；要用自己的应用图标、名称和标识，可以编辑生成项目中的 templates/expo/app.json。默认标识只用于本地试用，不用于上架。
+Node 22.18+，Bun 1.3.14。由源码创建项目；要用自己的应用名称和标识，可以编辑生成项目中的 templates/expo/app.json。默认标识只用于本地试用，不用于上架。 create 只复制选定的「项目手记」业务示例与必要配置，不携带其他示例、node_modules、临时产物或 .env 文件。
 
     node cli/index.mjs create MyApp
     cd MyApp
@@ -30,11 +30,11 @@ Node 22.18+，Bun 1.3.14。由源码创建项目；要用自己的应用图标�
 
 - 在模板目录执行 bun install --frozen-lockfile，再从仓库根执行 node qa/native-bundles.mjs。检查 Android/iOS Hermes 字节码引用同一份 42 行业务页，包含真正的原生适配层且只加载一份 React；同时验证两种官方工程确实生成。此检查不制造 APK/.app。
 - 独立 GitHub Actions 分别调用真实 Android/iOS CLI，核验内置 JS、包名、架构和签名边界；iOS 有 Simulator 时另外尝试安装启动。构建、进程存活、页面交互和真机属于不同证据。
-- 记录快照：本地 Node 与 Bun 20/20、TypeScript 通过；同一次 build all 中 H5/微信已实编并检查产物，Linux 机缺少 SDK 时 Android/iOS 返回未构建，未把模板或 JS 包算作安装包。微信手机授权、原生手机以及原生界面截图待验。
+- 记录快照：本地 Node 与 Bun 22/22、TypeScript 通过；同一次 build all 中 H5/微信已实编并检查产物，Linux 机缺少 SDK 时 Android/iOS 返回未构建，未把模板或 JS 包算作安装包。[正式 Android CI](https://github.com/SindreYang/SindreMobile/actions/runs/50811636300/job/156810997961) 已通过用户 CLI：Gradle 出包 6 分 30 秒，arm64 预览 APK 为 20,846,352 B，核验包名、内置 JS、DEX、架构以及调试签名，未安装手机。 [同一提交的 iOS CI](https://github.com/SindreYang/SindreMobile/actions/runs/50811636300/job/156810998278) 在 Xcode 26.6 生成无签名 arm64 的 SindreMobile.app，核验 Mach-O 模拟器平台和 1,518,542 B 内置 JS；真正安装到 iPhone Simulator，启动后进程仍存活 8 秒。此项未检查画面或触控。微信手机授权、原生手机以及原生界面截图待验。
 
 ## 设备和扫码验收
 
-扫码仍是微信标准组件能力，Android/iOS 暂时给同一手输路径，不擅自请求相机。只编译或模拟微信接口不能通过真机门槛。请使用自己的小程序和设备，不用真实订单、个人资料或可访问链接作为二维码文本。
+扫码仍是微信标准组件能力，Android/iOS 暂时给同一手输路径，不擅自请求相机。原生未接入网络状态时返回不支持，不发送探针或阻止照常请求。只编译或模拟微信接口不能通过真机门槛。请使用自己的小程序和设备，不用真实订单、个人资料或可访问链接作为二维码文本。
 
 1. 用已授权的测试 AppID 在微信开发者工具导入项目，保留合法域名校验。打开后用微信的真机调试功能进入同一页。只记录基础库、设备系统、实际 HTTP 结果，不记录 AppID、账号、拍摄画面或扫描内容。
 2. 保持未授权状态首次点击「扫码填入」，由本人在手机上处理系统弹窗；授权后扫人工准备的文本二维码（如 QA-204），确认编号自动填入且不发送到列表接口。另在权限中撤销，回页面后点击并拒绝；应显示可操作的手输替代，原编号不变。取消应无重复提示且能再次操作。
