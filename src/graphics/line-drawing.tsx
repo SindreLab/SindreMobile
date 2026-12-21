@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { Canvas, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { fitPaths, previewHeight, type DrawingProps, type FittedPaths } from './geometry'
+import { fitPaths, getSvgOutline, previewHeight, type DrawingProps, type FittedPaths } from './geometry'
 import '../theme/tokens.css'
 import './preview.css'
 
@@ -59,11 +59,10 @@ export function LineDrawing({paths,label='二维轮廓',height:requested}: Drawi
   const height=previewHeight(requested)
   if(!drawing || drawing==='invalid')return <View className="sm-graphic-message"><Text>{drawing==='invalid'?'轮廓坐标无效。':'暂无可显示的轮廓。'}</Text></View>
   if(process.env.TARO_ENV==='h5') {
-    const w=Math.max(drawing.width,0.015)/0.85,h=Math.max(drawing.height,0.015)/0.85
+    const { viewBox, paths: strokes } = getSvgOutline(drawing)
     return <svg className="sm-graphic-canvas" style={{height}} role="img" aria-label={label}
-      viewBox={[-w/2,-h/2,w,h].join(' ')} preserveAspectRatio="xMidYMid meet">
-      {drawing.strokes.map(({points,closed},i)=><path key={i}
-        d={points.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ')+(closed?' Z':'')}
+      viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
+      {strokes.map((d,i)=><path key={i} d={d}
         fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>)}
     </svg>
   }

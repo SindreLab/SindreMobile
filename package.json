@@ -12,7 +12,10 @@
     "./network": "./src/network/index.ts",
     "./hardware/camera": "./src/hardware/camera/index.ts",
     "./ui": "./src/ui/index.tsx",
-    "./graphics": "./src/graphics/index.ts"
+    "./graphics": {
+      "react-native": "./src/graphics/index.native.tsx",
+      "default": "./src/graphics/index.ts"
+    }
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",

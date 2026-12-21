@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const [cliCheckout, mode, destination = 'dist/native-graphics'] = process.argv.slice(2)
+assert.ok(cliCheckout && ['bundle', 'android', 'ios'].includes(mode),
+  '用法：node qa/native-graphics.mjs <已检出的 Expo CLI 目录> bundle|android|ios [产物目录]')
+const base = realpathSync(cliCheckout)
+const { EXPO_HOST_FILES, nativeEnvironment, prepareNativeProject, exportNativeBundle, buildNative } =
+  await import(pathToFileURL(join(base, 'cli', 'native.mjs')).href)
+const svgVersion = '15.16.0'
+const out = resolve(destination)
+mkdirSync(out, { recursive: true })
+const stagingRoot = realpathSync(out)
+const work = mkdtempSync(join(stagingRoot, 'sindre-graphics-'))
+const sdk = join(work, 'sdk')
+const template = join(sdk, 'templates', 'expo')
+const fromFixture = file => join(root, 'examples', 'graphics-preview', file)
+const read = path => readFileSync(path, 'utf8')
+const json = path => JSON.parse(read(path))
+const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n')
+const env = nativeEnvironment()
+function bun(args, cwd) {
+  const child = spawnSync(process.platform === 'win32' ? 'bun.exe' : 'bun', args,
+    { cwd, env, stdio: 'inherit', windowsHide: true })
+  assert.equal(child.status, 0, child.error?.message || args.join(' ') + ' 失败')
+}
+function prepareConsumer() {
+  mkdirSync(template, { recursive: true })
+  for (const file of EXPO_HOST_FILES) cpSync(join(base, 'templates', 'expo', file), join(template, file))
+  for (const dir of ['src', 'config']) cpSync(join(base, dir), join(sdk, dir), { recursive: true })
+  cpSync(join(root, 'src', 'graphics'), join(sdk, 'src', 'graphics'), { recursive: true })
+  // CLI #4 的 最初 版本仍使用显式原生子路径；只在隔离测试工程补测试入口。
+  const metroPath = join(template, 'metro.config.js')
+  const config = read(metroPath)
+  if (!config.includes('sindre-exports.json')) {
+    const mark = "['sindremobile/ui', 'ui'],"
+    assert.ok(config.includes(mark), '此 Expo 模板的入口与验收脚本不匹配')
+    writeFileSync(metroPath, config.replace(mark, mark + "\n  ['sindremobile/graphics', 'graphics/index.native'],"))
+  }
+  const pkg = json(join(base, 'package.json'))
+  pkg.exports['./graphics'] = json(join(root, 'package.json')).exports['./graphics']
+  writeJson(join(sdk, 'package.json'), pkg)
+  // 不改 CLI 或手记项目，只把 QA 消费页面放进 CLI 已支持的目录。
+  const page = join(sdk, 'examples', 'field-notes', 'pages', 'index')
+  mkdirSync(page, { recursive: true })
+  for (const file of ['index.tsx', 'part.ts']) cpSync(fromFixture(file), join(page, file))
+  const app = json(join(template, 'app.json'))
+  app.expo.name = 'SindreMobile 轮廓预览'
+  app.expo.slug = 'sindremobile-graphics-qa'
+  app.expo.android.package = app.expo.ios.bundleIdentifier = 'dev.sindremobile.graphicslab'
+  writeJson(join(template, 'app.json'), app)
+}
+
+function setNativeEntry(svg) {
+  // 无 SVG 套件模式从未导入它，避免把一个未注册的原生管理器带入普通宿主。
+  const file = svg ? 'native-entry.js' : 'native-entry-no-svg.js'
+  writeFileSync(join(template, 'index.js'),
+    read(fromFixture(file)).replace('./examples/graphics-preview/index', './examples/field-notes/pages/index/index'))
+}
+function installSvg(typecheck = false) {
+  const pkg = json(join(template, 'package.json'))
+  pkg.dependencies['react-native-svg'] = svgVersion
+  if (typecheck) pkg.devDependencies = { ...pkg.devDependencies, '@types/react': '19.3.0', typescript: '5.8.3' }
+  writeJson(join(template, 'package.json'), pkg)
+  // 仅为隔离验收项目更新官方推荐的可选组件；不动仓库或默认宿主的 lock。
+  bun(['install', '--ignore-scripts'], template)
+  assert.equal(json(join(template, 'node_modules', 'expo', 'bundledNativeModules.json'))['react-native-svg'], svgVersion)
+  assert.equal(json(join(template, 'node_modules', 'react-native-svg', 'package.json')).version, svgVersion)
+}
+/** 用实际 Expo 的 React 19 与库类型测试文档中的接入方式。 */
+function verifyConsumerTypes(host) {
+  writeFileSync(join(host, 'native-consumer.tsx'), `import Svg, { Path } from 'react-native-svg'
+import { LineDrawing, NativeGraphicsProvider, ThreeViewer } from './src/graphics/index.native'
+export const Preview = () => <NativeGraphicsProvider svg={Svg} path={Path}>
+  <LineDrawing paths={[{ points: [[0, 0], [3, 2], [2, 4]], closed: true }]} />
+  <ThreeViewer src="/part.stl" />
+</NativeGraphicsProvider>
+`)
+  const typecheck = spawnSync(process.execPath, [join(host, 'node_modules/typescript/bin/tsc'),
+    '--types', 'react', '--noEmit', '--strict', '--skipLibCheck', '--jsx', 'react-jsx',
+    '--target', 'ES2022', '--module', 'ESNext', '--moduleResolution', 'bundler', '--resolveJsonModule', 'native-consumer.tsx'],
+  { cwd: host, env, stdio: 'inherit', windowsHide: true })
+  assert.equal(typecheck.status, 0, typecheck.error?.message || 'Expo 公开接口类型验收未通过')
+  console.log('Expo React 19 和 react-native-svg 真实类型接入通过')
+}
+function verifyNativeBundles(svg) {
+  const variant = svg ? 'with-svg' : 'without-svg'
+  const host = join(work, variant)
+  const expo = prepareNativeProject(sdk, host, env, { install: false })
+  if (svg) verifyConsumerTypes(host)
+  const nativeEntry = 'src/graphics/index.native.tsx'
+  return ['android', 'ios'].map(platform => {
+    const bundleOut = join(work, variant + '-' + platform)
+    exportNativeBundle(host, expo, platform, bundleOut, env)
+    const metadata = json(join(bundleOut, 'metadata.json'))
+    const bundle = metadata.fileMetadata[platform]?.bundle ?? ''
+    assert.equal(metadata.bundler, 'metro')
+    assert.match(bundle, /\.hbc$/)
+    const map = json(join(bundleOut, bundle + '.map'))
+    const paths = map.sources.map(p => p.replaceAll('\\', '/'))
+    for (const [source, path] of [[join(root, nativeEntry), nativeEntry],
+      [fromFixture('index.tsx'), 'examples/field-notes/pages/index/index.tsx']]) {
+      const at = paths.findIndex(p => p === path || p.endsWith('/' + path))
+      assert.notEqual(at, -1, '缺少共享代码：' + path)
+      assert.equal(map.sourcesContent[at], read(source))
+    }
+    assert.equal(paths.filter(p => /(^|\/)node_modules\/react\/index\.js$/.test(p)).length, 1)
+    const selected = paths.some(p => /(^|\/)node_modules\/react-native-svg\//.test(p))
+    assert.equal(selected, svg, 'SVG 仅在使用方显式启用时存在')
+    assert.ok(!paths.some(p => /@tarojs\/|\/node_modules\/three\/|three-viewer\.h5|render-stl|expo-gl\//.test(p)))
+    return { platform, variant, bytes: readFileSync(join(bundleOut, bundle)).byteLength,
+      svg: selected ? svgVersion : false, nativeBinary: false, deviceVerified: false }
+  })
+}
+
+try {
+  prepareConsumer()
+  if (mode === 'bundle') {
+    setNativeEntry(false)
+    bun(['install', '--frozen-lockfile', '--ignore-scripts'], template)
+    const minimal = verifyNativeBundles(false)
+    setNativeEntry(true)
+    installSvg(true)
+    const records = [...minimal, ...verifyNativeBundles(true)]
+    writeJson(join(out, 'hermes.json'), records)
+    console.log(JSON.stringify(records))
+  } else {
+    setNativeEntry(true)
+    installSvg()
+    assert.deepEqual(readdirSync(out), [basename(work)], '验收目录必须是新目录，避免覆盖既有产物')
+    const result = await buildNative(sdk, out, mode)
+    writeJson(join(out, 'native.json'), { ...result, optionalSvg: svgVersion, deviceVerified: false })
+    console.log(JSON.stringify(result))
+  }
+} finally {
+  const identity = relative(stagingRoot, realpathSync(work))
+  if (identity.startsWith('sindre-graphics-') && !identity.includes(sep)) rmSync(work, { recursive: true })
+}
