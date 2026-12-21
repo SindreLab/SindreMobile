@@ -21,18 +21,25 @@ server.listen(0,'127.0.0.1'); await once(server,'listening')
 let browser
 try {
   browser = await chromium.launch({ executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined })
-  const page = await browser.newPage({ viewport:{width:390,height:844}, deviceScaleFactor:2, hasTouch:true, reducedMotion:'reduce' })
+  const page = await browser.newPage({ viewport:{width:390,height:844}, deviceScaleFactor:2, isMobile:true, hasTouch:true, reducedMotion:'reduce' })
   const errors = []; page.on('pageerror',error => errors.push(error.message))
-  let release, releaseMalformed, seenMalformed, calls = 0
-  const firstPending = new Promise(done => { release = done })
-  const nextPending = new Promise(done => { releaseMalformed = done })
-  const secondRequest = new Promise(done => { seenMalformed = done })
+  let calls = 0
+  const held = new Map([1,2,4,7].map(step => [step,Promise.withResolvers()]))
+  const seenMalformed = Promise.withResolvers()
+  const stamp = '2026-12-20T15:40:34Z'
+  const entries = [
+    {sha:'c429a821ad2f',commit:{message:'适配深色主题下的输入与状态提示',committer:{date:stamp}}},
+    {sha:'a7dc635d1981',commit:{message:'项目手记：列表加载、失败重试和编号采集'}},
+    {sha:'412f0cdd91b4',commit:{message:'Keep the update list readable with long text and small screens',
+      committer:{date:'2026-02-30T09:00:00Z'}}}
+  ]
+  const restored = [{sha:'8b43c70a94fe',commit:{message:'服务恢复后取得的记录',committer:{date:'2026-12-21T10:24:00Z'}}}]
   await page.route('https://api.github.com/repos/SindreYang/SindreMobile/commits*', async route => {
     const step = ++calls
-    if (step === 1) await firstPending
-    if (step === 2) { seenMalformed(); await nextPending }
-    const status = step === 1 ? 503 : 200
-    const json = step === 2 ? {wrong:true} : [{sha:'1234567',commit:{message:'浏览器回归记录'}}]
+    if (step === 2) seenMalformed.resolve()
+    await held.get(step)?.promise
+    const status = step === 1 || step === 4 ? 503 : 200
+    const json = step === 2 ? {wrong:true} : step === 3 ? entries : step === 5 ? restored : []
     await route.fulfill({status,json,headers:{'Access-Control-Allow-Origin':'*'}})
   })
   await page.goto('http://127.0.0.1:' + server.address().port)
@@ -47,37 +54,57 @@ try {
     assert.ok(Math.abs(actual-baseline) <= 8, `${phase}: input offset ${baseline.toFixed(1)} → ${actual.toFixed(1)} CSS px`)
   }
   await page.getByRole('heading',{level:1,name:'项目手记'}).waitFor()
+  assert.ok(await page.getByRole('main').isVisible())
+  const input = page.getByRole('textbox',{name:'编号'})
+  const scan = page.getByRole('button',{name:'扫码填入'})
+  const tabTo = async control => {
+    await page.keyboard.press('Tab')
+    assert.ok(await control.evaluate(el => el === document.activeElement))
+  }
   await page.getByRole('status').filter({hasText:'正在获取更新…'}).waitFor()
-  release()
+  held.get(1).resolve()
   const retry = page.getByRole('button',{name:'重试'})
   await retry.waitFor(); await assertStable('503'); assert.equal(calls,1)
-  await page.keyboard.press('Tab'); assert.ok(await retry.evaluate(el => el === document.activeElement))
+  await tabTo(input); await tabTo(scan); await tabTo(retry)
   await page.keyboard.press('Enter')
-  await Promise.race([secondRequest,page.waitForTimeout(10000).then(() => { throw Error('键盘重试没有发出第二次请求') })])
-  await loading.waitFor(); releaseMalformed(); await retry.waitFor()
+  await Promise.race([seenMalformed.promise,page.waitForTimeout(10000).then(() => { throw Error('键盘重试没有发出第二次请求') })])
+  await loading.waitFor(); held.get(2).resolve(); await retry.waitFor()
   await retry.click()
-  await page.getByText('浏览器回归记录',{exact:true}).waitFor(); await assertStable('已加载')
+  await page.getByText('412f0cd',{exact:true}).waitFor(); await assertStable('已加载')
   assert.equal(calls,3,'首请求 + 每次显式重试各一次')
+  const list = page.locator('.sm-group-list')
+  const date = list.locator('time')
+  assert.equal(await date.count(),1,'仅有效的来源日期可展示，缺值和不存在的日期都不补')
+  assert.equal(await date.getAttribute('datetime'),stamp)
+  assert.equal(await date.textContent(),'2026-12-20')
   const refresh = page.getByRole('button',{name:'刷新更新'})
-  await refresh.focus(); await page.keyboard.press('Tab')
-  const input = page.getByLabel('可扫码，也可手动输入')
-  assert.ok(await input.evaluate(el => el === document.activeElement))
-  await input.fill('QA-204'); await page.keyboard.press('Tab')
-  const scan = page.getByRole('button',{name:'扫码填入'})
-  assert.ok(await scan.evaluate(el => el === document.activeElement))
+  await input.focus(); await input.fill('QA-204'); await tabTo(scan)
   await page.keyboard.press('Space')
   await page.getByText('此平台暂不支持扫码，可手动输入编号。',{exact:true}).waitFor()
   assert.equal(await input.inputValue(),'QA-204'); assert.ok(await refresh.isEnabled())
   assert.ok(await page.getByRole('status').filter({hasText:'此平台暂不支持扫码，可手动输入编号。'}).isVisible())
   for (const colorScheme of ['light','dark']) {
     await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
+    const themeColor = await page.locator('meta[name="theme-color"]').evaluateAll(tags =>
+      tags.find(tag => !tag.media || matchMedia(tag.media).matches)?.content)
+    assert.equal(themeColor,colorScheme === 'dark' ? '#151820' : '#ffffff', 'H5 浏览器主题与页面配色同调')
     for (const width of [320,390,1280]) {
-      await page.setViewportSize({width,height:844})
+      await page.setViewportSize({width,height:width === 320 ? 640 : 844})
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
       for (const control of [refresh,input,scan]) {
         const box = await control.boundingBox()
         assert.ok(box.height >= 44 && box.height <= 54 && box.width >= 44,'触区不得缩小或随桌面等比放大')
       }
+      const field = await input.boundingBox(), button = await scan.boundingBox()
+      assert.ok(Math.abs(field.y-button.y) < 2 && field.x+field.width < button.x,
+        '手机上编号与扫码并排，且触区不相互覆盖')
+      assert.ok(button.y+button.height < (width === 320 ? 640 : 844),'扫码不得落到首屏外')
+      assert.ok(await page.getByText('412f0cd',{exact:true}).evaluate(el => {
+        const meta = el.parentElement.getBoundingClientRect()
+        const title = el.parentElement.previousElementSibling.getBoundingClientRect()
+        const style = getComputedStyle(el.parentElement.previousElementSibling)
+        return Math.abs(meta.left-title.left) < 1 && meta.top >= title.bottom && parseFloat(style.fontSize) >= 16
+      }), '活动标题与短哈希同轴，正文保持可读')
       assert.ok(await refresh.evaluate(el => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)'))
     }
   }
@@ -91,5 +118,33 @@ try {
   await touch('touchCancel',[])
   await page.waitForFunction(color => getComputedStyle(document.querySelector('.sm-group-panel .sm-action')).backgroundColor === color,before)
   await cdp.detach()
-  assert.deepEqual(errors,[]); console.log('通过：H5 生产产物 503/无效数据/恢复、加载、键盘、扫码降级和窄屏，受控请求数 =',calls)
+  // 先读成功再触发一次真 HTTP 503：在等待和报错时逐条保留，不移动编号入口。
+  const oldRows = await list.locator('.sm-entry-title').allTextContents()
+  await refresh.click(); await loading.waitFor()
+  assert.ok(await loading.isDisabled())
+  assert.deepEqual(await list.locator('.sm-entry-title').allTextContents(),oldRows)
+  held.get(4).resolve()
+  await list.getByRole('status').filter({hasText:'刷新失败，仍显示上次的记录。'}).waitFor()
+  assert.deepEqual(await list.locator('.sm-entry-title').allTextContents(),oldRows)
+  assert.equal(await date.getAttribute('datetime'),stamp)
+  assert.equal(await input.inputValue(),'QA-204')
+  await assertStable('已加载后刷新失败'); assert.equal(calls,4)
+  await retry.click()
+  await list.getByText('服务恢复后取得的记录',{exact:true}).waitFor()
+  assert.equal(await list.locator('.sm-entry-title').count(),1,'恢复后只显示新响应')
+  assert.equal(await date.textContent(),'2026-12-21')
+  assert.equal(calls,5); assert.equal(await input.inputValue(),'QA-204')
+
+  const empty = list.getByRole('status').filter({hasText:'还没有提交记录'})
+  await refresh.click(); await empty.waitFor()
+  assert.equal(await date.count(),0)
+  await assertStable('空列表'); assert.equal(calls,6)
+  await refresh.click(); await loading.waitFor()
+  assert.ok(await empty.isVisible(),'已确认的空列表刷新时不跳回首次加载提示')
+  assert.equal(await list.getByText('正在获取更新…',{exact:true}).count(),0)
+  held.get(7).resolve()
+  await refresh.waitFor(); await assertStable('空列表再刷新')
+  assert.equal(calls,7,'每次显式刷新或重试只发一个请求')
+  assert.equal(await input.inputValue(),'QA-204','刷新或空列表不得清掉已填写编号')
+  assert.deepEqual(errors,[]); console.log('通过：日期有值/缺值/无效、已加载后503保留/恢复、稳定空态、扫码降级、键盘和窄屏；请求数 =',calls)
 } finally { try { await browser?.close() } finally { server.closeAllConnections(); server.close() } }
