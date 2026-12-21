@@ -11,7 +11,11 @@
     ".": "./src/index.ts",
     "./network": "./src/network/index.ts",
     "./hardware/camera": "./src/hardware/camera/index.ts",
-    "./ui": "./src/ui/index.tsx"
+    "./ui": "./src/ui/index.tsx",
+    "./storage": {
+      "react-native": "./src/storage/index.native.ts",
+      "default": "./src/storage/index.ts"
+    }
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",
