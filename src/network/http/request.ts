@@ -27,22 +27,25 @@ const invalid = () => new HttpRequestError('invalid_input')
 const methods: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 
 /** 两端只接受显式 JSON 写入。正文仅编码一次，小程序与浏览器发送同一串内容。 */
-function prepare(url: string, options: RequestOptions) {
+function prepare(url: string, options: RequestOptions, nativeRead = false) {
   const { method = 'GET', timeout = 10000, responseType = 'json' } = options
   const host = typeof url === 'string' && /^https:\/\/([^/?#]+)/i.exec(url)?.[1]
   if (!host || host.includes('@') || /[\\\s\u0000-\u001f\u007f]/.test(url) || !methods.includes(method)
     || (responseType !== 'json' && responseType !== 'text') || !Number.isSafeInteger(timeout) || timeout < 1 || timeout > 2147483647) throw invalid()
+  // 先拒绝原生写入，不读取或序列化用户提供的写入正文。
+  if (nativeRead && !['GET', 'HEAD', 'OPTIONS'].includes(method)) throw new HttpRequestError('unsupported_method')
   const headers: Record<string, string> = Object.create(null)
   for (const [key, v] of Object.entries(options.headers ?? {})) {
     const k = key.toLowerCase()
     if (!/^[!#$%&'*+.^_|\x60~0-9A-Za-z-]+$/.test(k) || typeof v !== 'string' || /[\r\n\u0000]/.test(v)
       || k === 'cookie' || k === 'set-cookie' || k === 'host' || k === 'content-length' || k === 'referer' || k in headers) throw invalid()
+    if (nativeRead && ['x-http-method', 'x-http-method-override', 'x-method-override'].includes(k)) throw invalid()
     headers[k] = v
   }
   headers.accept ??= responseType === 'text' ? 'text/plain, */*' : 'application/json'
   let body: string | undefined
   if (options.json !== undefined) {
-    if (method === 'GET' || method === 'HEAD') throw invalid()
+    if (nativeRead || method === 'GET' || method === 'HEAD') throw invalid()
     try { body = JSON.stringify(options.json) } catch { throw invalid() }
     if (body === undefined) throw invalid()
     headers['content-type'] ??= 'application/json'
@@ -59,16 +62,17 @@ function normalizeHeaders(entries: Record<string, unknown>) {
   }
   return headers
 }
-function browser(url: string, plan: Plan, fetcher: typeof fetch) {
+function getFetchResponse(url: string, plan: Plan, fetcher: typeof fetch, nativeRead = false) {
   if (typeof fetcher !== 'function' || typeof AbortController === 'undefined') throw new HttpRequestError('unsupported_platform')
   const ctrl = new AbortController()
   const result = fetcher(url, { method: plan.method, headers: plan.headers, body: plan.body, signal: ctrl.signal,
-    credentials: 'omit', referrerPolicy: 'no-referrer', redirect: ['GET', 'HEAD'].includes(plan.method) ? 'follow' : 'error' })
+    credentials: 'omit', referrerPolicy: 'no-referrer', redirect: !nativeRead && ['GET', 'HEAD'].includes(plan.method) ? 'follow' : 'error' })
     .then(async r => {
+      if (nativeRead && r.redirected) throw new HttpRequestError('network')
       if (!r.ok) throw new HttpError(r.status)
       const headers: Record<string, string> = Object.create(null)
       r.headers.forEach((v, k) => { headers[k] = v })
-      return { status: r.status, headers: normalizeHeaders(headers), text: await r.text() }
+      return { status: r.status, headers: normalizeHeaders(headers), text: plan.method === 'HEAD' || r.status === 204 || r.status === 205 ? '' : await r.text() }
     })
   return { result, abort: () => ctrl.abort() }
 }
@@ -95,7 +99,8 @@ export function requestIn<T>(platform: string | undefined, api: Host | undefined
   fetcher?: typeof fetch): RequestTask<HttpResponse<T>> {
   let cancel = () => {}
   const promise = new Promise<HttpResponse<T>>((resolve, reject) => {
-    const plan = prepare(url, options)
+    if (platform === 'rn' && !fetcher) throw new HttpRequestError('unsupported_platform')
+    const plan = prepare(url, options, platform === 'rn')
     if (options.signal?.aborted) throw new HttpRequestError('cancelled')
     let settled = false, abort: (() => void) | undefined, timer: ReturnType<typeof setTimeout>
     const clear = () => { settled = true; clearTimeout(timer); options.signal?.removeEventListener('abort', cancel); cancel = () => {} }
@@ -115,7 +120,8 @@ export function requestIn<T>(platform: string | undefined, api: Host | undefined
       reject(new HttpRequestError(/timeout|timed out/i.test(message) ? 'timeout' : /abort|cancel/i.test(message) ? 'cancelled' : 'network'))
     }
     try {
-      const flight = platform === 'h5' ? browser(url, plan, fetcher ?? globalThis.fetch) :
+      const flight = platform === 'h5' ? getFetchResponse(url, plan, fetcher ?? globalThis.fetch) :
+        platform === 'rn' && fetcher ? getFetchResponse(url, plan, fetcher, true) :
         platform === 'weapp' ? weapp(url, plan, api) : undefined
       if (!flight) throw new HttpRequestError('unsupported_platform')
       abort = flight.abort
@@ -129,12 +135,12 @@ export function requestIn<T>(platform: string | undefined, api: Host | undefined
   return Object.assign(promise, { cancel: () => cancel() })
 }
 /** 为平台入口组合同一套调用签名；选择平台时不预连接，不触发任何业务请求。 */
-export function makeHttpMethods(platform: () => string | undefined, api?: Host) {
+export function makeHttpMethods(platform: () => string | undefined, api?: Host, loadFetch?: () => typeof fetch | undefined) {
   function request(url: string, options: RequestOptions & { method: 'HEAD' }): RequestTask<HttpResponse<undefined>>
   function request(url: string, options: RequestOptions & { responseType: 'text' }): RequestTask<HttpResponse<string>>
   function request<T = unknown>(url: string, options?: RequestOptions): RequestTask<HttpResponse<T>>
   function request<T = unknown>(url: string, options: RequestOptions = {}) {
-    return requestIn<T>(platform(), api, url, options)
+    return requestIn<T>(platform(), api, url, options, loadFetch?.())
   }
   return {
     request,
