@@ -21,6 +21,6 @@ const edit = await http.request<{ title: string }>(url, { method: 'PUT', json: {
 | --- | --- | --- |
 | H5 | GET、POST、PUT、PATCH、DELETE、HEAD、OPTIONS | 标准 Fetch；写入请求不跟重定向，避免将正文重复提交给另一个地址。自动化只连本机 HTTPS 临时夹具，不代表真实生产接口验收。 |
 | 微信 | GET、POST、PUT、DELETE、HEAD、OPTIONS | 用 Taro 原生请求；即使 Taro 联合类型含 PATCH，[微信官方 RequestOption](https://github.com/wechat-miniprogram/api-typings/blob/master/types/wx/lib.wx.api.d.ts) 未列出，所以 PATCH 在发送前报 `unsupported_method`。微信重定向和合法域名由宿主控制；写接口应提供最终直达地址。小程序编译/契约不等于真机。 |
-| Android/iOS 原生 | 此批未接写入传输 | 独立 `sindremobile/network/http` 的原生入口可导入，调用返回 `unsupported_platform`。根入口最终与原生宿主 PR 对接；未通过真机前不标支持。 |
+| Android/iOS 原生 | Expo 58.1.4 下，实验支持 GET、HEAD、OPTIONS（全部不跟重定向） | [原生适配说明](NATIVE_HTTP.md)。独立 `sindremobile/network/http` 子入口；写入报 `unsupported_method`，其他宿主或未经核对版本返回 `unsupported_platform`，不回退到全局 fetch。真机未验，不计入发布完成。 |
 
 开发复验：在仓库根与 `qa/` 各执行 `bun install --frozen-lockfile` 后，根目录执行 `bun run typecheck`、`bun run test` 和 `bun test`。浏览器联测为 `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/path/to/chromium node qa/http-request.mjs`，使用临时本机 HTTPS 与内存记录，无真实账号、数据库或业务服务。本次不包含登录刷新、拦截器、原生文件或长连接。

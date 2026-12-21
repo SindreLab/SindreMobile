@@ -59,18 +59,27 @@ function normalizeHeaders(entries: Record<string, unknown>) {
   }
   return headers
 }
-function browser(url: string, plan: Plan, fetcher: typeof fetch) {
+function getFetchResponse(url: string, plan: Plan, fetcher: typeof fetch, nativeRead = false) {
   if (typeof fetcher !== 'function' || typeof AbortController === 'undefined') throw new HttpRequestError('unsupported_platform')
   const ctrl = new AbortController()
   const result = fetcher(url, { method: plan.method, headers: plan.headers, body: plan.body, signal: ctrl.signal,
-    credentials: 'omit', referrerPolicy: 'no-referrer', redirect: ['GET', 'HEAD'].includes(plan.method) ? 'follow' : 'error' })
+    credentials: 'omit', referrerPolicy: 'no-referrer', redirect: !nativeRead && ['GET', 'HEAD'].includes(plan.method) ? 'follow' : 'error' })
     .then(async r => {
+      if (nativeRead && r.redirected) throw new HttpRequestError('network')
       if (!r.ok) throw new HttpError(r.status)
       const headers: Record<string, string> = Object.create(null)
       r.headers.forEach((v, k) => { headers[k] = v })
-      return { status: r.status, headers: normalizeHeaders(headers), text: await r.text() }
+      return { status: r.status, headers: normalizeHeaders(headers), text: plan.method === 'HEAD' || r.status === 204 || r.status === 205 ? '' : await r.text() }
     })
   return { result, abort: () => ctrl.abort() }
+}
+function readNative(url: string, plan: Plan, fetcher?: typeof fetch) {
+  if (!fetcher) throw new HttpRequestError('unsupported_platform')
+  // Expo 可关闭重定向，但没有按请求关闭底层重试的选项。只发安全的只读方法。
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(plan.method)) throw new HttpRequestError('unsupported_method')
+  if (plan.body !== undefined || ['x-http-method', 'x-http-method-override', 'x-method-override'].some(h => h in plan.headers))
+    throw invalid()
+  return getFetchResponse(url, plan, fetcher, true)
 }
 function weapp(url: string, plan: Plan, api?: Host) {
   if (!api || typeof api.request !== 'function') throw new HttpRequestError('unsupported_platform')
@@ -115,7 +124,8 @@ export function requestIn<T>(platform: string | undefined, api: Host | undefined
       reject(new HttpRequestError(/timeout|timed out/i.test(message) ? 'timeout' : /abort|cancel/i.test(message) ? 'cancelled' : 'network'))
     }
     try {
-      const flight = platform === 'h5' ? browser(url, plan, fetcher ?? globalThis.fetch) :
+      const flight = platform === 'h5' ? getFetchResponse(url, plan, fetcher ?? globalThis.fetch) :
+        platform === 'rn' ? readNative(url, plan, fetcher) :
         platform === 'weapp' ? weapp(url, plan, api) : undefined
       if (!flight) throw new HttpRequestError('unsupported_platform')
       abort = flight.abort
@@ -129,12 +139,12 @@ export function requestIn<T>(platform: string | undefined, api: Host | undefined
   return Object.assign(promise, { cancel: () => cancel() })
 }
 /** 为平台入口组合同一套调用签名；选择平台时不预连接，不触发任何业务请求。 */
-export function makeHttpMethods(platform: () => string | undefined, api?: Host) {
+export function makeHttpMethods(platform: () => string | undefined, api?: Host, loadFetch?: () => typeof fetch | undefined) {
   function request(url: string, options: RequestOptions & { method: 'HEAD' }): RequestTask<HttpResponse<undefined>>
   function request(url: string, options: RequestOptions & { responseType: 'text' }): RequestTask<HttpResponse<string>>
   function request<T = unknown>(url: string, options?: RequestOptions): RequestTask<HttpResponse<T>>
   function request<T = unknown>(url: string, options: RequestOptions = {}) {
-    return requestIn<T>(platform(), api, url, options)
+    return requestIn<T>(platform(), api, url, options, loadFetch?.())
   }
   return {
     request,
