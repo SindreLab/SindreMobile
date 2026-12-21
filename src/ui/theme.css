@@ -2,12 +2,13 @@
 .sm-page { box-sizing: border-box; min-height: 100vh; color: var(--sm-ink); background: var(--sm-paper);
   padding: calc(24PX + env(safe-area-inset-top, 0px)) 18PX calc(24PX + env(safe-area-inset-bottom, 0px));
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif; }
-.sm-shell { box-sizing: border-box; width: 100%; max-width: 512PX; margin: 0 auto; }
+/* Taro 的 View 宿主样式可能后注入；布局先固定为块，首帧与加载后使用同一几何。 */
+.sm-shell { display: block; box-sizing: border-box; width: 100%; max-width: 512PX; margin: 0 auto; }
 .sm-title,.sm-caption,.sm-brand,.sm-label,.sm-entry-title,.sm-note,.sm-input-label { display: block; }
 .sm-title { margin: 0; font-size: 29PX; line-height: 38PX; font-weight: 720; letter-spacing: -.6PX; }
 .sm-caption,.sm-brand,.sm-input-label,.sm-status { color: var(--sm-muted); font-size: 14PX; line-height: 1.5; }
 .sm-caption { margin-top: 4PX; } .sm-brand { margin-top: var(--sm-s3); }
-.sm-group { margin-top: var(--sm-s3); }
+.sm-group { display: block; margin-top: var(--sm-s3); }
 .sm-group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sm-s1); }
 .sm-label { min-width: 0; margin: 0; font-size: 17PX; line-height: 1.4; font-weight: 670; }
 .sm-group-list .sm-group-head { min-height: 44PX; }
