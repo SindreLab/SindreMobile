@@ -78,6 +78,9 @@ try {
   assert.ok(await page.getByRole('status').filter({hasText:'此平台暂不支持扫码，可手动输入编号。'}).isVisible())
   for (const colorScheme of ['light','dark']) {
     await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
+    const themeColor = await page.locator('meta[name="theme-color"]').evaluateAll(tags =>
+      tags.find(tag => !tag.media || matchMedia(tag.media).matches)?.content)
+    assert.equal(themeColor,colorScheme === 'dark' ? '#151820' : '#ffffff', 'H5 浏览器主题与页面配色同调')
     for (const width of [320,390,1280]) {
       await page.setViewportSize({width,height:width === 320 ? 640 : 844})
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
