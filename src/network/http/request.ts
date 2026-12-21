@@ -27,22 +27,25 @@ const invalid = () => new HttpRequestError('invalid_input')
 const methods: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 
 /** 两端只接受显式 JSON 写入。正文仅编码一次，小程序与浏览器发送同一串内容。 */
-function prepare(url: string, options: RequestOptions) {
+function prepare(url: string, options: RequestOptions, nativeRead = false) {
   const { method = 'GET', timeout = 10000, responseType = 'json' } = options
   const host = typeof url === 'string' && /^https:\/\/([^/?#]+)/i.exec(url)?.[1]
   if (!host || host.includes('@') || /[\\\s\u0000-\u001f\u007f]/.test(url) || !methods.includes(method)
     || (responseType !== 'json' && responseType !== 'text') || !Number.isSafeInteger(timeout) || timeout < 1 || timeout > 2147483647) throw invalid()
+  // 先拒绝原生写入，不读取或序列化用户提供的写入正文。
+  if (nativeRead && !['GET', 'HEAD', 'OPTIONS'].includes(method)) throw new HttpRequestError('unsupported_method')
   const headers: Record<string, string> = Object.create(null)
   for (const [key, v] of Object.entries(options.headers ?? {})) {
     const k = key.toLowerCase()
     if (!/^[!#$%&'*+.^_|\x60~0-9A-Za-z-]+$/.test(k) || typeof v !== 'string' || /[\r\n\u0000]/.test(v)
       || k === 'cookie' || k === 'set-cookie' || k === 'host' || k === 'content-length' || k === 'referer' || k in headers) throw invalid()
+    if (nativeRead && ['x-http-method', 'x-http-method-override', 'x-method-override'].includes(k)) throw invalid()
     headers[k] = v
   }
   headers.accept ??= responseType === 'text' ? 'text/plain, */*' : 'application/json'
   let body: string | undefined
   if (options.json !== undefined) {
-    if (method === 'GET' || method === 'HEAD') throw invalid()
+    if (nativeRead || method === 'GET' || method === 'HEAD') throw invalid()
     try { body = JSON.stringify(options.json) } catch { throw invalid() }
     if (body === undefined) throw invalid()
     headers['content-type'] ??= 'application/json'
@@ -73,14 +76,6 @@ function getFetchResponse(url: string, plan: Plan, fetcher: typeof fetch, native
     })
   return { result, abort: () => ctrl.abort() }
 }
-function readNative(url: string, plan: Plan, fetcher?: typeof fetch) {
-  if (!fetcher) throw new HttpRequestError('unsupported_platform')
-  // Expo 可关闭重定向，但没有按请求关闭底层重试的选项。只发安全的只读方法。
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(plan.method)) throw new HttpRequestError('unsupported_method')
-  if (plan.body !== undefined || ['x-http-method', 'x-http-method-override', 'x-method-override'].some(h => h in plan.headers))
-    throw invalid()
-  return getFetchResponse(url, plan, fetcher, true)
-}
 function weapp(url: string, plan: Plan, api?: Host) {
   if (!api || typeof api.request !== 'function') throw new HttpRequestError('unsupported_platform')
   // 微信官方 RequestOption 未列出 PATCH；不偷偷换成 POST，也不发送方法覆盖头。
@@ -104,7 +99,8 @@ export function requestIn<T>(platform: string | undefined, api: Host | undefined
   fetcher?: typeof fetch): RequestTask<HttpResponse<T>> {
   let cancel = () => {}
   const promise = new Promise<HttpResponse<T>>((resolve, reject) => {
-    const plan = prepare(url, options)
+    if (platform === 'rn' && !fetcher) throw new HttpRequestError('unsupported_platform')
+    const plan = prepare(url, options, platform === 'rn')
     if (options.signal?.aborted) throw new HttpRequestError('cancelled')
     let settled = false, abort: (() => void) | undefined, timer: ReturnType<typeof setTimeout>
     const clear = () => { settled = true; clearTimeout(timer); options.signal?.removeEventListener('abort', cancel); cancel = () => {} }
@@ -125,7 +121,7 @@ export function requestIn<T>(platform: string | undefined, api: Host | undefined
     }
     try {
       const flight = platform === 'h5' ? getFetchResponse(url, plan, fetcher ?? globalThis.fetch) :
-        platform === 'rn' ? readNative(url, plan, fetcher) :
+        platform === 'rn' && fetcher ? getFetchResponse(url, plan, fetcher, true) :
         platform === 'weapp' ? weapp(url, plan, api) : undefined
       if (!flight) throw new HttpRequestError('unsupported_platform')
       abort = flight.abort

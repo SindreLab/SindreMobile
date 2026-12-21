@@ -46,7 +46,7 @@ test('原生写入、伪装方法与带正文 OPTIONS 在网络前按原因拒�
     await assert.rejects(http.request(url,{method,json:{draft:true}}),reason('unsupported_method'))
     await assert.rejects(http.request(url,{method}),reason('unsupported_method'))
   }
-  await assert.rejects(http.post(url,{draft:true}),reason('unsupported_method'))
+  await assert.rejects(http.post(url,{ toJSON() { assert.fail('不能序列化未支持的写入') } }),reason('unsupported_method'))
   await assert.rejects(http.request(url,{method:'OPTIONS',json:1}),reason('invalid_input'))
   for (const key of ['X-HTTP-Method','X-HTTP-Method-Override','X-Method-Override'])
     await assert.rejects(http.request(url,{headers:{[key]:'DELETE'}}),reason('invalid_input'))
