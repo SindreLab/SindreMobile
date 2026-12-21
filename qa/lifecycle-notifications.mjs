@@ -87,7 +87,8 @@ export default function Example() {
     const events = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('sm-qa-lifecycle') || '[]'))
     await page.goto(origin + '/away.html')
     assert.ok((await events()).some(e => e.state === 'background' && !e.resumed), '离开页面没有记录真实隐藏事件')
-    await page.goBack()
+    // BFCache 恢复旧文档时不会重新触发 load；以可见业务状态为准。
+    await page.evaluate(() => history.back())
     await page.getByText('状态：foreground', {exact:true}).waitFor()
     const restored = await page.evaluate(() => globalThis.__smQARestored)
     if (restored) assert.ok((await events()).some(e => e.previous === 'background' && e.state === 'foreground' && e.resumed))
