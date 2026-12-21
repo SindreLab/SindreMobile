@@ -1,3 +1,4 @@
+import { download, upload } from './transfer'
 import Taro from '@tarojs/taro'
 import { getBrowserJson, type ReadOptions } from './fetch'
 import { unwrap } from './response'
@@ -5,6 +6,7 @@ export { HttpError } from './response'
 
 /** 最简用法：http.get<T>(httpsURL)。可传 timeout 与 signal；不后台发送凭证，不默认重试。 */
 export const http = {
+  upload, download,
   async get<T>(url: string, options: ReadOptions = {}): Promise<T> {
     if (!/^https:\/\//i.test(url)) throw new Error('需要 HTTPS 地址')
     if (process.env.TARO_ENV === 'h5') return getBrowserJson<T>(url, options)

@@ -9,6 +9,8 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./storage/file": "./src/storage/file/index.ts",
+    "./network/transfer": "./src/network/transfer/index.ts",
     "./network": "./src/network/index.ts",
     "./hardware/camera": "./src/hardware/camera/index.ts",
     "./ui": "./src/ui/index.tsx"
