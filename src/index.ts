@@ -1,4 +1,7 @@
 export { http, HttpError } from './network'
+export { lifecycle } from './app/lifecycle'
+export type { AppState, AppChange } from './app/lifecycle'
+export { notification } from './system/notification'
 export { camera } from './hardware/camera'
 export type { Reason, Result } from './platform/capability'
 export { Screen, Group, Entry, Action, ManualInput } from './ui'

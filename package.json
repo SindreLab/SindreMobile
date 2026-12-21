@@ -11,7 +11,12 @@
     ".": "./src/index.ts",
     "./network": "./src/network/index.ts",
     "./hardware/camera": "./src/hardware/camera/index.ts",
-    "./ui": "./src/ui/index.tsx"
+    "./ui": "./src/ui/index.tsx",
+    "./app/lifecycle": {
+      "react-native": "./src/app/lifecycle/index.native.ts",
+      "default": "./src/app/lifecycle/index.ts"
+    },
+    "./system/notification": "./src/system/notification/index.ts"
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",
