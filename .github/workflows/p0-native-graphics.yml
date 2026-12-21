@@ -122,7 +122,7 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = arm64
           out=dist/native-graphics-ios
-          node qa/native-graphics.mjs .ci-native-cli ios "$out"
+          EXPO_PUBLIC_SINDRE_GRAPHICS_QA_CYCLE=1 node qa/native-graphics.mjs .ci-native-cli ios "$out"
       - name: Launch Simulator, capture true SVG, unsupported 3D, no backend, and restored outline
         timeout-minutes: 8
         run: |
@@ -141,19 +141,21 @@ jobs:
           kill -0 "$pid"
           grab() { xcrun simctl io "$udid" screenshot "$out/$1.png"; }
           grab outline
-          xcrun simctl openurl "$udid" sindre-graphics-qa://model
-          sleep 2
-          grab unsupported-3d
-          xcrun simctl openurl "$udid" sindre-graphics-qa://without-svg
-          sleep 2
-          grab without-svg-provider
-          xcrun simctl openurl "$udid" sindre-graphics-qa://outline
-          sleep 2
-          grab restored
-          swift qa/native-graphics-pixels.swift "$out/outline.png" "$out/unsupported-3d.png" "$out/without-svg-provider.png" "$out/restored.png" | tee "$out/pixels.txt"
+          # 使用样例进程内状态转换，不触发 iOS 外部打开或权限弹窗。
+          advance() {
+            xcrun simctl ui "$udid" appearance dark
+            sleep 3
+            xcrun simctl ui "$udid" appearance light
+            sleep 3
+            grab "$1"
+          }
+          advance unsupported-3d
+          advance without-svg-provider
+          advance restored
           xcrun simctl ui "$udid" appearance dark
-          sleep 2
+          sleep 3
           grab outline-dark
+          swift qa/native-graphics-pixels.swift "$out/outline.png" "$out/unsupported-3d.png" "$out/without-svg-provider.png" "$out/restored.png" "$out/outline-dark.png" | tee "$out/pixels.txt"
           kill -0 "$pid"
       - uses: actions/upload-artifact@v4
         if: always()

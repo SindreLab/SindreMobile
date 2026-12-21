@@ -51,7 +51,6 @@ function prepareConsumer() {
   const app = json(join(template, 'app.json'))
   app.expo.name = 'SindreMobile 轮廓预览'
   app.expo.slug = 'sindremobile-graphics-qa'
-  app.expo.scheme = 'sindre-graphics-qa'
   app.expo.android.package = app.expo.ios.bundleIdentifier = 'dev.sindremobile.graphicslab'
   writeJson(join(template, 'app.json'), app)
 }

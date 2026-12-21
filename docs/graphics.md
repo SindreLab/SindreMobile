@@ -74,4 +74,6 @@ node qa/native-graphics.mjs /path/to/native-cli-checkout android dist/native-gra
 node qa/native-graphics.mjs /path/to/native-cli-checkout ios dist/native-graphics-ios
 ```
 
-`bundle` 还使用 React 19 与 SVG 的实际类型，对上面的接入示例作严格类型检查。脚本只在独立样例宿主加可选依赖，不改 SDK 根包、默认 Expo 模板、手机权限或任何业务订单。样例全部使用合成件。截图与记录由 [P0 Expo graphics 工作流](../.github/workflows/p0-native-graphics.yml) 保存；Android 真机、iPhone 真机及原生 3D 均不在本次验证内。
+`bundle` 还使用 React 19 与 SVG 的实际类型，对上面的接入示例作严格类型检查。脚本只在独立样例宿主加可选依赖，不改 SDK 根包、默认 Expo 模板、手机权限或任何业务订单。样例全部使用合成件。模拟器由样例内部测试状态切换，不自动确认系统弹窗，不把截图验证写成屏幕按压或真机结果。截图与记录由 [P0 Expo graphics 工作流](../.github/workflows/p0-native-graphics.yml) 保存；Android 真机、iPhone 真机及原生 3D 均不在本次验证内。
+
+[iPhone 17 Pro 模拟器浅色轮廓原图](evidence/graphics/outline-ios-simulator.png)来自签名关闭的测试应用，图中确实由原生 SVG 绘制内外两条轮廓；它不是手机真机或其他状态的验收结果。
