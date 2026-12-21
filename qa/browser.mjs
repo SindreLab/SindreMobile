@@ -62,6 +62,14 @@ try {
     assert.ok(await control.evaluate(el => el === document.activeElement))
   }
   await page.getByRole('status').filter({hasText:'正在获取更新…'}).waitFor()
+  // 模拟 Taro 的宿主 block 样式尚未注入；实例只靠自己的 CSS 也要稳定。
+  const delayedHostStyle = await page.addStyleTag({content:'taro-view-core:is(taro-view-core):where(.sm-shell,.sm-group) { display: inline; }'})
+  try {
+    const blocks = await page.locator('.sm-group-panel').evaluate(el =>
+      [el.closest('.sm-shell'),el].map(node=>getComputedStyle(node).display))
+    assert.deepEqual(blocks,['block','block'],'页壳和分组在平台 host 样式注入前也必须是块级')
+    await assertStable('平台 View 样式延迟')
+  } finally { await delayedHostStyle.evaluate(el=>el.remove()) }
   held.get(1).resolve()
   const retry = page.getByRole('button',{name:'重试'})
   await retry.waitFor(); await assertStable('503'); assert.equal(calls,1)
