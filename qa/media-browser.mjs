@@ -58,6 +58,16 @@ try{
   const status=page.getByRole('status')
   await button('开始录音').waitFor()
   assert.equal(await page.evaluate(()=>window.__probe.requests),0,'挂载时不能打开设备')
+  // 即使交互通过，中文缺字的截图也不是可用视觉证据。以文案实际样式渲染各字形，拒绝相同的替代方框。
+  const distinctGlyphs=await page.evaluate(async()=>{
+    await document.fonts.ready
+    const c=document.createElement('canvas');c.width=c.height=64
+    const ctx=c.getContext('2d');ctx.font='40px '+getComputedStyle(document.querySelector('h1')).fontFamily
+    const shape=char=>{ctx.clearRect(0,0,64,64);ctx.fillText(char,2,48);return c.toDataURL()}
+    const missing=shape(String.fromCodePoint(0x10ffff));const shapes='媒体试音'.split('').map(shape)
+    return shapes.every(s=>s!==missing) ? new Set(shapes).size : 0
+  })
+  assert.equal(distinctGlyphs,4,'标题中文渲染为缺字方框；请安装中文字体再验收')
   const video=page.getByLabel('合成测试片')
   await page.waitForFunction(()=>document.querySelector('video')?.readyState>=1)
   const meta=await video.evaluate(v=>[v.videoWidth,v.videoHeight,v.duration,v.paused,v.autoplay])
@@ -101,5 +111,5 @@ try{
   }))
   assert.equal(metrics.requests,5);assert.ok(metrics.allTracksEnded&&metrics.replacedClipReleased&&!metrics.overflow)
   assert.deepEqual(external,[]);assert.deepEqual(errors,[])
-  console.log('MEDIA_H5_PASS',JSON.stringify({browser:browser.version(),synthetic:true,video:meta.slice(0,3),...metrics}))
+  console.log('MEDIA_H5_PASS',JSON.stringify({browser:browser.version(),synthetic:true,distinctTitleGlyphs:distinctGlyphs,video:meta.slice(0,3),...metrics}))
 } finally { await browser?.close();server.close() }

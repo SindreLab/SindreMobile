@@ -1,4 +1,4 @@
-import { capabilityFailure, type Reason, type Result } from '../platform/capability.ts'
+import { capabilityFailure, type Reason, type Result } from '../../platform/capability.ts'
 
 export type Clip = {
   /** 浏览器对象 URL 或微信临时路径，仅限当前会话。不要记入日志。 */

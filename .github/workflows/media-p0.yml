@@ -31,6 +31,13 @@ jobs:
         run: bun run typecheck && node --test tests/media.test.mjs
       - name: Compile the same page for H5 and WeChat
         run: node qa/media-build.mjs h5 weapp
+      - name: Provide a system font for readable Chinese screenshots (CI only)
+        run: |
+          if [ -z "$(fc-list :lang=zh)" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
+          test -n "$(fc-list :lang=zh)"
       - name: Exercise real Chromium with synthetic media only
         run: |
           export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(command -v google-chrome || command -v chromium || true)"

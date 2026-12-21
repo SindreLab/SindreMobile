@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createAudio, mediaReason } from '../src/media/session.ts'
-import { wechatAudio } from '../src/media/weapp.ts'
+import { createAudio, mediaReason } from '../src/media/audio/session.ts'
+import { wechatAudio } from '../src/media/audio/weapp.ts'
 
 function wxFixture() {
   const log = []; const events = {}, playback = {}; const hide = new Set()
