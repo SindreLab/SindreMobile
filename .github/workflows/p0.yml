@@ -35,3 +35,9 @@ jobs:
             node network-status.mjs
             node network-status.mjs --weapp
           fi
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1 || \
+             ! git diff --quiet HEAD^1 HEAD -- ':(top)src/hardware/wifi' ':(top)src/hardware/bluetooth' ':(top)src/system/permission' \
+               ':(top)src/platform' ':(top)src/index.ts' ':(top)package.json' ':(top)bun.lock' ':(top)qa/wireless-consumer.mjs' \
+               ':(top)cli' ':(top)config' ':(top).github/workflows/p0.yml'; then
+            node wireless-consumer.mjs --browser
+          fi
