@@ -1,0 +1,38 @@
+name: P0 HTTP request consumer
+on:
+  pull_request:
+    paths:
+      - 'src/network/http/**'
+      - 'src/network/fetch.ts'
+      - 'src/network/index.ts'
+      - 'src/network/response.ts'
+      - 'src/index.ts'
+      - 'qa/http-request.mjs'
+      - 'qa/package.json'
+      - 'qa/bun.lock'
+      - 'tests/http*.test.mjs'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/p0-http-methods.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - run: bun install --frozen-lockfile
+      - name: Real browser CRUD against an ephemeral loopback fixture
+        working-directory: qa
+        run: |
+          bun install --frozen-lockfile
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(command -v google-chrome || command -v chromium || true)"
+          if [ -z "$PLAYWRIGHT_CHROMIUM_EXECUTABLE" ]; then node node_modules/playwright-core/cli.js install --only-shell chromium; fi
+          node http-request.mjs

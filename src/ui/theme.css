@@ -1,0 +1,65 @@
+/* PX 保留实际触区，避免 Taro 的 rem 在大屏放大或在小屏缩小。 */
+.sm-page { box-sizing: border-box; min-height: 100vh; color: var(--sm-ink); background: var(--sm-paper);
+  padding: calc(24PX + env(safe-area-inset-top, 0px)) 18PX calc(24PX + env(safe-area-inset-bottom, 0px));
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif; }
+/* Taro 的 View 宿主样式可能后注入；布局先固定为块，首帧与加载后使用同一几何。 */
+.sm-shell { display: block; box-sizing: border-box; width: 100%; max-width: 512PX; margin: 0 auto; }
+.sm-title,.sm-caption,.sm-brand,.sm-label,.sm-entry-title,.sm-note,.sm-input-label { display: block; }
+.sm-title { margin: 0; font-size: 29PX; line-height: 38PX; font-weight: 720; letter-spacing: -.6PX; }
+.sm-caption,.sm-brand,.sm-input-label,.sm-status { color: var(--sm-muted); font-size: 14PX; line-height: 1.5; }
+.sm-caption { margin-top: 4PX; } .sm-brand { margin-top: var(--sm-s3); }
+.sm-group { display: block; margin-top: var(--sm-s3); }
+.sm-group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sm-s1); }
+.sm-label { min-width: 0; margin: 0; font-size: 17PX; line-height: 1.4; font-weight: 670; }
+.sm-group-list .sm-group-head { min-height: 44PX; }
+.sm-group-list .sm-group-body { display: flex; flex-direction: column; }
+.sm-entry { display: flex; flex-direction: column; gap: 2PX; box-sizing: border-box;
+  min-height: 58PX; padding: 11PX 0; border-bottom: 1PX solid var(--sm-line); }
+.sm-group-list .sm-entry:last-child { border-bottom: 0; }
+.sm-entry-title { min-width: 0; font-size: 16PX; line-height: 1.42; font-weight: 500;
+  overflow-wrap: anywhere; word-break: break-word; }
+.sm-entry-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9PX; }
+.sm-entry-date { color: var(--sm-muted); font-size: 13PX; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.sm-note { min-width: 0; color: var(--sm-muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13PX; line-height: 1.4; overflow-wrap: anywhere; word-break: break-word; }
+
+/* 分组不做大卡片；字段优先得到余宽，多个控件在窄屏自然换行。 */
+.sm-group-panel .sm-group-body { display: flex; flex-wrap: wrap; align-items: flex-end;
+  gap: var(--sm-s1); margin-top: var(--sm-s1); }
+.sm-group-panel .sm-input-wrap { flex: 1 1 118PX; min-width: 0; }
+.sm-group-panel .sm-action { width: auto; flex: 0 0 auto; }
+.sm-group-panel .sm-status { flex: 1 0 100%; }
+.sm-status { box-sizing: border-box; padding: 10PX 0; }
+.sm-status-loading::after { content: ""; display: block; width: 36%; height: 4PX;
+  margin-top: var(--sm-s1); border-radius: 2PX; background: var(--sm-line); }
+.sm-status-error { padding: 10PX 12PX; border-radius: var(--sm-radius);
+  color: var(--sm-alert); background: var(--sm-alert-bg); }
+.sm-group-panel .sm-status-info { padding: 0; }
+
+.sm-action { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  margin: 0; width: 100%; min-width: 44PX; min-height: 48PX; padding: 8PX 14PX;
+  border: 1PX solid transparent; border-radius: var(--sm-radius);
+  background: var(--sm-accent); color: var(--sm-on-accent);
+  font-family: inherit; font-size: 16PX; line-height: 1.35; font-weight: 650; cursor: pointer; touch-action: manipulation;
+  transition: background-color var(--sm-press), box-shadow var(--sm-press), transform var(--sm-press); }
+.sm-action::after { border: 0; }
+.sm-secondary { width: auto; min-height: 44PX; margin: 0 -8PX 0 0; padding: 8PX;
+  color: var(--sm-muted); background: transparent; font-size: 14PX; font-weight: 600; }
+@media (hover: hover) { .sm-action:not(.sm-busy):hover { background: var(--sm-accent-hover); }
+  .sm-secondary:not(.sm-busy):hover { color: var(--sm-accent); background: var(--sm-tint); } }
+.sm-action:not(.sm-busy):active,.sm-action.sm-pressed { transform: translateY(1PX) scale(.98);
+  background: var(--sm-accent-press); box-shadow: inset 0 1PX 3PX var(--sm-depth); }
+.sm-secondary:not(.sm-busy):active,.sm-secondary.sm-pressed { background: var(--sm-tint-press); box-shadow: none; }
+.sm-action.sm-busy { color: var(--sm-muted); background: var(--sm-tint); box-shadow: none; cursor: default; }
+
+.sm-input-wrap { display: block; }
+.sm-input-label { margin-bottom: 4PX; }
+.sm-input { display: block; width: 100%; box-sizing: border-box; height: 48PX; padding: 0 12PX;
+  font-family: inherit; font-size: 16PX; color: var(--sm-ink);
+  border: 1PX solid var(--sm-control-line); border-radius: var(--sm-radius); background: var(--sm-field); }
+.sm-input::placeholder { color: var(--sm-muted); opacity: 1; }
+.sm-action:focus-visible,.sm-input:focus-within { outline: 2PX solid var(--sm-focus); outline-offset: 2PX; }
+@media (max-width: 344PX) { .sm-page { padding-left: var(--sm-s2); padding-right: var(--sm-s2); } }
+@media (min-width: 720PX) { .sm-page { padding-top: 48PX; } }
+@media (prefers-reduced-motion: reduce) { .sm-action { transition: none; }
+  .sm-action:not(.sm-busy):active,.sm-action.sm-pressed { transform: none; } }

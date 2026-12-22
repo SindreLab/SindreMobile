@@ -1,0 +1,53 @@
+name: P0 media acceptance
+on:
+  pull_request:
+    paths:
+      - 'src/media/**'
+      - 'examples/media/**'
+      - 'tests/media.test.mjs'
+      - 'qa/media-*.mjs'
+      - '.github/workflows/media-p0.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Install frozen production and browser-test dependencies
+        run: |
+          bun install --frozen-lockfile
+          (cd qa && bun install --frozen-lockfile)
+      - name: Typecheck and adapter contracts
+        run: bun run typecheck && node --test tests/media.test.mjs
+      - name: Compile the same page for H5 and WeChat
+        run: node qa/media-build.mjs h5 weapp
+      - name: Provide a system font for readable Chinese screenshots (CI only)
+        run: |
+          if [ -z "$(fc-list :lang=zh)" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
+          test -n "$(fc-list :lang=zh)"
+      - name: Exercise real Chromium with synthetic media only
+        run: |
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(command -v google-chrome || command -v chromium || true)"
+          if [ -z "$PLAYWRIGHT_CHROMIUM_EXECUTABLE" ]; then
+            node qa/node_modules/playwright-core/cli.js install --only-shell chromium
+          fi
+          node qa/media-browser.mjs dist/media-check-*/dist/h5 test-results/media
+      - name: Make both original viewport captures available for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-h5-captures
+          path: test-results/media/*.png
+          if-no-files-found: error

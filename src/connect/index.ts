@@ -1,0 +1,225 @@
+import { capabilityFailure, type Reason, type Result } from '../platform/capability.ts'
+
+export type NearbyPlatform = 'h5' | 'weapp' | 'android' | 'ios' | 'unknown'
+export type NearbyAdvertisement = { id: string; label: string }
+export type NearbyPeer = Readonly<NearbyAdvertisement & { identity: 'unverified' }>
+export type NearbyTarget = Readonly<{ kind: 'peer'; peer: NearbyPeer } | { kind: 'address'; address: string }>
+export type NearbyDriverMode = 'simulation' | 'trusted_transport'
+type Scope = { signal: AbortSignal }
+type DiscoveryScope = Scope & { service: '_sindremobile._tcp.'; maxPeers: number }
+type PairScope = Scope & { requestId: string; target: NearbyTarget }
+export type NearbyPairReply = {
+  requestId: string
+} & (
+  | { status: 'declined' }
+  | { status: 'accepted'; peerId: string; address?: string; peerConfirmed: true; identityVerified: true; authenticatedTransport: true }
+)
+
+/** 由应用明确注入。可信驱动须验证身份、新鲜度和对端主动同意，不能将广播、连接码或地址当作认证。 */
+export type NearbyDriver = {
+  mode: NearbyDriverMode
+  discover?(scope: DiscoveryScope): Promise<Result<readonly NearbyAdvertisement[]>>
+  pair?(scope: PairScope): Promise<Result<NearbyPairReply>>
+}
+export type NearbyWait = { signal?: AbortSignal; timeoutMs?: number }
+export type NearbyPairOptions = NearbyWait & {
+  /** 消费页面必须从用户真实操作取得同意；没有默认同意。 */
+  confirm: (target: NearbyTarget, signal: AbortSignal) => boolean | Promise<boolean>
+}
+export type NearbyDiscovery = { mode: NearbyDriverMode; peers: readonly NearbyPeer[] }
+export type NearbyPair = { state: 'simulated' | 'paired'; peerId: string }
+type Stop = (issue: NearbyIssue) => void
+const maxPeers = 32
+const service = '_sindremobile._tcp.' as const
+let instance = 0
+class NearbyIssue extends Error {
+  readonly reason: Reason
+  constructor(reason: Reason, message = '') { super(message); this.reason = reason }
+}
+const messages: Record<Reason, string> = {
+  unsupported: '当前端未配置已验证的局域网适配器。',
+  permission_denied: '系统未授权局域网访问；请在适用的平台设置中检查。',
+  unavailable: '暂时无法完成，请检查设备与权限后重新操作。',
+  execution_failed: '操作未完成，未建立配对。',
+  cancelled: '已取消等待，尚未确认新的配对。',
+}
+function platformOf(): NearbyPlatform {
+  try {
+    const value = process.env.TARO_ENV
+    return value === 'h5' || value === 'weapp' ? value : 'unknown'
+  } catch { return 'unknown' }
+}
+function validId(id: unknown): id is string {
+  return typeof id === 'string' && /^[a-zA-Z0-9_.:-]{1,80}$/.test(id)
+}
+function labelOf(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const safe = value.slice(0, 256).replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim()
+  return [...safe].slice(0, 64).join('')
+}
+function candidates(rows: readonly NearbyAdvertisement[]): Map<string, NearbyPeer> {
+  if (!Array.isArray(rows) || rows.length > maxPeers * 4) throw new NearbyIssue('execution_failed', '无法读取发现结果。')
+  const peers = new Map<string, NearbyPeer>()
+  const duplicate = new Set<string>()
+  for (const row of rows.slice(0, maxPeers * 4)) {
+    if (!validId(row?.id)) continue
+    const label = labelOf(row?.label)
+    if (!label || duplicate.has(row.id)) continue
+    const previous = peers.get(row.id)
+    if (previous) {
+      // 相同 ID 的相互矛盾声明不能替用户选择。
+      if (previous.label !== label) { peers.delete(row.id); duplicate.add(row.id) }
+      continue
+    }
+    if (peers.size < maxPeers) peers.set(row.id, Object.freeze({ id: row.id, label, identity: 'unverified' }))
+  }
+  return peers
+}
+function literalEndpoint(value: string): string {
+  const match = typeof value === 'string' && /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{1,5})$/.exec(value.trim())
+  if (match) {
+    const parts = match.slice(1, 5), octets = parts.map(Number), [a, b] = octets, port = Number(match[5])
+    const decimal = parts.every((part, i) => part === String(octets[i]) && octets[i] <= 255)
+    const privateIp = a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+    if (decimal && privateIp && port > 0 && port <= 65535 && match[5] === String(port)) return octets.join('.') + ':' + port
+  }
+  throw new NearbyIssue('execution_failed', '请输入目标设备显示的内网 IPv4 地址和端口，例如 192.168.1.20:12345。')
+}
+function fromDriver<T>(reply: Result<T>): T {
+  if (reply?.ok === true) return reply.value
+  if (reply?.ok === false && Object.prototype.hasOwnProperty.call(messages, reply.reason)) throw new NearbyIssue(reply.reason)
+  throw new NearbyIssue('execution_failed')
+}
+function deadline<T>(wait: NearbyWait, defaultMs: number, run: (signal: AbortSignal) => Promise<T>, publishCancel: (cancel: Stop) => void) {
+  const ms = wait.timeoutMs ?? defaultMs
+  if (!Number.isInteger(ms) || ms <= 0 || ms > 120_000) throw new NearbyIssue('execution_failed','等待时间须在 1 至 120000 毫秒之间。')
+  if (wait.signal?.aborted) throw new NearbyIssue('cancelled')
+  if (typeof AbortController !== 'function') throw new NearbyIssue('unsupported', '此适配器需要支持可取消的运行环境。')
+  const controller = new AbortController()
+  let stop!: Stop
+  const aborted = new Promise<never>((_, reject) => {
+    stop = issue => {
+      if (controller.signal.aborted) return
+      reject(issue)
+      controller.abort()
+    }
+  })
+  const abort = () => stop(new NearbyIssue('cancelled'))
+  const timer = setTimeout(() => stop(new NearbyIssue('unavailable', '等待超时，没有确认结果。')), ms)
+  wait.signal?.addEventListener('abort', abort, { once: true })
+  publishCancel(stop)
+  return Promise.race([aborted, Promise.resolve().then(async () => {
+    if (controller.signal.aborted) throw new NearbyIssue('cancelled')
+    return run(controller.signal)
+  })]).finally(() => {
+    clearTimeout(timer)
+    wait.signal?.removeEventListener('abort', abort)
+  })
+}
+function ensureActive(signal: AbortSignal) {
+  if (signal.aborted) throw new NearbyIssue('cancelled')
+}
+
+/** 没有默认网络实现、后台发现、固定中继、文件读取或静默配对。 */
+export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_000 }:
+  { platform?: NearbyPlatform; driver?: NearbyDriver; peerTtlMs?: number } = {}) {
+  const host = platform === 'h5' || platform === 'weapp' || platform === 'android' || platform === 'ios' ? platform : 'unknown'
+  const mode = driver?.mode
+  const acceptedMode = mode === 'simulation' || mode === 'trusted_transport'
+  const activeMode = acceptedMode ? mode : 'unsupported'
+  const discover = acceptedMode ? driver?.discover?.bind(driver) : undefined
+  const pair = acceptedMode ? driver?.pair?.bind(driver) : undefined
+  const prefix = 'nearby-' + ++instance
+  const now = () => typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now()
+  let sequence = 0, validUntil = 0, active: Stop | undefined, busy = false
+  let peers = new Map<string, NearbyPeer>()
+  function fallback() {
+    if (host === 'weapp') return '此版本未接微信局域网适配器，请使用已验证的设备端。'
+    if (host === 'h5') return '浏览器端没有默认设备发现或配对能力。'
+    if (host === 'android' || host === 'ios') return '此原生端尚未接入局域网适配器。'
+    return messages.unsupported
+  }
+  async function job<T>(name: string, task: () => Promise<T>): Promise<Result<T>> {
+    let owned = false
+    try {
+      if (busy) throw new NearbyIssue('unavailable', '已有一个局域网操作，请完成或取消后重试。')
+      busy = true; owned = true
+      return { ok: true, value: await task() }
+    } catch (cause) {
+      const fault = cause instanceof NearbyIssue ? cause : new NearbyIssue('execution_failed')
+      return capabilityFailure('nearby.' + name, host, fault.reason, fault.message ||
+        (fault.reason === 'unsupported' ? fallback() : messages[fault.reason]))
+    } finally { if (owned) { busy = false; active = undefined } }
+  }
+  function run<T>(wait: NearbyWait, ms: number, work: (signal: AbortSignal) => Promise<T>) {
+    return deadline(wait, ms, work, cancel => { active = cancel })
+  }
+  async function confirmAndPair(target: NearbyTarget, options?: NearbyPairOptions): Promise<NearbyPair> {
+    if (!pair) throw new NearbyIssue('unsupported')
+    if (typeof options?.confirm !== 'function') throw new NearbyIssue('permission_denied', '先由用户确认本次选择的配对目标。')
+    return run(options, 45_000, async signal => {
+      const accepted = await options.confirm(target, signal)
+      ensureActive(signal)
+      if (accepted !== true) throw new NearbyIssue('cancelled')
+      if (target.kind === 'peer' && (now() >= validUntil || peers.get(target.peer.id) !== target.peer))
+        throw new NearbyIssue('unavailable', '设备发现结果已过期，请重新发现并选择。')
+      const requestId = prefix + '-' + ++sequence // 本地回调对应编号，不是密钥或认证随机数。
+      const response = fromDriver(await pair({ requestId, target, signal }))
+      ensureActive(signal)
+      if (response?.requestId !== requestId) throw new NearbyIssue('execution_failed', '收到不属于本次配对的回复。')
+      if (response.status === 'declined') throw new NearbyIssue('cancelled', '对端没有批准本次配对。')
+      if (response.status !== 'accepted' || !validId(response.peerId) || response.peerConfirmed !== true ||
+          response.identityVerified !== true || response.authenticatedTransport !== true ||
+          (target.kind === 'peer' && response.peerId !== target.peer.id) ||
+          (target.kind === 'address' && response.address !== target.address))
+        throw new NearbyIssue('execution_failed', '无法确认该目标的身份、同意或受认证的连接，未建立配对。')
+      return { state: mode === 'simulation' ? 'simulated' : 'paired', peerId: response.peerId }
+    })
+  }
+  return {
+    /** 例：nearby.getCapabilities()；只读配置，不探测网络。 */
+    getCapabilities() {
+      return { platform: host, mode: activeMode, discover: !!discover, pair: !!pair, manualAddress: !!pair }
+    },
+    /** 例：await nearby.scan()；只查应用自己的服务类型，不枚举 IP。 */
+    async scan(wait: NearbyWait = {}): Promise<Result<NearbyDiscovery>> {
+      return job('scan', async () => {
+        if (!discover || !acceptedMode) throw new NearbyIssue('unsupported')
+        if (!Number.isInteger(peerTtlMs) || peerTtlMs <= 0 || peerTtlMs > 120_000)
+          throw new NearbyIssue('execution_failed', '发现结果的有效时间须在 1 至 120000 毫秒之间。')
+        return run(wait, 5000, async signal => {
+          const rows = fromDriver(await discover({ signal, service, maxPeers }))
+          ensureActive(signal)
+          peers = candidates(rows)
+          validUntil = now() + peerTtlMs
+          return { mode, peers: Object.freeze([...peers.values()]) }
+        })
+      })
+    },
+    /** 例：await nearby.pair(device.id, { confirm: askUser })；只接受当前发现结果中的选中设备。 */
+    async pair(id: string, options?: NearbyPairOptions) {
+      return job('pair', async () => {
+        if (!pair) throw new NearbyIssue('unsupported')
+        const peer = peers.get(id)
+        if (!peer || now() >= validUntil) throw new NearbyIssue('unavailable', '请先发现并明确选择一台在有效期内的设备。')
+        return confirmAndPair(Object.freeze({ kind: 'peer', peer }), options)
+      })
+    },
+    /** 例：await nearby.pairAddress(userEnteredAddress, { confirm: askUser })；不扫地址、不尝试其他主机。 */
+    async pairAddress(value: string, options?: NearbyPairOptions) {
+      return job('pairAddress', async () => {
+        if (!pair) throw new NearbyIssue('unsupported')
+        return confirmAndPair(Object.freeze({ kind: 'address', address: literalEndpoint(value) }), options)
+      })
+    },
+    /** 例：nearby.clear()；撤销当前等待并丢弃发现结果，不建立/恢复配对。 */
+    clear() {
+      peers.clear()
+      validUntil = 0
+      active?.(new NearbyIssue('cancelled'))
+    },
+  }
+}
+
+/** 默认无适配器。未接无线驱动时不得冒充可发现或可配对。 */
+export const nearby = createNearby()
