@@ -14,8 +14,6 @@ concurrency:
   # Preserve the original runtime evidence while the diagnostic revision is under test.
   group: stl-lab-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: true
-env:
-  NATIVE_CLI_REF: 'b7513b555131fb07571350be331ca970949d8569'
 jobs:
   hermes:
     if: github.repository == 'SindreYang/SindreMobile' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -25,11 +23,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: ${{ env.NATIVE_CLI_REF }}
-          path: .ci-native-cli
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22.18.0'
@@ -37,7 +30,7 @@ jobs:
         with:
           bun-version: '1.3.14'
       - name: Verify default and optional STL bundles are isolated
-        run: node qa/native-graphics.mjs .ci-native-cli bundle dist/stl-bundles stl
+        run: node qa/native-graphics.mjs . bundle dist/stl-bundles stl
       - uses: actions/upload-artifact@v4
         with:
           name: native-stl-hermes
@@ -54,11 +47,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: ${{ env.NATIVE_CLI_REF }}
-          path: .ci-native-cli
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22.18.0'
@@ -74,7 +62,7 @@ jobs:
           "$RUNNER_TEMP/sm-stl-pixels/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: Pillow==12.0.0
       - name: Build standalone native simulator app with opt-in GL
         timeout-minutes: 29
-        run: EXPO_PUBLIC_SM_STL_SIM_STEPS=1 node qa/native-graphics.mjs .ci-native-cli ios dist/stl-ios stl
+        run: EXPO_PUBLIC_SM_STL_SIM_STEPS=1 node qa/native-graphics.mjs . ios dist/stl-ios stl
       - name: Render, rotate, reset and drop the optional backend in iPhone Simulator
         timeout-minutes: 10
         run: |
@@ -125,11 +113,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: ${{ env.NATIVE_CLI_REF }}
-          path: .ci-native-cli
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22.18.0'
@@ -161,7 +144,7 @@ jobs:
           fi
           grep -Eq '^Pkg\.Revision[[:space:]]*=[[:space:]]*27\.1\.12297006[[:space:]]*$' "$sdk/ndk/$ndk/source.properties"
       - name: Build APK with Expo GL and the synthetic STL
-        run: EXPO_PUBLIC_SM_STL_ANDROID_STEPS=1 node qa/native-graphics.mjs .ci-native-cli android dist/stl-android stl
+        run: EXPO_PUBLIC_SM_STL_ANDROID_STEPS=1 node qa/native-graphics.mjs . android dist/stl-android stl
       - name: Attempt the official isolated emulator and use the rotate/reset buttons
         timeout-minutes: 14
         run: bash qa/fixtures/native-stl/android.sh dist/stl-android

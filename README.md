@@ -2,7 +2,10 @@
 
 面向 Android、iOS、微信小程序的移动应用开发基础库。独立于 SindreJS（Web）和 SindrePy（算法及后端）。当前处于 P0 技术验证。首个可运行切片是「项目手记」：从同一份业务源码请求公开项目动态、刷新、扫码或手输编号。详见 [运行示例及平台实测矩阵](docs/P0.md)；尚未达到三端正式发布条件。
 
+- [三端构建和真机验收](docs/NATIVE_CLI.md)
+- [选择、上传与下载文件](docs/FILE_TRANSFER.md)：最短调用、取消、进度和平台实测范围。
 - [长期规划](docs/ROADMAP.md)
+- [通用 HTTP 请求](docs/HTTP_REQUEST.md)：JSON 写入、方法矩阵、取消和错误处理。
 - [架构与技术选型](docs/ARCHITECTURE.md)
 - [开发规范](AGENTS.md)
 
@@ -26,3 +29,13 @@
 SindreMobile 是跨平台移动应用基础库，覆盖应用框架、视觉组件、文件数据、图像与语音 AI、设备互联、系统服务、辅助自动化及开发发布工具。优先交付精致默认体验和极简调用，专业能力按需求扩展。详细候选能力见 [COMMON_APIS.md](docs/COMMON_APIS.md)。
 
 端侧 AI 优先采用 MediaPipe Tasks，统一单次识别、实时跟踪、可视化组件与自动模型管理；具体 API、平台适配、性能及验收规范以 [docs/AI.md](docs/AI.md) 为准。先验证原生桥接与三端降级，再按需实现，LiteRT/LiteRT-LM 后续扩展。
+
+设备互联以中国大陆可用、离线优先、通用标准、简单稳定为原则；局域网文件传输、近距离分享、聊天为核心验收场景。优先标准局域网通信及 LocalSend 兼容，Google Nearby Connections 仅可选，跨网复用 SindreLink；禁止核心功能依赖 GMS 或境外服务。统一 API、组件、平台降级及验收详见 [docs/CONNECT.md](docs/CONNECT.md)。
+
+应用管理与安全：支持平台允许的应用查询、跳转、分享、安装引导、自身应用锁、生物识别、安全存储及文件加密；系统权限不可绕过，能力不足统一提示且不影响编译。复用已有模块，详细 API 与验收见 [docs/APP_SECURITY.md](docs/APP_SECURITY.md)。
+
+地图与定位优先中国大陆可用的系统定位及高德地图可选适配，支持外部地图启动、导航、地点搜索、位置选择、坐标系管理和权限引导；多端受限时统一警告。详见 [docs/MAP_LOCATION.md](docs/MAP_LOCATION.md)。
+
+通用会员系统作为独立可选能力，提供认证、用户中心、会员权益、支付订阅及产品级组件；服务端负责真实权益和支付校验，遵守平台支付政策，国内可用且不引入无关依赖。详细 API、架构与验收见 [docs/MEMBERSHIP.md](docs/MEMBERSHIP.md)。
+
+通用能力优先于垂直业务：核心库只沉淀可自由组合的基础能力和跨行业业务组件；商城等常见应用通过可编辑源码模板提供，不建立独立 Commerce 大模块，不内置垂直业务规则。模板按需生成，不增加核心运行时依赖。详见 [docs/APP_TEMPLATES.md](docs/APP_TEMPLATES.md)。

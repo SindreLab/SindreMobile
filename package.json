@@ -9,9 +9,31 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./storage/file": "./src/storage/file/index.ts",
+    "./network/transfer": "./src/network/transfer/index.ts",
     "./network": "./src/network/index.ts",
+    "./network/http": "./src/network/http/index.ts",
     "./hardware/camera": "./src/hardware/camera/index.ts",
     "./ui": "./src/ui/index.tsx",
+    "./network/status": "./src/network/status.ts",
+    "./app/lifecycle": {
+      "react-native": "./src/app/lifecycle/index.native.ts",
+      "default": "./src/app/lifecycle/index.ts"
+    },
+    "./system/notification": "./src/system/notification/index.ts",
+    "./hardware/wifi": "./src/hardware/wifi/index.ts",
+    "./hardware/bluetooth": "./src/hardware/bluetooth/index.ts",
+    "./system/permission": "./src/system/permission/index.ts",
+    "./connect": "./src/connect/index.ts",
+    "./media": {
+      "react-native": "./src/media/index.native.ts",
+      "default": "./src/media/index.ts"
+    },
+    "./media/expo": "./src/media/expo/index.ts",
+    "./storage": {
+      "react-native": "./src/storage/index.native.ts",
+      "default": "./src/storage/index.ts"
+    },
     "./graphics": {
       "react-native": "./src/graphics/index.native.tsx",
       "default": "./src/graphics/index.ts"

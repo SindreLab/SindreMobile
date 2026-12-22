@@ -73,8 +73,10 @@ function setNativeEntry(svg) {
     return
   }
   const file = svg ? 'native-entry.js' : 'native-entry-no-svg.js'
+  // iOS 真机外的截图验收才使用文件指令及画面标记，不引入普通 SDK/Android 样例。
+  const entry = mode === 'ios' ? join(root, 'qa', 'native-graphics-ios-entry.js') : fromFixture(file)
   writeFileSync(join(template, 'index.js'),
-    read(fromFixture(file)).replace('./examples/graphics-preview/index', './examples/field-notes/pages/index/index'))
+    read(entry).replace('./examples/graphics-preview/index', './examples/field-notes/pages/index/index'))
 }
 function installSvg(typecheck = false) {
   const pkg = json(join(template, 'package.json'))
@@ -89,6 +91,10 @@ function installSvg(typecheck = false) {
   bun(['install', '--ignore-scripts'], template)
   assert.equal(json(join(template, 'node_modules', 'expo', 'bundledNativeModules.json'))['react-native-svg'], svgVersion)
   assert.equal(json(join(template, 'node_modules', 'react-native-svg', 'package.json')).version, svgVersion)
+  if (mode === 'ios' && !stl) {
+    // 文件系统已随锁定的 Expo 宿主安装，验收入口不新增模块或默认宿主依赖。
+    assert.equal(json(join(template, 'node_modules', 'expo-file-system', 'package.json')).version, '58.0.18')
+  }
   if (stl) {
     assert.equal(json(join(template, 'node_modules', 'expo', 'bundledNativeModules.json'))['expo-gl'], '~' + glVersion)
     assert.equal(json(join(template, 'node_modules', 'expo-gl', 'package.json')).version, glVersion)

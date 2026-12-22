@@ -1,0 +1,43 @@
+name: P0 file transfer consumer
+on:
+  pull_request:
+    paths:
+      - 'src/storage/file/**'
+      - 'src/network/**'
+      - 'src/platform/capability.ts'
+      - 'src/index.ts'
+      - 'qa/file-transfer.mjs'
+      - 'qa/fixtures/file-consumer.tsx'
+      - 'tests/file-transfer.test.mjs'
+      - 'qa/package.json'
+      - 'qa/bun.lock'
+      - 'package.json'
+      - 'bun.lock'
+      - 'cli/**'
+      - 'config/**'
+      - '.github/workflows/p0-file-transfer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - run: bun install --frozen-lockfile
+      - name: Same consumer on H5 and WeChat; loopback binary round trip
+        working-directory: qa
+        run: |
+          bun install --frozen-lockfile
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(command -v google-chrome || command -v chromium || true)"
+          if [ -z "$PLAYWRIGHT_CHROMIUM_EXECUTABLE" ]; then
+            node node_modules/playwright-core/cli.js install --only-shell chromium
+          fi
+          node file-transfer.mjs

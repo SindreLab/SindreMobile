@@ -10,12 +10,13 @@ avd=sm-native-stl-ci
 serial=emulator-5580
 if ! test -c /dev/kvm; then
   echo 'UNAVAILABLE: the hosted runner has no KVM; only the APK is verified.' | tee "$out/android-runtime.txt"
-  exit 0
+  exit 1
 fi
-if ! test -w /dev/kvm && ! sudo setfacl -m "u:$(id -un):rw" /dev/kvm; then
-  echo 'UNAVAILABLE: KVM exists but is not available to the test user.' | tee "$out/android-runtime.txt"
-  exit 0
+if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+  echo 'UNAVAILABLE: the runner has no existing read/write KVM access; only the APK is verified. No permissions changed.' | tee "$out/android-runtime.txt"
+  exit 1
 fi
+echo 'Using the runner’s existing KVM access; no permission changes.'
 if ! test -x "$sdk/emulator/emulator" || ! test -d "$sdk/system-images/android-36/google_apis/x86_64"; then
   if ! timeout 8m "$manager/sdkmanager" --sdk_root="$sdk" emulator "$img" </dev/null >"$out/emulator-install.log" 2>&1; then
     echo 'UNAVAILABLE: the standard emulator image installation failed; see emulator-install.log.' | tee "$out/android-runtime.txt"

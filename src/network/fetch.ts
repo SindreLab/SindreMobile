@@ -1,22 +1,19 @@
-import { HttpError } from './response.ts'
+import { HttpRequestError, requestIn, type HttpResponse } from './http/request.ts'
 export type ReadOptions = { timeout?: number; signal?: AbortSignal }
-/** 浏览器直接使用 Fetch：不附带身份凭据，超时/外部取消同时终止传输及响应正文读取。 */
-export async function getBrowserJson<T>(url: string, { timeout = 10000, signal }: ReadOptions = {},
-    fetcher: typeof fetch = globalThis.fetch): Promise<T> {
-  const controller = new AbortController()
-  const abort = () => controller.abort()
-  if (signal?.aborted) abort()
-  else signal?.addEventListener('abort', abort, { once: true })
-  const timer = setTimeout(abort, timeout)
+
+export async function readJsonBody<T>(flight: Promise<HttpResponse<T>>): Promise<T> {
   try {
-    const response = await fetcher(url, {
-      method: 'GET', credentials: 'omit', referrerPolicy: 'no-referrer',
-      headers: { Accept: 'application/json' }, signal: controller.signal,
-    })
-    if (!response.ok) throw new HttpError(response.status)
-    return await response.json() as T
-  } finally {
-    clearTimeout(timer)
-    signal?.removeEventListener('abort', abort)
+    const response = await flight
+    if (response.data === undefined) throw new SyntaxError('响应不含 JSON。')
+    return response.data
+  } catch (e) {
+    if (e instanceof HttpRequestError && (e.reason === 'cancelled' || e.reason === 'timeout'))
+      throw new DOMException('The request was aborted', 'AbortError')
+    throw e
   }
+}
+
+/** 旧浏览器 GET 返回 JSON 正文，取消和超时仍为 AbortError。 */
+export function getBrowserJson<T>(url: string, options: ReadOptions = {}, fetcher: typeof fetch = globalThis.fetch): Promise<T> {
+  return readJsonBody(requestIn<T>('h5', undefined, url, options, fetcher))
 }
