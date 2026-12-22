@@ -56,6 +56,11 @@ function prepareConsumer() {
   app.expo.name = stl ? 'SindreMobile STL 试验' : 'SindreMobile 轮廓预览'
   app.expo.slug = stl ? 'sindremobile-stl-qa' : 'sindremobile-graphics-qa'
   app.expo.android.package = app.expo.ios.bundleIdentifier = stl ? 'dev.sindremobile.stlqa' : 'dev.sindremobile.graphicslab'
+  if (stl && mode === 'android') {
+    const plugin = 'keep-gl-android.cjs'
+    cpSync(lab(plugin), join(page, plugin))
+    app.expo.plugins = [...(app.expo.plugins ?? []), './examples/field-notes/pages/index/' + plugin]
+  }
   writeJson(join(template, 'app.json'), app)
 }
 
@@ -172,7 +177,7 @@ try {
     installSvg()
     assert.deepEqual(readdirSync(out), [basename(work)], '验收目录必须是新目录，避免覆盖既有产物')
     const result = await buildNative(sdk, out, mode)
-    writeJson(join(out, 'native.json'), { ...result, optionalSvg: svgVersion, ...(stl ? { experimentalExpoGL: glVersion, three: threeVersion } : {}), deviceVerified: false })
+    writeJson(join(out, 'native.json'), { ...result, optionalSvg: svgVersion, ...(stl ? { experimentalExpoGL: glVersion, three: threeVersion, androidGlKeepRules: mode === 'android' } : {}), deviceVerified: false })
     console.log(JSON.stringify(result))
   }
 } finally {
