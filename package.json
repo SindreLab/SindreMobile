@@ -8,6 +8,8 @@
     "node": ">=22.18"
   },
   "exports": {
+    "./ai": "./src/ai/index.ts",
+    "./ai/mediapipe-web": "./src/ai/mediapipe-web.ts",
     ".": "./src/index.ts",
     "./storage/file": "./src/storage/file/index.ts",
     "./network/transfer": "./src/network/transfer/index.ts",
