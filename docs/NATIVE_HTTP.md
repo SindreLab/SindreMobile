@@ -12,7 +12,7 @@ const { status, headers } = await request(endpoint, { method: 'HEAD' })
 - 原生仅提供 GET、HEAD、OPTIONS。使用已经在宿主里的命名 `expo/fetch`，不采用 React Native 全局 fetch；未安装 Expo、版本不一致、扩展加载失败或没有 AbortController，均不启动请求。
 - 每次调用显式请求 `redirect: 'error'`、`credentials: 'omit'`。不发送正文，过滤常见方法覆盖头。取消和 10 秒默认超时沿用 `http.request`；可以传 `signal`，也可以在 `await` 前调用句柄的 `cancel()`。只有用户显式重试才开始第二次 SDK 调用。底层库对安全读取的连接级处理不在 SDK 的控制范围内。
 - POST、PUT、PATCH 和 DELETE 一律在传输前报 `HttpRequestError('unsupported_method')`；快捷 `post()` 同样不发请求。Android 的 Expo Fetch 虽能关重定向，但内置 OkHttp 可按 `503 Retry-After: 0` 为可重复请求体重试，Expo 不提供按请求禁用这一行为的接口。不能为了凑功能启用未经保护的写入，也不能用 GET/POST 假装其他方法。后续原生写入需要已验证的一次性请求体或服务端幂等契约，另行实现。
-- 此 PR 不改变原生 CLI、根入口旧版 `http.get()` 或服务配置，也未更改 H5/微信的公开行为。微信小程序写入请看 [HTTP 请求](HTTP_REQUEST.md)。
+- 根入口 `http.get()` 使用同一只读传输。原生缓存下载和显式文件选择见[文件传输](FILE_TRANSFER.md)；不借文件接口放开 HTTP 写入。微信小程序写入请看 [HTTP 请求](HTTP_REQUEST.md)。
 
 ## 复验与范围
 
