@@ -1,6 +1,7 @@
 export { http, HttpError, network } from './network'
 export type { NetworkState } from './network/status'
-export { camera } from './hardware/camera'
+export { camera, image } from './hardware/camera'
+export type { RecordVideoOptions } from './hardware/camera'
 export type { Reason, Result } from './platform/capability'
 export { HttpRequestError } from './network/http/request'
 export type { HttpMethod, RequestOptions, HttpResponse, RequestTask } from './network/http/request'

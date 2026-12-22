@@ -4,9 +4,9 @@
 
 | 场景 | API |
 |---|---|
-| 二维码/条码 | camera.scanQRCode(), camera.scanBarcode() |
-| 拍照/录像 | camera.takePhoto(), camera.recordVideo() |
-| 相册 | image.pick() |
+| [二维码/条码](CAMERA.md) | camera.scanQRCode(), camera.scanBarcode() |
+| [拍照/录像](CAMERA.md) | camera.takePhoto(), camera.recordVideo() |
+| [相册](CAMERA.md) | image.pick() |
 | Wi-Fi | wifi.getConnected(), wifi.isConnected(ssid), wifi.connect(ssid, password), wifi.openSettings() |
 | 蓝牙 | bluetooth.scan(), bluetooth.pair(deviceId), bluetooth.connect(deviceId), bluetooth.disconnect(deviceId), bluetooth.read(options), bluetooth.write(options), bluetooth.subscribe(options) |
 | 定位 | location.get() |

@@ -13,7 +13,10 @@
     "./network/transfer": "./src/network/transfer/index.ts",
     "./network": "./src/network/index.ts",
     "./network/http": "./src/network/http/index.ts",
-    "./hardware/camera": "./src/hardware/camera/index.ts",
+    "./hardware/camera": {
+      "react-native": "./src/hardware/camera/index.native.ts",
+      "default": "./src/hardware/camera/index.ts"
+    },
     "./ui": "./src/ui/index.tsx",
     "./network/status": "./src/network/status.ts",
     "./app/lifecycle": {
@@ -37,6 +40,10 @@
     "./graphics": {
       "react-native": "./src/graphics/index.native.tsx",
       "default": "./src/graphics/index.ts"
+    },
+    "./hardware/camera/expo": {
+      "react-native": "./src/hardware/camera/expo.native.tsx",
+      "default": "./src/hardware/camera/expo.ts"
     }
   },
   "scripts": {
