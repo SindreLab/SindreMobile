@@ -89,17 +89,18 @@ check() {
   return 1
 }
 tap() {
-  local coord x y
+  local coord
   coord=$(python3 -c 'from xml.etree import ElementTree as E;import re,sys
 root=E.parse(sys.argv[1])
 for n in root.iter("node"):
  if sys.argv[2] in (n.attrib.get("text"),n.attrib.get("content-desc")):
   a,b,c,d=map(int,re.findall(r"\d+",n.attrib["bounds"]))
   if c>a and d>b:
-   print((a+c)//2,(b+d)//2);break
+   print(str((a+c)//2)+":"+str((b+d)//2));break
 else:raise SystemExit("Missing button: "+sys.argv[2])' "$out/android-ui-$stage.xml" "$1")
   # The two integers were derived from this emulator's accessibility bounds.
-  device shell input tap "$x" "$y"
+  [[ "$coord" =~ ^[0-9]+:[0-9]+$ ]] || { echo "Invalid button coordinates: $1" >&2; return 1; }
+  device shell input tap "${coord%%:*}" "${coord#*:}"
   sleep 2
 }
 sleep 7
