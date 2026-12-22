@@ -21,9 +21,18 @@
       "default": "./src/app/lifecycle/index.ts"
     },
     "./system/notification": "./src/system/notification/index.ts",
-    "./hardware/wifi": "./src/hardware/wifi/index.ts",
-    "./hardware/bluetooth": "./src/hardware/bluetooth/index.ts",
-    "./system/permission": "./src/system/permission/index.ts",
+    "./hardware/wifi": {
+      "react-native": "./src/hardware/wifi/index.native.ts",
+      "default": "./src/hardware/wifi/index.ts"
+    },
+    "./hardware/bluetooth": {
+      "react-native": "./src/hardware/bluetooth/index.native.ts",
+      "default": "./src/hardware/bluetooth/index.ts"
+    },
+    "./system/permission": {
+      "react-native": "./src/system/permission/index.native.ts",
+      "default": "./src/system/permission/index.ts"
+    },
     "./connect": "./src/connect/index.ts",
     "./media": {
       "react-native": "./src/media/index.native.ts",
@@ -37,7 +46,8 @@
     "./graphics": {
       "react-native": "./src/graphics/index.native.tsx",
       "default": "./src/graphics/index.ts"
-    }
+    },
+    "./hardware/wireless": "./src/hardware/wireless/index.ts"
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",
