@@ -2,7 +2,7 @@ import { useContext, useMemo, useState } from 'react'
 import { StyleSheet, Text, useColorScheme, View } from 'react-native'
 import palette from '../theme/native-tokens.json'
 import { fitPaths, getSvgOutline, previewHeight, type DrawingProps, type ModelProps } from './geometry'
-import { NativeOutlineBackend } from './outline-provider'
+import { NativeOutlineBackend, NativeThreeBackend } from './outline-provider'
 export { NativeGraphicsProvider } from './outline-provider'
 export type { Outline, DrawingProps, ModelProps } from './geometry'
 
@@ -43,8 +43,10 @@ export function LineDrawing({ paths, label = '二维轮廓', height: requested }
   </View>
 }
 
-/** 原生三维渲染未验收，不下载模型，不加依赖，不拿图像冒充 3D。 */
-export function ThreeViewer(_props: ModelProps) {
+/** 原生图形后端由宿主显式提供；未启用时不下载模型或载入原生引擎。 */
+export function ThreeViewer(props: ModelProps) {
+  const Three = useContext(NativeThreeBackend)
+  if (Three) return <Three {...props} />
   return <GraphicStatus message="原生三维预览暂未开放，可切回二维轮廓。" />
 }
 
