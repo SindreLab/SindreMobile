@@ -96,7 +96,7 @@ const defaultMessage: Record<Reason, string> = {
   cancelled: '已取消。',
 }
 
-export async function optional<T>(name: string, host: Context, operation: () => Promise<T>,
+export async function optional<T>(name: string, host: { platform: string }, operation: () => Promise<T>,
   messages: Partial<Record<Reason, string>> = {}): Promise<Result<T>> {
   try { return { ok: true, value: await operation() } }
   catch (cause) {
