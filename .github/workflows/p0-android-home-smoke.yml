@@ -1,0 +1,105 @@
+name: P0 Android 首页仿真实测
+on:
+  push:
+    branches: [qa/p0-android-field-notes-smoke]
+    paths: [.github/workflows/p0-android-home-smoke.yml, qa/android-home-smoke.py]
+permissions:
+  contents: read
+concurrency:
+  group: sindremobile-android-home-smoke
+  cancel-in-progress: false
+jobs:
+  android-home:
+    if: github.repository == 'SindreYang/SindreMobile' && github.ref == 'refs/heads/qa/p0-android-field-notes-smoke'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 39
+    env:
+      SINDRE_ANDROID_ABIS: x86_64
+      SINDRE_FEED_URL: https://example.invalid/field-notes
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Preflight, boot a disposable AVD, build once and verify only the demo
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^1^{tree})" = 2820be2b0b79ebc2817db47114e1d831cda1fc04
+          test "$(git diff --name-only HEAD^1 HEAD)" = $'.github/workflows/p0-android-home-smoke.yml\nqa/android-home-smoke.py'
+          test -c /dev/kvm
+          export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"
+          sdk="$ANDROID_HOME"
+          export ANDROID_SDK_ROOT="$sdk" ANDROID_AVD_HOME="$RUNNER_TEMP/sm-avd"
+          emulator_exec=()
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            # 只在一次性 CI VM 中以现有 kvm 组运行 Emulator。不修改设备 ACL、用户组或主机配置。
+            runner_user="$(id -un)"
+            getent group kvm >/dev/null
+            sudo -n -u "$runner_user" -g kvm -- test -r /dev/kvm
+            sudo -n -u "$runner_user" -g kvm -- test -w /dev/kvm
+            emulator_exec=(sudo -n -u "$runner_user" -g kvm --preserve-env=ANDROID_HOME,ANDROID_SDK_ROOT,ANDROID_AVD_HOME --)
+          fi
+          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          test -x "$JAVA_HOME/bin/javac"
+          test -r "$sdk/platforms/android-37.0/android.jar" || test -r "$sdk/platforms/android-37/android.jar"
+          test -x "$sdk/build-tools/37.0.0/aapt"
+          test -x "$sdk/cmake/3.22.1/bin/cmake"
+          test -s "$sdk/licenses/android-sdk-license"
+          for path in "$GITHUB_WORKSPACE" "$sdk" "$RUNNER_TEMP"; do
+            avail="$(df -Pk "$path" | awk 'END {print $4}')"
+            echo "free KiB: $avail"; test "$avail" -ge 12582912
+          done
+          image='system-images;android-35;default;x86_64'
+          timeout 9m "$sdkmanager" --sdk_root="$sdk" emulator "$image" </dev/null
+          "$sdk/emulator/emulator" -version
+          grep '^Pkg.Revision' "$sdk/system-images/android-35/default/x86_64/source.properties"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -n sm-field-notes -k "$image"
+          export SM_QA_ADB="$sdk/platform-tools/adb"
+          "$SM_QA_ADB" start-server
+          if "$SM_QA_ADB" devices | grep -q '^emulator-5554[[:space:]]'; then
+            echo 'Expected isolated emulator port already in use'; exit 1
+          fi
+          serial=emulator-5554
+          trap 'timeout 5s "$SM_QA_ADB" -s "$serial" emu kill >/dev/null 2>&1 || true' EXIT
+          "${emulator_exec[@]}" "$sdk/emulator/emulator" -avd sm-field-notes -port 5554 -accel on -gpu software \
+            -no-window -no-audio -no-snapshot -no-boot-anim -camera-front none -camera-back none >"$RUNNER_TEMP/sm-emulator.log" 2>&1 &
+          timeout 120 "$SM_QA_ADB" -s "$serial" wait-for-device
+          for n in $(seq 1 45); do
+            boot="$("$SM_QA_ADB" -s "$serial" shell getprop sys.boot_completed | tr -d '\r')"
+            test "$boot" != 1 || break
+            sleep 2
+          done
+          test "$boot" = 1
+          test "$("$SM_QA_ADB" -s "$serial" shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$("$SM_QA_ADB" -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          ndk="$sdk/ndk/27.1.12297006"
+          if ! test -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"; then
+            timeout 9m "$sdkmanager" --sdk_root="$sdk" 'ndk;27.1.12297006' </dev/null
+          fi
+          grep -Eq '^Pkg\.Revision[[:space:]]*=[[:space:]]*27\.1\.12297006$' "$ndk/source.properties"
+          bun run build android
+          node -e 'const x=require("./dist/compatibility.json").android; if (x.status!=="built" || x.kind!=="debug-key-apk" || !x.embeddedJs) process.exit(1)'
+          "$sdk/build-tools/37.0.0/aapt" dump badging dist/android/app-preview.apk | sed -n '/^package: /p; /^native-code: /p'
+          if "$SM_QA_ADB" -s "$serial" shell pm path dev.sindremobile.fieldnotes | grep -q '^package:'; then
+            echo 'Refusing to overwrite any already-installed app'; exit 1
+          fi
+          "$SM_QA_ADB" -s "$serial" install dist/android/app-preview.apk
+          python qa/android-home-smoke.py "$serial" "$RUNNER_TEMP/sm-android-proof"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p0-android-home-synthetic-evidence
+          path: |
+            ${{ runner.temp }}/sm-android-proof/result.json
+            ${{ runner.temp }}/sm-android-proof/home.png
+          if-no-files-found: error
+          retention-days: 7
+
