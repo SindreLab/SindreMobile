@@ -11,7 +11,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: stl-lab-${{ github.event.pull_request.number || github.ref }}
+  # Preserve the original runtime evidence while the diagnostic revision is under test.
+  group: stl-lab-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 env:
   NATIVE_CLI_REF: 'b7513b555131fb07571350be331ca970949d8569'
@@ -160,7 +161,7 @@ jobs:
           fi
           grep -Eq '^Pkg\.Revision[[:space:]]*=[[:space:]]*27\.1\.12297006[[:space:]]*$' "$sdk/ndk/$ndk/source.properties"
       - name: Build APK with Expo GL and the synthetic STL
-        run: node qa/native-graphics.mjs .ci-native-cli android dist/stl-android stl
+        run: EXPO_PUBLIC_SM_STL_ANDROID_STEPS=1 node qa/native-graphics.mjs .ci-native-cli android dist/stl-android stl
       - name: Attempt the official isolated emulator and use the rotate/reset buttons
         timeout-minutes: 14
         run: bash qa/fixtures/native-stl/android.sh dist/stl-android
@@ -173,5 +174,8 @@ jobs:
             dist/stl-android/*.png
             dist/stl-android/pixels.json
             dist/stl-android/android-runtime.txt
+            dist/stl-android/android-ui-*.xml
+            dist/stl-android/android-exit-info.txt
+            dist/stl-android/android-app.log
             dist/stl-android/emulator*.log
           retention-days: 7

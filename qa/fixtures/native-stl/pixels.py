@@ -1,16 +1,31 @@
 """Check rendered geometry on screenshots, not status text or display mode."""
 from pathlib import Path
 import json
+import re
 import sys
+from xml.etree import ElementTree
 from PIL import Image
 
 out = Path(sys.argv[1])
+android = sys.argv[2:] == ["--android"]
+
+def android_rect(name, w, h):
+    path = out / ("android-ui-" + name + ".xml")
+    for node in ElementTree.parse(path).iter("node"):
+        if node.get("content-desc") != "偏心衬套三维视图":
+            continue
+        a,b,c,d = map(int, re.findall(r"\d+", node.attrib["bounds"]))
+        assert 0 <= a < c <= w and 0 <= b < d <= h, "GLView is not wholly visible"
+        assert c-a >= w*.30 and d-b >= h*.17, "GLView is clipped in the screenshot"
+        return a+3,b+3,c-3,d-3
+    raise ValueError("Missing GLView accessibility bounds in " + name)
 
 def read(name):
     rgb = Image.open(out / (name + ".png")).convert("RGB")
     w, h = rgb.size
     # RGB test area inside the portrait GLView; leaves status bar, title and controls out.
-    scene = rgb.crop((int(w*.09),int(h*.253),int(w*.91),int(h*.447)))
+    area = android_rect(name, w, h) if android else (int(w*.09),int(h*.253),int(w*.91),int(h*.447))
+    scene = rgb.crop(area)
     return list(scene.getdata()), scene.size, w
 
 def blue(p):

@@ -42,34 +42,83 @@ if [ -z "$ready" ]; then
 fi
 device() { "$adb" -s "$serial" "$@"; }
 device shell wm dismiss-keyguard
+pkg=dev.sindremobile.stlqa
+app_pid=
+stage=install
+finish() {
+  local status=$?
+  trap - EXIT
+  if [ "$status" != 0 ]; then
+    if ! test -s "$out/android-runtime.txt"; then
+      printf 'FAIL: stage=%s; see app exit diagnostics and the original screenshot.\n' "$stage" >"$out/android-runtime.txt"
+    fi
+    # Only this app on the disposable runner. Do not read another process or a connected phone.
+    device shell dumpsys activity exit-info "$pkg" >"$out/android-exit-info.txt" 2>&1 || true
+    if [ -n "$app_pid" ]; then
+      device logcat -d -b main -b crash --pid="$app_pid" -t 180 >"$out/android-app.log" 2>&1 || true
+    fi
+    cat "$out/android-runtime.txt"
+  fi
+  kill "$pid" 2>/dev/null || true
+  exit "$status"
+}
+trap finish EXIT
 device install "$out/app-preview.apk"
-device shell am start -W -n dev.sindremobile.stlqa/.MainActivity
+stage=launch
+device shell am start -W -n "$pkg/.MainActivity"
+app_pid=$(device shell pidof "$pkg" | tr -d '\r' | awk '{ print $1 }')
 screenshot() { device exec-out screencap -p >"$out/$1.png"; }
 get_ui() {
-  device shell uiautomator dump /sdcard/sm-stl-qa.xml >/dev/null
-  device exec-out cat /sdcard/sm-stl-qa.xml >"$out/ui.xml"
+  device shell uiautomator dump /sdcard/sm-stl-qa.xml >/dev/null &&
+    device exec-out cat /sdcard/sm-stl-qa.xml >"$out/android-ui-$stage.xml"
 }
-sleep 12
-screenshot initial
-get_ui
-grep -q '768 个三角面' "$out/ui.xml" || { echo 'FAIL: app did not render the synthetic STL' >"$out/android-runtime.txt"; exit 1; }
+check() {
+  local name="$1" mark="$2"
+  stage="$name"
+  for attempt in 1 2 3; do
+    if get_ui && grep -Fq "package=\"$pkg\"" "$out/android-ui-$stage.xml" &&
+      grep -Fq "$mark" "$out/android-ui-$stage.xml"; then
+      screenshot "$name"
+      return
+    fi
+    if ! device shell pidof "$pkg" >/dev/null; then break; fi
+    sleep 2
+  done
+  screenshot "$name"
+  printf 'FAIL: stage=%s; expected screen text %s. See original PNG and diagnostics.\n' "$stage" "$mark" >"$out/android-runtime.txt"
+  return 1
+}
 tap() {
-  local coord
+  local coord x y
   coord=$(python3 -c 'from xml.etree import ElementTree as E;import re,sys
 root=E.parse(sys.argv[1])
 for n in root.iter("node"):
  if sys.argv[2] in (n.attrib.get("text"),n.attrib.get("content-desc")):
   a,b,c,d=map(int,re.findall(r"\d+",n.attrib["bounds"]))
-  print((a+c)//2,(b+d)//2);break
-else:raise SystemExit("Missing button: "+sys.argv[2])' "$out/ui.xml" "$1")
-  # The two integers were derived from the screenshot emulator's accessibility bounds.
-  read -r x y <<<"$coord"
+  if c>a and d>b:
+   print((a+c)//2,(b+d)//2);break
+else:raise SystemExit("Missing button: "+sys.argv[2])' "$out/android-ui-$stage.xml" "$1")
+  # The two integers were derived from this emulator's accessibility bounds.
   device shell input tap "$x" "$y"
   sleep 2
 }
+sleep 7
+check preflight '偏心衬套二维轮廓'
+tap '测试原生 GL'
+check gl-only '原生 GL 清屏已提交'
+"$RUNNER_TEMP/sm-stl-pixels/bin/python" -c 'from PIL import Image;import sys
+img=Image.open(sys.argv[1]).convert("RGB")
+w,h=img.size
+n=sum(abs(r-15)<=10 and abs(g-122)<=10 and abs(b-166)<=10 for r,g,b in img.getdata())
+print("native GL context, clear-color pixels:",n)
+assert n>=w*h*.035,"No native GL clear color visible"' "$out/gl-only.png"
+tap '查看三维'
+check initial '768 个三角面'
 tap '向右旋转'
-screenshot rotated
+check rotated '768 个三角面'
 tap '复位视角'
-screenshot reset
-"$RUNNER_TEMP/sm-stl-pixels/bin/python" qa/fixtures/native-stl/pixels.py "$out"
-echo 'PASS: x86_64 Android emulator installed APK, rotated and reset through app buttons.' | tee "$out/android-runtime.txt"
+check reset '768 个三角面'
+"$RUNNER_TEMP/sm-stl-pixels/bin/python" qa/fixtures/native-stl/pixels.py "$out" --android
+tap '查看二维'
+check fallback '偏心衬套二维轮廓'
+echo 'PASS: x86_64 API 36 emulator rendered the outline, native GL clear and 768 triangle STL; rotate/reset via app buttons.' | tee "$out/android-runtime.txt"
