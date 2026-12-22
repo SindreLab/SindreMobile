@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   android-apk:
-    if: github.repository == 'SindreYang/SindreMobile' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     env:
@@ -68,7 +68,7 @@ jobs:
         run: node qa/native-bundles.mjs
 
   ios-simulator:
-    if: github.repository == 'SindreYang/SindreMobile' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: macos-26
     timeout-minutes: 45
     env:
