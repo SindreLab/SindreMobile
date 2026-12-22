@@ -1,6 +1,6 @@
 # 高频场景 API 规划
 
-目标：面向人的任务，一行调用完成常见操作，自动处理必要权限、初始化、清理、平台适配、取消和错误反馈。除[无线与授权 P0 切片](WIRELESS.md)及已有的项目手记/连接状态外，以下为拟议 API；已接入不代表真机或本阶段全部验收。
+目标：面向人的任务，一行调用完成常见操作，自动处理必要权限、初始化、清理、平台适配、取消和错误反馈。除[无线与授权 P0 切片](WIRELESS.md)、[前台定位与系统动作](LOCATION_SYSTEM.md)及已有的项目手记/连接状态外，以下为拟议 API；已接入不代表真机或本阶段全部验收。
 
 | 场景 | API |
 |---|---|
@@ -9,11 +9,11 @@
 | 相册 | image.pick() |
 | Wi-Fi | wifi.getConnected(), wifi.isConnected(ssid), wifi.connect(ssid, password), wifi.openSettings() |
 | 蓝牙 | bluetooth.scan(), bluetooth.pair(deviceId), bluetooth.connect(deviceId), bluetooth.disconnect(deviceId), bluetooth.read(options), bluetooth.write(options), bluetooth.subscribe(options) |
-| 定位 | location.get() |
+| 定位 | [location.get()](LOCATION_SYSTEM.md) |
 | 生物认证 | biometric.verify() |
 | NFC | nfc.read() |
 | 音频 | audio.record(), audio.play(url) |
-| 系统 | phone.call(number), share.file(path), clipboard.copy(text) |
+| 系统 | [phone.call(number)、share.text(text)、share.file(file)、clipboard.copy(text)](LOCATION_SYSTEM.md) |
 
 ## 完整任务封装
 二维码扫描默认打开精致扫描页面，支持取消、权限提示、识别后返回并释放资源；按需支持相册识别、闪光灯、连续扫描。Wi-Fi 检查区分已连接、未连接、无法读取及权限不足，不得将未知当作未连接。连接时遵守平台授权及系统确认；无法主动开启 Wi-Fi 时提供设置引导（仅平台允许时）。蓝牙提供设备选择、搜索、连接、服务发现、读写和通知订阅；BLE 连接不等同于系统配对，pair 仅在平台支持时执行，不能伪造成功。支持可选过滤、超时、取消和资源释放。默认 UI 使用统一主题和警告组件，不要求业务自行拼接流程。

@@ -37,6 +37,14 @@
     "./graphics": {
       "react-native": "./src/graphics/index.native.tsx",
       "default": "./src/graphics/index.ts"
+    },
+    "./hardware/location": {
+      "react-native": "./src/hardware/location/index.native.ts",
+      "default": "./src/hardware/location/index.ts"
+    },
+    "./system/actions": {
+      "react-native": "./src/system/actions/index.native.ts",
+      "default": "./src/system/actions/index.ts"
     }
   },
   "scripts": {
