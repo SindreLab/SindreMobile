@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.taro/
+.swc/
+.temp/
+.cache/
+playwright-report/
+test-results/
+.DS_Store

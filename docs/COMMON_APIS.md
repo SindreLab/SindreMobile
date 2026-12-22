@@ -1,6 +1,6 @@
 # 高频场景 API 规划
 
-目标：面向人的任务，一行调用完成常见操作，自动处理必要权限、初始化、清理、平台适配、取消和错误反馈。以下均为拟议 API，尚未实现。
+目标：面向人的任务，一行调用完成常见操作，自动处理必要权限、初始化、清理、平台适配、取消和错误反馈。除[无线与授权 P0 切片](WIRELESS.md)及已有的项目手记/连接状态外，以下为拟议 API；已接入不代表真机或本阶段全部验收。
 
 | 场景 | API |
 |---|---|
@@ -32,6 +32,8 @@ P0 优先验证扫码、Wi-Fi 检测、BLE 搜索连接及权限拒绝/不支持
 - 录音列入高频 P0 验证、P1 交付；红外及特殊硬件按真实设备需求验证，缺失能力仍可编译，运行时统一警告。权限拒绝、设备缺失、取消和执行失败必须区分。
 
 ## 系统服务与跨平台生命周期（拟议 API）
+已实现的阶段入口参见[生命周期与立即本地通知](P0_LIFECYCLE_NOTIFICATIONS.md)，以下拟议项不等于可用能力。
+
 - alarm.set(time, options)/cancel(id)/getAll()：应用管理的闹钟，支持重复、时区、取消及能力报告；区分系统闹钟、精确后台提醒、普通通知和前台计时，不能将通知冒充闹钟。
 - timer.countdown(seconds)/start()；notification.schedule(options)/show(message)；calendar.add(event)；contacts.getAll()/add(contact)；background.schedule(task)；screen.keepAwake()；share.text(text)；system.openSettings()；network.getStatus()；app.getVersion()/checkUpdate()。
 - Android 精确闹钟、后台执行及通知受系统版本、权限和电池策略限制；iOS 按系统版本验证 AlarmKit、通知及后台能力；微信小程序不假设具有系统闹钟或持续后台执行能力。替代方案须明确说明可靠性和行为差异，未经用户授权不得擅自订阅消息。
@@ -40,6 +42,10 @@ P0 优先验证扫码、Wi-Fi 检测、BLE 搜索连接及权限拒绝/不支持
 ## 辅助自动化与主动授权引导（拟议 API）
 automation.tap/doubleTap/longPress/swipe/scroll/back/home/screenshot/find/tapText/input/openApp/isEnabled/enable：区分应用内部操作与系统级辅助操作。Android 在用户明确开启辅助服务且符合系统及分发政策时适配；iOS 和微信小程序不假设支持跨应用自动化。截图等能力独立检查授权。自动化须由用户明确授权和控制，提供可见运行状态、停止机制，不自动点击系统授权确认、不绕过安全限制。
 permission.request(name)/ensure(name)/getStatus(name)/openSettings(name)/requestAll(names)：默认检查能力与授权状态，优先调用系统授权弹窗；需要手动开启时解释用途并提供直达对应设置的按钮，无法直达则打开应用设置或提供操作指引。返回应用时自动重新检测，授权成功后在适当情况下恢复原操作；拒绝或取消不循环弹窗。区分未授权、永久拒绝、系统限制、设备缺失。只请求当前任务必要权限，不擅自开启权限。
+
+## 本地存储
+
+[普通键值与安全存储](P1_STORAGE.md)：适用于偏好、小型缓存和可选原生凭据库。文件与传输独立。
 
 ## 综合能力扩展（候选 API）
 - 应用基础：state.set、router.push、app.onError、logger.info、i18n.setLanguage、theme.set、app.checkUpdate/getCrashReport/openLink/openApp。

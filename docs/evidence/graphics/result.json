@@ -1,0 +1,47 @@
+{
+  "browser": "159.0.4402.55",
+  "gpu": {
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  "canvas": {
+    "cssWidth": 354,
+    "cssHeight": 248,
+    "width": 708,
+    "height": 496,
+    "viewport": 390
+  },
+  "triangles": 768,
+  "keyDelta": {
+    "changed": 3783,
+    "foreground": 18663
+  },
+  "dragged": {
+    "changed": 17103,
+    "foreground": 18663
+  },
+  "homeDelta": {
+    "changed": 0,
+    "foreground": 18663
+  },
+  "zoom": {
+    "changed": 2783,
+    "foreground": 18663
+  },
+  "pinch": {
+    "changed": 63684,
+    "foreground": 18663
+  },
+  "tapReset": {
+    "changed": 0,
+    "foreground": 18663
+  },
+  "resetDelta": {
+    "changed": 0,
+    "foreground": 18663
+  },
+  "network": "本地合成 STL；503 → 重试成功；换到二维后取消旧请求",
+  "withoutWebGL": "给出提示且可切回二维",
+  "mini": "仅编译，未做真机视觉验收",
+  "native": "未实现/未验"
+}

@@ -1,0 +1,11 @@
+{
+  "miniprogramRoot": "dist/weapp/",
+  "compileType": "miniprogram",
+  "appid": "touristappid",
+  "projectname": "SindreMobile-P0",
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "urlCheck": true
+  }
+}
