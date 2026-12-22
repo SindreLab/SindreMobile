@@ -58,8 +58,10 @@ function prepareConsumer() {
 function setNativeEntry(svg) {
   // 无 SVG 套件模式从未导入它，避免把一个未注册的原生管理器带入普通宿主。
   const file = svg ? 'native-entry.js' : 'native-entry-no-svg.js'
+  // iOS 真机外的截图验收才使用文件指令及画面标记，不引入普通 SDK/Android 样例。
+  const entry = mode === 'ios' ? join(root, 'qa', 'native-graphics-ios-entry.js') : fromFixture(file)
   writeFileSync(join(template, 'index.js'),
-    read(fromFixture(file)).replace('./examples/graphics-preview/index', './examples/field-notes/pages/index/index'))
+    read(entry).replace('./examples/graphics-preview/index', './examples/field-notes/pages/index/index'))
 }
 function installSvg(typecheck = false) {
   const pkg = json(join(template, 'package.json'))
@@ -70,6 +72,10 @@ function installSvg(typecheck = false) {
   bun(['install', '--ignore-scripts'], template)
   assert.equal(json(join(template, 'node_modules', 'expo', 'bundledNativeModules.json'))['react-native-svg'], svgVersion)
   assert.equal(json(join(template, 'node_modules', 'react-native-svg', 'package.json')).version, svgVersion)
+  if (mode === 'ios') {
+    // 文件系统已随锁定的 Expo 宿主安装，验收入口不新增模块或默认宿主依赖。
+    assert.equal(json(join(template, 'node_modules', 'expo-file-system', 'package.json')).version, '58.0.18')
+  }
 }
 /** 用实际 Expo 的 React 19 与库类型测试文档中的接入方式。 */
 function verifyConsumerTypes(host) {
