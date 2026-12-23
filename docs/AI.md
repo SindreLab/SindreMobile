@@ -1,5 +1,7 @@
 # 端侧 AI 设计规范
 
+落地入口：[单张图像分类、模型预热及缓存](AI_CLASSIFIER.md)。这里列出的其他能力仍是设计目标。
+
 ## 技术选型
 优先采用新版 Google MediaPipe Tasks，Android/iOS 使用原生 SDK 并验证 Taro/React Native 桥接。LiteRT 用于按需扩展自定义模型，LiteRT-LM 后期评估；不默认引入重复推理引擎。云端 AI 使用统一服务接口，供应商密钥留在服务端。微信小程序独立验证，不支持时仍可编译并统一警告；云端替代必须明确告知并取得用户授权。
 
@@ -37,4 +39,4 @@ src/ai/{audio,text,speech,models,runtime,components}/
 runtime/mediapipe/ 隔离原生桥接；models/ 管理 registry/download/cache/loader；复用已有 graphics、media、speech、vision 公共入口，禁止重复实现。具体内部目录按实际需求创建。
 
 官方参考：https://ai.google.dev/edge/mediapipe/solutions/guide
-以上为设计目标，尚未实现或验证。
+除上文链接列出的范围外，不应把候选接口视为已实现。

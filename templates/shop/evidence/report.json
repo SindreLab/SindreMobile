@@ -1,0 +1,22 @@
+{
+  "browser": "143.0.7499.0",
+  "physicalDevice": false,
+  "networkOutsideLoopback": 0,
+  "pageErrors": 0,
+  "images": [
+    "catalog-light-390x844.png",
+    "draft-restored-390x844.png",
+    "member-dark-360x800.png"
+  ],
+  "passed": [
+    "目录及图片",
+    "筛选与无结果恢复",
+    "商品→数量→清单",
+    "写失败后重试",
+    "刷新恢复草稿",
+    "会员状态和权益说明",
+    "删空保存恢复",
+    "旧草稿损坏不覆盖",
+    "深色窄屏无横溢"
+  ]
+}

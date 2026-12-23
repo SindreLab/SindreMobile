@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "SindreMobile 媒体试音",
+    "slug": "sindremobile-media-check",
+    "version": "0.1.0",
+    "platforms": ["android", "ios"],
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "dev.sindremobile.mediacheck",
+      "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
+    },
+    "ios": { "bundleIdentifier": "dev.sindremobile.mediacheck" },
+    "plugins": [
+      ["expo-audio", {
+        "microphonePermission": "点击录音后，SindreMobile 使用麦克风创建一段临时录音。",
+        "recordAudioAndroid": true,
+        "enableBackgroundPlayback": false,
+        "enableBackgroundRecording": false
+      }],
+      ["expo-video", {
+        "supportsBackgroundPlayback": false,
+        "supportsPictureInPicture": false
+      }]
+    ]
+  }
+}

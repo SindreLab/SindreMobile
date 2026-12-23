@@ -1,0 +1,13 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "baseUrl":"..",
+    "paths":{"react-native":["templates/expo/node_modules/react-native/types_generated/index.d.ts"]},
+    "types":["node"]
+  },
+  "include":[
+    "../src/hardware/wireless/*.ts","../src/hardware/wifi/index.native.ts",
+    "../src/hardware/bluetooth/index.native.ts","../src/system/permission/index.native.ts"
+  ],
+  "exclude":[]
+}

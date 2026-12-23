@@ -1,0 +1,26 @@
+name: P0 native HTTP restrictions
+on:
+  pull_request:
+    paths:
+      - 'src/network/http/**'
+      - 'src/network/response.ts'
+      - 'src/network/transfer/**'
+      - 'src/storage/file/**'
+      - 'qa/native-file-local.mjs'
+      - 'tests/http-native.test.mjs'
+      - 'qa/native-http-local.mjs'
+      - '.github/workflows/p0-native-http.yml'
+permissions:
+  contents: read
+jobs:
+  loopback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - run: node --test tests/http-native.test.mjs tests/native-file-imports.test.mjs tests/native-composition.test.mjs
+      - run: node qa/native-http-local.mjs
+      - run: node qa/native-file-local.mjs

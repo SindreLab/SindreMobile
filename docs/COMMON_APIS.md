@@ -1,19 +1,19 @@
 # 高频场景 API 规划
 
-目标：面向人的任务，一行调用完成常见操作，自动处理必要权限、初始化、清理、平台适配、取消和错误反馈。以下均为拟议 API，尚未实现。
+目标：面向人的任务，一行调用完成常见操作，自动处理必要权限、初始化、清理、平台适配、取消和错误反馈。除[无线与授权 P0 切片](WIRELESS.md)、[前台定位与系统动作](LOCATION_SYSTEM.md)及已有的项目手记/连接状态外，以下为拟议 API；已接入不代表真机或本阶段全部验收。
 
 | 场景 | API |
 |---|---|
-| 二维码/条码 | camera.scanQRCode(), camera.scanBarcode() |
-| 拍照/录像 | camera.takePhoto(), camera.recordVideo() |
-| 相册 | image.pick() |
+| [二维码/条码](CAMERA.md) | camera.scanQRCode(), camera.scanBarcode() |
+| [拍照/录像](CAMERA.md) | camera.takePhoto(), camera.recordVideo() |
+| [相册](CAMERA.md) | image.pick() |
 | Wi-Fi | wifi.getConnected(), wifi.isConnected(ssid), wifi.connect(ssid, password), wifi.openSettings() |
 | 蓝牙 | bluetooth.scan(), bluetooth.pair(deviceId), bluetooth.connect(deviceId), bluetooth.disconnect(deviceId), bluetooth.read(options), bluetooth.write(options), bluetooth.subscribe(options) |
-| 定位 | location.get() |
+| 定位 | [location.get()](LOCATION_SYSTEM.md) |
 | 生物认证 | biometric.verify() |
 | NFC | nfc.read() |
 | 音频 | audio.record(), audio.play(url) |
-| 系统 | phone.call(number), share.file(path), clipboard.copy(text) |
+| 系统 | [phone.call(number)、share.text(text)、share.file(file)、clipboard.copy(text)](LOCATION_SYSTEM.md) |
 
 ## 完整任务封装
 二维码扫描默认打开精致扫描页面，支持取消、权限提示、识别后返回并释放资源；按需支持相册识别、闪光灯、连续扫描。Wi-Fi 检查区分已连接、未连接、无法读取及权限不足，不得将未知当作未连接。连接时遵守平台授权及系统确认；无法主动开启 Wi-Fi 时提供设置引导（仅平台允许时）。蓝牙提供设备选择、搜索、连接、服务发现、读写和通知订阅；BLE 连接不等同于系统配对，pair 仅在平台支持时执行，不能伪造成功。支持可选过滤、超时、取消和资源释放。默认 UI 使用统一主题和警告组件，不要求业务自行拼接流程。
@@ -32,6 +32,8 @@ P0 优先验证扫码、Wi-Fi 检测、BLE 搜索连接及权限拒绝/不支持
 - 录音列入高频 P0 验证、P1 交付；红外及特殊硬件按真实设备需求验证，缺失能力仍可编译，运行时统一警告。权限拒绝、设备缺失、取消和执行失败必须区分。
 
 ## 系统服务与跨平台生命周期（拟议 API）
+已实现的阶段入口参见[生命周期与立即本地通知](P0_LIFECYCLE_NOTIFICATIONS.md)，以下拟议项不等于可用能力。
+
 - alarm.set(time, options)/cancel(id)/getAll()：应用管理的闹钟，支持重复、时区、取消及能力报告；区分系统闹钟、精确后台提醒、普通通知和前台计时，不能将通知冒充闹钟。
 - timer.countdown(seconds)/start()；notification.schedule(options)/show(message)；calendar.add(event)；contacts.getAll()/add(contact)；background.schedule(task)；screen.keepAwake()；share.text(text)；system.openSettings()；network.getStatus()；app.getVersion()/checkUpdate()。
 - Android 精确闹钟、后台执行及通知受系统版本、权限和电池策略限制；iOS 按系统版本验证 AlarmKit、通知及后台能力；微信小程序不假设具有系统闹钟或持续后台执行能力。替代方案须明确说明可靠性和行为差异，未经用户授权不得擅自订阅消息。
@@ -40,6 +42,10 @@ P0 优先验证扫码、Wi-Fi 检测、BLE 搜索连接及权限拒绝/不支持
 ## 辅助自动化与主动授权引导（拟议 API）
 automation.tap/doubleTap/longPress/swipe/scroll/back/home/screenshot/find/tapText/input/openApp/isEnabled/enable：区分应用内部操作与系统级辅助操作。Android 在用户明确开启辅助服务且符合系统及分发政策时适配；iOS 和微信小程序不假设支持跨应用自动化。截图等能力独立检查授权。自动化须由用户明确授权和控制，提供可见运行状态、停止机制，不自动点击系统授权确认、不绕过安全限制。
 permission.request(name)/ensure(name)/getStatus(name)/openSettings(name)/requestAll(names)：默认检查能力与授权状态，优先调用系统授权弹窗；需要手动开启时解释用途并提供直达对应设置的按钮，无法直达则打开应用设置或提供操作指引。返回应用时自动重新检测，授权成功后在适当情况下恢复原操作；拒绝或取消不循环弹窗。区分未授权、永久拒绝、系统限制、设备缺失。只请求当前任务必要权限，不擅自开启权限。
+
+## 本地存储
+
+[普通键值与安全存储](P1_STORAGE.md)：适用于偏好、小型缓存和可选原生凭据库。文件与传输独立。
 
 ## 综合能力扩展（候选 API）
 - 应用基础：state.set、router.push、app.onError、logger.info、i18n.setLanguage、theme.set、app.checkUpdate/getCrashReport/openLink/openApp。
@@ -52,3 +58,13 @@ permission.request(name)/ensure(name)/getStatus(name)/openSettings(name)/request
 - 统一基础设施：生命周期、资源释放、任务取消/超时/进度/重试、权限、兼容性、性能、安全存储、视觉回归、硬件模拟、原生 SDK 插件。模拟结果必须标识，不替代真机验收。以上名称为候选，避免重复接口和依赖。
 
 端侧 AI 优先采用 MediaPipe Tasks，统一单次识别、实时跟踪、可视化组件与自动模型管理；具体 API、平台适配、性能及验收规范以 [AI.md](AI.md) 为准。先验证原生桥接与三端降级，再按需实现，LiteRT/LiteRT-LM 后续扩展。
+
+设备互联以中国大陆可用、离线优先、通用标准、简单稳定为原则；局域网文件传输、近距离分享、聊天为核心验收场景。优先标准局域网通信及 LocalSend 兼容，Google Nearby Connections 仅可选，跨网复用 SindreLink；禁止核心功能依赖 GMS 或境外服务。统一 API、组件、平台降级及验收详见 [CONNECT.md](CONNECT.md)。
+
+应用管理与安全：支持平台允许的应用查询、跳转、分享、安装引导、自身应用锁、生物识别、安全存储及文件加密；系统权限不可绕过，能力不足统一提示且不影响编译。复用已有模块，详细 API 与验收见 [APP_SECURITY.md](APP_SECURITY.md)。
+
+地图与定位优先中国大陆可用的系统定位及高德地图可选适配，支持外部地图启动、导航、地点搜索、位置选择、坐标系管理和权限引导；多端受限时统一警告。详见 [MAP_LOCATION.md](MAP_LOCATION.md)。
+
+通用会员系统作为独立可选能力，提供认证、用户中心、会员权益、支付订阅及产品级组件；服务端负责真实权益和支付校验，遵守平台支付政策，国内可用且不引入无关依赖。详细 API、架构与验收见 [MEMBERSHIP.md](MEMBERSHIP.md)。
+
+通用能力优先于垂直业务：核心库只沉淀可自由组合的基础能力和跨行业业务组件；商城等常见应用通过可编辑源码模板提供，不建立独立 Commerce 大模块，不内置垂直业务规则。模板按需生成，不增加核心运行时依赖。详见 [APP_TEMPLATES.md](APP_TEMPLATES.md)。

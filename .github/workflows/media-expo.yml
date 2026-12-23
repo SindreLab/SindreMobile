@@ -1,0 +1,34 @@
+name: P0 Expo media acceptance
+on:
+  pull_request:
+    paths:
+      - 'src/media/expo/**'
+      - 'src/media/audio/session.ts'
+      - 'examples/expo-media/**'
+      - 'qa/expo-media/**'
+      - 'qa/media-expo.mjs'
+      - 'tests/expo-media.test.mjs'
+      - '.github/workflows/media-expo.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  expo-media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Exercise native lifecycle and permission contracts without opening a microphone
+        run: node --test tests/expo-media.test.mjs
+      - name: Install only the optional native host dependencies
+        working-directory: qa/expo-media
+        run: bun install --frozen-lockfile
+      - name: Typecheck actual Expo host, build both Hermes artifacts and verify native project permissions
+        run: node qa/media-expo.mjs

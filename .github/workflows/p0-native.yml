@@ -1,0 +1,122 @@
+name: P0 native CLI artifacts
+on:
+  pull_request:
+    paths:
+      - .github/workflows/p0-native.yml
+      - cli/**
+      - config/sample-endpoint.cjs
+      - templates/expo/**
+      - examples/field-notes/**
+      - src/**/*.native.*
+      - src/theme/tokens.css
+      - src/ui/common.ts
+      - qa/native-bundles.mjs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      SINDRE_ANDROID_ABIS: arm64-v8a
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Verify preinstalled tools and add the single pinned NDK if absent
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME"
+          export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          test -x "$JAVA_HOME/bin/javac"
+          test -r "$sdk/platforms/android-37.0/android.jar" || test -r "$sdk/platforms/android-37/android.jar"
+          test -x "$sdk/build-tools/37.0.0/aapt"
+          test -r "$sdk/build-tools/37.0.0/lib/apksigner.jar"
+          test -x "$sdk/cmake/3.22.1/bin/cmake"
+          for path in "$GITHUB_WORKSPACE" "$sdk" "$RUNNER_TEMP"; do
+            free_kib=$(df -Pk "$path" | awk 'END {print $4}')
+            echo "Free disk KiB: $free_kib"; test "$free_kib" -ge 12582912
+          done
+          ndk_revision=27.1.12297006
+          ndk="$sdk/ndk/$ndk_revision"
+          if ! grep -Eq '^Pkg\.Revision[[:space:]]*=[[:space:]]*27\.1\.12297006[[:space:]]*$' "$ndk/source.properties" 2>/dev/null; then
+            test -x "$sdk/cmdline-tools/latest/bin/sdkmanager"
+            test -s "$sdk/licenses/android-sdk-license"
+            timeout 9m "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" "ndk;$ndk_revision" </dev/null
+          fi
+          grep -Eq '^Pkg\.Revision[[:space:]]*=[[:space:]]*27\.1\.12297006[[:space:]]*$' "$ndk/source.properties"
+          test -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+      - name: Build via the user CLI and verify an offline-capable preview APK
+        run: |
+          bun run build android
+          node -e 'const a=require("./dist/compatibility.json").android; if(a.status!=="built" || a.kind!=="debug-key-apk" || a.deviceVerified || !a.embeddedJs) process.exit(1)'
+      - name: Verify source parity on Android and iOS Hermes and generated projects
+        run: node qa/native-bundles.mjs
+
+  ios-simulator:
+    if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Verify preinstalled Xcode/SDK and ample disk before pod install
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          pod --version
+          for path in "$GITHUB_WORKSPACE" "$RUNNER_TEMP"; do
+            free_kib=$(df -Pk "$path" | awk 'END {print $4}')
+            echo "Free disk KiB: $free_kib"; test "$free_kib" -ge 12582912
+          done
+      - name: Build and inspect unsigned Simulator app through the user CLI
+        timeout-minutes: 35
+        run: |
+          bun run build ios
+          node -e 'const a=require("./dist/compatibility.json").ios; if(a.status!=="built" || a.kind!=="unsigned-simulator-app" || a.deviceVerified || !a.embeddedJs) process.exit(1)'
+      - name: Install and launch on a disposable iPhone Simulator, not a phone
+        timeout-minutes: 7
+        shell: bash
+        run: |
+          set -euo pipefail
+          udid=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("node:fs").readFileSync(0,"utf8")).devices;const m=Object.entries(d).filter(([name])=>name.includes("SimRuntime.iOS")).sort(([a],[b])=>b.localeCompare(a,undefined,{numeric:true})).flatMap(([,ds])=>ds);const picked=m.find(x=>x.isAvailable && /^iPhone/.test(x.name));if(!picked)process.exit(1);process.stdout.write(picked.udid)')
+          state=$(xcrun simctl list devices -j | node -e 'const r=JSON.parse(require("node:fs").readFileSync(0,"utf8")).devices;process.stdout.write(Object.values(r).flat().find(x=>x.udid===process.argv[1])?.state||"")' "$udid")
+          if [ "$state" != Booted ]; then xcrun simctl boot "$udid"; fi
+          xcrun simctl bootstatus "$udid" -b
+          app=$(node -p '"dist/ios/" + require("./dist/compatibility.json").ios.artifact')
+          app_id=$(node -p 'require("./dist/compatibility.json").ios.appId')
+          xcrun simctl install "$udid" "$app"
+          launch=$(xcrun simctl launch --terminate-running-process "$udid" "$app_id")
+          pid=$(printf '%s\n' "$launch" | awk -F': ' 'END{print $2}')
+          test "$pid" -gt 1
+          sleep 8
+          kill -0 "$pid"
+          echo 'iPhone Simulator installed, launched, and process alive after 8 s. UI, camera and physical device still unverified.'

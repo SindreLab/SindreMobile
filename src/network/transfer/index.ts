@@ -1,0 +1,26 @@
+import Taro from '@tarojs/taro'
+import type { MobileFile } from '../../storage/file'
+import { webTransfer } from './browser'
+import { wxDownload, wxUpload } from './weapp'
+import { runTransfer, TransferError, type TransferOptions, type TransferTask, type UploadOptions } from './task'
+export { TransferError } from './task'
+export type { TransferOptions, TransferProgress, TransferTask, UploadOptions } from './task'
+
+/** 上传一个显式选择的文件，返回服务端原始响应文本；POST 不自动重试。 */
+export function upload(url: string, options: UploadOptions): TransferTask<string> {
+  return runTransfer(url, options, (timeout, progress) => {
+    if (!options.file?.name || (options.field !== undefined && !options.field.trim())) throw new TransferError('invalid_input')
+    if (process.env.TARO_ENV === 'h5') return webTransfer(url, timeout, progress, options)
+    if (process.env.TARO_ENV === 'weapp') return wxUpload(Taro, url, options, timeout, progress)
+    throw new TransferError('unsupported')
+  })
+}
+
+/** 下载为临时文件引用，不覆盖用户文件。微信返回临时路径，浏览器返回 Blob。 */
+export function download(url: string, options: TransferOptions = {}): TransferTask<MobileFile> {
+  return runTransfer<MobileFile>(url, options, (timeout, progress) => {
+    if (process.env.TARO_ENV === 'h5') return webTransfer(url, timeout, progress)
+    if (process.env.TARO_ENV === 'weapp') return wxDownload(Taro, url, timeout, progress)
+    throw new TransferError('unsupported')
+  })
+}
