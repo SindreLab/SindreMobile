@@ -225,4 +225,4 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
 export const nearby = createNearby()
 
 export { createLocalTransfer, localTransfer } from './transfer.ts'
-export type { LocalTransferChannel, LocalTransferFile, LocalTransferOptions, LocalTransferPeer } from './transfer.ts'
+export type { LocalTransferChannel, LocalTransferFile, LocalTransferOptions, LocalTransferOutcome, LocalTransferPeer } from './transfer.ts'

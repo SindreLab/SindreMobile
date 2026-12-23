@@ -78,12 +78,18 @@ test('含路径或控制字符、空文件及超过 2 MiB 的输入不会走适�
   assert.equal(calls.length,0)
 })
 test('接收方拒绝、未选、需要认证、占用或跳转均不会发送文件内容', async () => {
-  for (const [status,key] of [[403,'cancelled'],[204,'cancelled'],[401,'permission_denied'],[409,'unavailable'],
+  for (const [status,key] of [[403,'cancelled'],[401,'permission_denied'],[409,'unavailable'],
     [429,'unavailable'],[307,'execution_failed'],[500,'execution_failed']]) {
     const {transfer,calls}=make({reply:()=>({status})})
     reason(await transfer.sendFile(fixture(),approved),key)
     assert.deepEqual(calls.map(x=>x.op.phase),['prepare'])
   }
+})
+test('准备返回 204 是无需传输，不是拒收或上传成功；不解析文件令牌', async () => {
+  const {transfer,calls}=make({reply:()=>({status:204,get json(){assert.fail('204 has no response document')}})})
+  const result=await transfer.sendFile(fixture(),approved)
+  assert.deepEqual(result,{ok:true,value:{state:'no_transfer_needed',bytes:0}})
+  assert.deepEqual(calls.map(x=>x.op.phase),['prepare'])
 })
 test('不能借额外、缺失或畸形文件凭据替换已选择的文件', async () => {
   for (const json of [undefined,{sessionId:'id',files:{different:'t'}},{sessionId:'id',files:{'selected-file':'t',extra:'t'}},

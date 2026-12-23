@@ -10,6 +10,8 @@ const unsafeText = /[\u0000-\u001f\u007f-\u009f\u061c\u200e-\u200f\u202a-\u202e\
 type Metadata = Readonly<{ name: string; size: number }>
 export type LocalTransferPeer = Readonly<{ id: string; label: string }>
 export type LocalTransferFile = Readonly<{ name: string; bytes: Uint8Array }>
+/** 对端在准备阶段明确不需要文件时，未上传任何字节，不表示文件已经送达。 */
+export type LocalTransferOutcome = { state: 'test_sent'; bytes: number } | { state: 'no_transfer_needed'; bytes: 0 }
 type Review = Readonly<{ peer: LocalTransferPeer; file: Metadata }>
 export type LocalTransferOptions = {
   to: string
@@ -71,7 +73,7 @@ function selectedToken(data: unknown): { sessionId: string; token: string } {
 function expect(reply: { status: number }, phase: 'prepare' | 'upload') {
   const status = reply?.status
   if (status === 200 || (phase === 'upload' && status === 204)) return
-  if (phase === 'prepare' && (status === 403 || status === 204))
+  if (phase === 'prepare' && status === 403)
     throw new TransferIssue('cancelled', '对端未接收此文件，未传输文件内容。')
   if (status === 401 || status === 403)
     throw new TransferIssue('permission_denied', '对端没有授权本次传输。')
@@ -100,8 +102,8 @@ export function createLocalTransfer({ channel, platform }: { channel?: LocalTran
     /** 例：localTransfer.getCapabilities()；只读配置，无文件或网络动作。 */
     getCapabilities() { return { platform: host, mode: active ? 'controlled_test' as const : 'unsupported' as const, maxBytes } },
     /** 例：await transfer.sendFile({ name, bytes }, { to: selectedId, confirm: showSendDialog })。一次仅传一个明确选择的文件。 */
-    async sendFile(file: LocalTransferFile, options?: LocalTransferOptions): Promise<Result<{ state: 'test_sent'; bytes: number }>> {
-      const fail = (reason: Reason, message: string) => capabilityFailure<{ state: 'test_sent'; bytes: number }>('localTransfer.sendFile', host, reason, message)
+    async sendFile(file: LocalTransferFile, options?: LocalTransferOptions): Promise<Result<LocalTransferOutcome>> {
+      const fail = (reason: Reason, message: string) => capabilityFailure<LocalTransferOutcome>('localTransfer.sendFile', host, reason, message)
       if (!peer || !sender || !post || !sha256 || typeof AbortController !== 'function')
         return fail('unsupported', '本端尚未接入已验收的局域网文件传输能力。')
       if (busy) return fail('unavailable', '已有文件在传，请完成或取消后再发送。')
@@ -157,6 +159,10 @@ export function createLocalTransfer({ channel, platform }: { channel?: LocalTran
               files: { [fileId]: { id: fileId, fileName: meta.name, size: meta.size, fileType: 'application/octet-stream', sha256: digest } },
             },
           }, ctl.signal)
+          if (prepared?.status === 204) {
+            check()
+            return { state: 'no_transfer_needed', bytes: 0 } as const
+          }
           expect(prepared, 'prepare')
           const grant = selectedToken(prepared.json)
           session = grant.sessionId

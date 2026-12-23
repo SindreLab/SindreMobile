@@ -56,7 +56,7 @@ function eventQueue() {
   }
 }
 
-async function endpoint(own, opposite, {stopBeforeCommit=false} = {}) {
+async function endpoint(own, opposite, {stopBeforeCommit=false,noTransferNeeded=false} = {}) {
   const incoming=eventQueue(), parts=eventQueue(), cancelled=eventQueue(), offerEnded=eventQueue()
   const audit=[], received=[], sessions=new Map()
   const protectedHttp={ key:own.key,cert:own.cert,ca:opposite.cert,minVersion:'TLSv1.2',rejectUnauthorized:true }
@@ -89,6 +89,7 @@ async function endpoint(own, opposite, {stopBeforeCommit=false} = {}) {
         offerEnded.emit(choice)
         if (res.destroyed) return
         if (choice!==true) {respond(res,403);return}
+        if (noTransferNeeded) {respond(res,204);return}
         if (sessions.size>0) {respond(res,409);return}
         const id=randomUUID(), token=randomUUID()
         sessions.set(id,{id:file.id,file,token})
@@ -226,6 +227,17 @@ test('两个独立回环监听双向传合成文件；双方同意前零文件�
     console.log('LOOPBACK_MTLS: A→B 131089 / B→A 65553 bytes; exact bytes and SHA-256 match; zero external targets.')
   })
 })
+test('接收端明确无需传输时返回 204，发送端不报拒收、不上传或创建会话',{timeout:10_000},async ()=>{
+  await exercise({noTransferNeeded:true},async (a,b,ab)=>{
+    const send=ab.sendFile({name:'not-needed.bin',bytes:sample(27,3)},{to:b.id,confirm:()=>true})
+    const offer=await b.nextOffer()
+    offer.decide(true)
+    assert.deepEqual(await send,{ok:true,value:{state:'no_transfer_needed',bytes:0}})
+    assert.deepEqual(b.audit.map(x=>[x.stage,x.bytes]),[['prepare',0]])
+    assert.equal(b.sessionCount(),0);assert.deepEqual(b.received,[])
+  })
+})
+
 test('发送端拒绝零请求，对端拒绝只有一次准备、零上传',{timeout:10_000},async ()=>{
   await exercise({},async (a,b,ab)=>{
     const file={name:'decline.bin',bytes:sample(13,8)}
