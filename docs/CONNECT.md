@@ -10,7 +10,9 @@
 - 跨网络复用 SindreLink，后续验证移动端及自建国内中转；不默认依赖公共境外服务。WebRTC/MQTT 等按真实需求扩展。
 - 微信小程序受系统网络、监听、域名及后台限制，独立验证；不支持的功能仍可编译并统一提示。可选国内中转需用户知情，不将离线功能静默变成云端功能。
 
-## 候选 API
+当前实现与验收边界见[附近设备发现与配对](LAN_PAIRING.md)和[文件互传](LOCAL_TRANSFER.md)。Android 微信已接系统服务发现接口；双端真机与公开 LocalSend 客户端互通尚未验收，聊天不是已交付能力。
+
+## 候选 API（目标，不是全量可调用清单）
 ```ts
 import { nearby } from "sindremobile";
 await nearby.scan();

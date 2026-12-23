@@ -1,12 +1,13 @@
+import { wechatDiscovery, discoveryController, type DiscoverySignal } from './wechat-discovery.ts'
 import { capabilityFailure, type Reason, type Result } from '../platform/capability.ts'
 
 export type NearbyPlatform = 'h5' | 'weapp' | 'android' | 'ios' | 'unknown'
 export type NearbyAdvertisement = { id: string; label: string }
 export type NearbyPeer = Readonly<NearbyAdvertisement & { identity: 'unverified' }>
 export type NearbyTarget = Readonly<{ kind: 'peer'; peer: NearbyPeer } | { kind: 'address'; address: string }>
-export type NearbyDriverMode = 'simulation' | 'trusted_transport'
+export type NearbyDriverMode = 'simulation' | 'trusted_transport' | 'platform_discovery'
 type Scope = { signal: AbortSignal }
-type DiscoveryScope = Scope & { service: '_sindremobile._tcp.'; maxPeers: number }
+type DiscoveryScope = Scope & { service: '_sindremobile._tcp.'; maxPeers: number; windowMs: number }
 type PairScope = Scope & { requestId: string; target: NearbyTarget }
 export type NearbyPairReply = {
   requestId: string
@@ -22,6 +23,8 @@ export type NearbyDriver = {
   pair?(scope: PairScope): Promise<Result<NearbyPairReply>>
 }
 export type NearbyWait = { signal?: AbortSignal; timeoutMs?: number }
+/** 设备发现的取样时长；timeoutMs 是包含宿主启动的总等待上限。 */
+export type NearbyScanOptions = NearbyWait & { windowMs?: number }
 export type NearbyPairOptions = NearbyWait & {
   /** 消费页面必须从用户真实操作取得同意；没有默认同意。 */
   confirm: (target: NearbyTarget, signal: AbortSignal) => boolean | Promise<boolean>
@@ -90,12 +93,12 @@ function fromDriver<T>(reply: Result<T>): T {
   if (reply?.ok === false && Object.prototype.hasOwnProperty.call(messages, reply.reason)) throw new NearbyIssue(reply.reason)
   throw new NearbyIssue('execution_failed')
 }
-function deadline<T>(wait: NearbyWait, defaultMs: number, run: (signal: AbortSignal) => Promise<T>, publishCancel: (cancel: Stop) => void) {
+function deadline<T, S extends { readonly aborted: boolean }>(wait: NearbyWait, defaultMs: number, run: (signal: S) => Promise<T>,
+  publishCancel: (cancel: Stop) => void, makeController: () => { signal: S; abort(): void }) {
   const ms = wait.timeoutMs ?? defaultMs
   if (!Number.isInteger(ms) || ms <= 0 || ms > 120_000) throw new NearbyIssue('execution_failed','等待时间须在 1 至 120000 毫秒之间。')
   if (wait.signal?.aborted) throw new NearbyIssue('cancelled')
-  if (typeof AbortController !== 'function') throw new NearbyIssue('unsupported', '此适配器需要支持可取消的运行环境。')
-  const controller = new AbortController()
+  const controller = makeController()
   let stop!: Stop
   const aborted = new Promise<never>((_, reject) => {
     stop = issue => {
@@ -116,25 +119,27 @@ function deadline<T>(wait: NearbyWait, defaultMs: number, run: (signal: AbortSig
     wait.signal?.removeEventListener('abort', abort)
   })
 }
-function ensureActive(signal: AbortSignal) {
+function ensureActive(signal: { readonly aborted: boolean }) {
   if (signal.aborted) throw new NearbyIssue('cancelled')
 }
 
-/** 没有默认网络实现、后台发现、固定中继、文件读取或静默配对。 */
+/** 微信 Android 可显式发起服务发现；不启动后台发现、固定中继、文件读取或静默配对。 */
 export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_000 }:
   { platform?: NearbyPlatform; driver?: NearbyDriver; peerTtlMs?: number } = {}) {
   const host = platform === 'h5' || platform === 'weapp' || platform === 'android' || platform === 'ios' ? platform : 'unknown'
+  const systemDiscovery = !driver && host === 'weapp' ? wechatDiscovery() : undefined
+  driver ??= systemDiscovery
   const mode = driver?.mode
-  const acceptedMode = mode === 'simulation' || mode === 'trusted_transport'
+  const acceptedMode = mode === 'simulation' || mode === 'trusted_transport' || mode === 'platform_discovery'
   const activeMode = acceptedMode ? mode : 'unsupported'
   const discover = acceptedMode ? driver?.discover?.bind(driver) : undefined
-  const pair = acceptedMode ? driver?.pair?.bind(driver) : undefined
+  const pair = acceptedMode && mode !== 'platform_discovery' ? driver?.pair?.bind(driver) : undefined
   const prefix = 'nearby-' + ++instance
   const now = () => typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now()
   let sequence = 0, validUntil = 0, active: Stop | undefined, busy = false
   let peers = new Map<string, NearbyPeer>()
   function fallback() {
-    if (host === 'weapp') return '此版本未接微信局域网适配器，请使用已验证的设备端。'
+    if (host === 'weapp') return '微信端需要相应的系统接口；服务发现本身不支持配对。'
     if (host === 'h5') return '浏览器端没有默认设备发现或配对能力。'
     if (host === 'android' || host === 'ios') return '此原生端尚未接入局域网适配器。'
     return messages.unsupported
@@ -152,7 +157,10 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
     } finally { if (owned) { busy = false; active = undefined } }
   }
   function run<T>(wait: NearbyWait, ms: number, work: (signal: AbortSignal) => Promise<T>) {
-    return deadline(wait, ms, work, cancel => { active = cancel })
+    return deadline(wait, ms, work, cancel => { active = cancel }, () => {
+      if (typeof AbortController !== 'function') throw new NearbyIssue('unsupported', '此适配器需要支持可取消的运行环境。')
+      return new AbortController()
+    })
   }
   async function confirmAndPair(target: NearbyTarget, options?: NearbyPairOptions): Promise<NearbyPair> {
     if (!pair) throw new NearbyIssue('unsupported')
@@ -182,18 +190,27 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
       return { platform: host, mode: activeMode, discover: !!discover, pair: !!pair, manualAddress: !!pair }
     },
     /** 例：await nearby.scan()；只查应用自己的服务类型，不枚举 IP。 */
-    async scan(wait: NearbyWait = {}): Promise<Result<NearbyDiscovery>> {
+    async scan(wait: NearbyScanOptions = {}): Promise<Result<NearbyDiscovery>> {
       return job('scan', async () => {
         if (!discover || !acceptedMode) throw new NearbyIssue('unsupported')
         if (!Number.isInteger(peerTtlMs) || peerTtlMs <= 0 || peerTtlMs > 120_000)
           throw new NearbyIssue('execution_failed', '发现结果的有效时间须在 1 至 120000 毫秒之间。')
-        return run(wait, 5000, async signal => {
-          const rows = fromDriver(await discover({ signal, service, maxPeers }))
+        const timeout = wait.timeoutMs ?? 5000
+        const windowMs = wait.windowMs ?? Math.min(2000, Math.max(1, Math.floor(timeout * 0.6)))
+        if (wait.windowMs !== undefined && (!Number.isInteger(windowMs) || windowMs < 1 || windowMs > 25_000 || windowMs >= timeout))
+          throw new NearbyIssue('execution_failed', '发现取样时长须为 1 至 25000 毫秒，且小于总等待时间。')
+        const scope = { service, maxPeers, windowMs }, discoveryMode = mode
+        function publish(result: Result<readonly NearbyAdvertisement[]>, signal: { readonly aborted: boolean }): NearbyDiscovery {
+          const rows = fromDriver(result)
           ensureActive(signal)
           peers = candidates(rows)
           validUntil = now() + peerTtlMs
-          return { mode, peers: Object.freeze([...peers.values()]) }
-        })
+          return { mode: discoveryMode, peers: Object.freeze([...peers.values()]) }
+        }
+        if (systemDiscovery) return deadline(wait, 5000,
+          async (signal: DiscoverySignal) => publish(await systemDiscovery.discover({ ...scope, signal }), signal),
+          cancel => { active = cancel }, discoveryController)
+        return run(wait, 5000, async signal => publish(await discover({ ...scope, signal }), signal))
       })
     },
     /** 例：await nearby.pair(device.id, { confirm: askUser })；只接受当前发现结果中的选中设备。 */
@@ -221,7 +238,7 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
   }
 }
 
-/** 默认无适配器。未接无线驱动时不得冒充可发现或可配对。 */
+/** 只在支持官方接口的微信 Android 宿主启用发现；创建实例不发起网络请求。 */
 export const nearby = createNearby()
 
 export { createLocalTransfer, localTransfer } from './transfer.ts'
