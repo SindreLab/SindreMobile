@@ -101,7 +101,7 @@ export function prepareNativeProject(root, host, env, { install = true } = {}) {
   }
   const modules = realpathSync(join(template, 'node_modules'))
   mkdirSync(host)
-  stageMediaPipe(root, host, env.SINDRE_MEDIAPIPE_MODEL)
+  stageMediaPipe(root, host, env.SINDRE_MEDIAPIPE_MODEL, env.SINDRE_MEDIAPIPE_MODELS)
   for (const file of EXPO_HOST_FILES) cpSync(join(template, file), join(host, file))
   cpSync(source, join(host, 'src'), { recursive: true, filter: isStarterSource })
   mkdirSync(join(host, 'examples'))

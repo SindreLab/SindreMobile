@@ -13,6 +13,6 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
   s.dependency 'MediaPipeTasksVision', '= 1.0.1'
   s.source_files = '*.swift'
-  s.resource_bundles = { 'SindreMediaPipeModels' => ['../assets/*.tflite'] }
+  s.resource_bundles = { 'SindreMediaPipeModels' => ['Resources/*.tflite', 'Resources/*.task'] }
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
 end

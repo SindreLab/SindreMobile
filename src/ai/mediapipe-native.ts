@@ -4,3 +4,6 @@ import { bindNativeMediaPipe, type NativeVisionOptions } from './native/adapter.
 export function createNativeMediaPipeAI(options: NativeVisionOptions = {}) {
   return bindNativeMediaPipe(() => null, options)
 }
+
+import {bindNativeVisionTasks,type NativeTaskOptions} from './native/vision.ts'
+export function createNativeVision(options:NativeTaskOptions={}) {return bindNativeVisionTasks(()=>null,options)}

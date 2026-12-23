@@ -5,12 +5,18 @@
     "": {
       "name": "sindremobile-mediapipe-browser-qa",
       "devDependencies": {
+        "@mediapipe/tasks-audio": "1.5.0",
+        "@mediapipe/tasks-text": "1.5.0",
         "@mediapipe/tasks-vision": "1.5.0",
         "playwright-core": "1.66.1",
       },
     },
   },
   "packages": {
+    "@mediapipe/tasks-audio": ["@mediapipe/tasks-audio@1.5.0", "", {}, "sha512-/Iyc9Qp+oQi/b0dFjDreBuM2gFbLlcHSeq0PuvkHGc3DTSfMMeuIYxCnFptkszP/BV6V20e7na7/bjYgbLvnrQ=="],
+
+    "@mediapipe/tasks-text": ["@mediapipe/tasks-text@1.5.0", "", {}, "sha512-qDeC2B0Lud5IQSTWOuMYU7+GOiWCsPykQ5N4gmbsSoLGGl7686SVaB1RadXBhh+r+9ib7Mf9RYfVRuE2I4YRMw=="],
+
     "@mediapipe/tasks-vision": ["@mediapipe/tasks-vision@1.5.0", "", {}, "sha512-xO/MMBsBGxJAdFMWOh4B95tPC4sP1p7qIYL3M3Is69r/h7/Vc0dfYAj4+MQRXQDG8TwwPzflgldiH/2FGrX6EQ=="],
 
     "playwright-core": ["playwright-core@1.66.1", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg=="],

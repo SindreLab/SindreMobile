@@ -68,7 +68,14 @@
     "./ai/mediapipe-native": {
       "react-native": "./src/ai/mediapipe-native.native.ts",
       "default": "./src/ai/mediapipe-native.ts"
-    }
+    },
+    "./ai/vision-web": "./src/ai/vision/web-tasks.ts",
+    "./ai/language-audio-web": "./src/ai/web-language-audio.ts",
+    "./ai/trackers": {
+      "react-native": "./src/ai/vision/trackers.native.tsx",
+      "default": "./src/ai/vision/trackers.tsx"
+    },
+    "./ai/models-web": "./src/ai/models/web-store.ts"
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",

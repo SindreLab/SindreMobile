@@ -1,4 +1,10 @@
-// 编译期用真实安装的官方 API 核对适配层的窄类型；业务可直接传 import()。
 import { createMediaPipeAI } from '../../src/ai/mediapipe-web.ts'
-const ai = createMediaPipeAI(() => import('@mediapipe/tasks-vision'))
+import { createWebVision } from '../../src/ai/vision/web-tasks.ts'
+const sdk = () => import('@mediapipe/tasks-vision')
+const ai = createMediaPipeAI(sdk)
+const tasks = createWebVision(sdk)
 export const classify = (canvas: HTMLCanvasElement) => ai.vision.classify(canvas)
+export const hand = (canvas: HTMLCanvasElement) => tasks.vision.detectHand(canvas)
+
+import {createWebLanguageAudio} from '../../src/ai/web-language-audio.ts'
+export const multimodal = () => createWebLanguageAudio({ audioSDK:()=>import('@mediapipe/tasks-audio'), textSDK:()=>import('@mediapipe/tasks-text') })
