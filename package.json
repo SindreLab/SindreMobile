@@ -13,7 +13,10 @@
     "./network/transfer": "./src/network/transfer/index.ts",
     "./network": "./src/network/index.ts",
     "./network/http": "./src/network/http/index.ts",
-    "./hardware/camera": "./src/hardware/camera/index.ts",
+    "./hardware/camera": {
+      "react-native": "./src/hardware/camera/index.native.ts",
+      "default": "./src/hardware/camera/index.ts"
+    },
     "./ui": "./src/ui/index.tsx",
     "./network/status": "./src/network/status.ts",
     "./app/lifecycle": {
@@ -21,9 +24,18 @@
       "default": "./src/app/lifecycle/index.ts"
     },
     "./system/notification": "./src/system/notification/index.ts",
-    "./hardware/wifi": "./src/hardware/wifi/index.ts",
-    "./hardware/bluetooth": "./src/hardware/bluetooth/index.ts",
-    "./system/permission": "./src/system/permission/index.ts",
+    "./hardware/wifi": {
+      "react-native": "./src/hardware/wifi/index.native.ts",
+      "default": "./src/hardware/wifi/index.ts"
+    },
+    "./hardware/bluetooth": {
+      "react-native": "./src/hardware/bluetooth/index.native.ts",
+      "default": "./src/hardware/bluetooth/index.ts"
+    },
+    "./system/permission": {
+      "react-native": "./src/system/permission/index.native.ts",
+      "default": "./src/system/permission/index.ts"
+    },
     "./connect": "./src/connect/index.ts",
     "./media": {
       "react-native": "./src/media/index.native.ts",
@@ -37,6 +49,21 @@
     "./graphics": {
       "react-native": "./src/graphics/index.native.tsx",
       "default": "./src/graphics/index.ts"
+    },
+    "./hardware/wireless": "./src/hardware/wireless/index.ts",
+    "./ai": "./src/ai/index.ts",
+    "./ai/mediapipe-web": "./src/ai/mediapipe-web.ts",
+    "./hardware/location": {
+      "react-native": "./src/hardware/location/index.native.ts",
+      "default": "./src/hardware/location/index.ts"
+    },
+    "./system/actions": {
+      "react-native": "./src/system/actions/index.native.ts",
+      "default": "./src/system/actions/index.ts"
+    },
+    "./hardware/camera/expo": {
+      "react-native": "./src/hardware/camera/expo.native.tsx",
+      "default": "./src/hardware/camera/expo.ts"
     }
   },
   "scripts": {

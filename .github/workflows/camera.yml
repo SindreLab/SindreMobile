@@ -1,0 +1,45 @@
+name: Camera and gallery
+on:
+  pull_request:
+    paths:
+      - 'src/hardware/camera/**'
+      - 'src/storage/file/**'
+      - 'src/index.ts'
+      - 'package.json'
+      - 'examples/camera/**'
+      - 'qa/camera-*'
+      - 'qa/camera-expo/**'
+      - 'tests/camera-media.test.mjs'
+      - '.github/workflows/camera.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22.18.0'}
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: '1.3.14'}
+      - run: bun install --frozen-lockfile && bun run typecheck && node --test tests/camera-media.test.mjs tests/core.test.mjs tests/file-transfer.test.mjs
+      - run: cd qa && bun install --frozen-lockfile
+      - name: H5 and WeChat build plus synthetic Chromium file chooser
+        run: |
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(command -v google-chrome || command -v chromium || true)"
+          if [ -z "$PLAYWRIGHT_CHROMIUM_EXECUTABLE" ]; then node qa/node_modules/playwright-core/cli.js install --only-shell chromium; fi
+          node qa/camera-consumer.mjs
+  native-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22.18.0'}
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: '1.3.14'}
+      - run: cd qa/camera-expo && bun install --frozen-lockfile
+      - run: node qa/camera-expo.mjs
+

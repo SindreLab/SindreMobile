@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {exportNativeBundle,nativeEnvironment,prepareNativeProject} from '../cli/native.mjs'
+const root=fileURLToPath(new URL('../',import.meta.url)),work=mkdtempSync(join(tmpdir(),'sm-wireless-hermes-'))
+try{
+  const host=join(work,'project'),env=nativeEnvironment(),expo=prepareNativeProject(root,host,env,{install:false})
+  // 仅消费公开入口，未注册驱动、未调用能力；这是编译证明，不是射频验收。
+  writeFileSync(join(host,'index.js'),`
+    import {wifi,bluetooth,permission} from 'sindremobile';
+    import {wifi as wifiDirect} from 'sindremobile/hardware/wifi';
+    import {bluetooth as bleDirect} from 'sindremobile/hardware/bluetooth';
+    import {permission as permissionDirect} from 'sindremobile/system/permission';
+    import {setNativeWirelessHosts} from 'sindremobile/hardware/wireless';
+    globalThis.__sindreWirelessEvidence={wifi,bluetooth,permission,wifiDirect,bleDirect,permissionDirect,setNativeWirelessHosts};`)
+  for(const platform of ['android','ios']){
+    const out=join(work,platform);exportNativeBundle(host,expo,platform,out,env)
+    const metadata=JSON.parse(readFileSync(join(out,'metadata.json'),'utf8')),key=metadata.fileMetadata[platform].bundle
+    assert.match(key,/\.hbc$/)
+    const map=JSON.parse(readFileSync(join(out,key+'.map'),'utf8')),sources=map.sources.map(x=>x.replaceAll('\\','/'))
+    for(const x of ['hardware/bluetooth/index.native.ts','hardware/wifi/index.native.ts','hardware/wireless/index.ts','system/permission/index.native.ts']){
+      const p='src/'+x,k=sources.findIndex(s=>s===p||s.endsWith('/'+p))
+      assert.notEqual(k,-1,p);assert.equal(map.sourcesContent[k],readFileSync(join(root,p),'utf8'))
+    }
+    assert(!sources.some(p=>p.includes('node_modules/@tarojs/')||p.includes('node_modules/react-native-wifi-reborn/')
+      ||p.includes('node_modules/react-native-permissions/')||p.includes('node_modules/react-native-ble-plx/')))
+    console.log(JSON.stringify({platform,bytes:readFileSync(join(out,key)).length,verified:'4 SDK entry contents',runtime:'not-run',realHardware:false}))
+  }
+}finally{rmSync(work,{recursive:true,force:true})}

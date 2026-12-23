@@ -1,0 +1,22 @@
+{
+  "platform": "Linux x86_64, headless Chromium 143.0.7499.0 (SwiftShader; CPU inference)",
+  "physicalDevice": false,
+  "sdk": "@mediapipe/tasks-vision@1.5.0",
+  "model": "efficientnet-lite0-int8-v1",
+  "modelBytes": 5434517,
+  "scenario": "Two generated 224x224 canvases: solid blue and green/white checkerboard",
+  "classesPerImage": 3,
+  "allHeadAndCategoryFieldsMatchOfficial": true,
+  "repeatedImageIdentical": true,
+  "differentInputsDiffer": true,
+  "concurrentWarmups": 2,
+  "sdkLoads": 1,
+  "wrapperModelFetches": 1,
+  "blockedSDKDiagnostics": 2,
+  "offOriginRequests": 0,
+  "cameraCalls": 0,
+  "missingPolicyBlocksBeforeIO": true,
+  "warmMs": 990,
+  "threeInferencesMs": 490,
+  "note": "One run on a shared cloud host, not a native-phone benchmark or an accuracy measurement."
+}

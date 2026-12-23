@@ -7,7 +7,7 @@ export { HttpRequestError } from './http/request.ts'
 export type { HttpMethod, RequestOptions, HttpResponse, RequestTask } from './http/request.ts'
 export type { NetworkState } from './status.ts'
 
-/** RN 使用经验证的 Expo 只读传输；缺失的写入、上传和下载返回类型化错误。 */
+/** RN 使用经验证的 Expo 只读传输；下载支持应用私有缓存，不支持的写入和上传在发出请求前返回类型化错误。 */
 export const http = {
   request, post, upload, download,
   async get<T>(url: string, options: ReadOptions = {}): Promise<T> {

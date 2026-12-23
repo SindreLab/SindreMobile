@@ -4,6 +4,9 @@ on:
     paths:
       - 'src/network/http/**'
       - 'src/network/response.ts'
+      - 'src/network/transfer/**'
+      - 'src/storage/file/**'
+      - 'qa/native-file-local.mjs'
       - 'tests/http-native.test.mjs'
       - 'qa/native-http-local.mjs'
       - '.github/workflows/p0-native-http.yml'
@@ -18,5 +21,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.18.0'
-      - run: node --test tests/http-native.test.mjs
+      - run: node --test tests/http-native.test.mjs tests/native-file-imports.test.mjs tests/native-composition.test.mjs
       - run: node qa/native-http-local.mjs
+      - run: node qa/native-file-local.mjs
