@@ -1,0 +1,10 @@
+{
+  "expo":{
+    "name":"SindreMobile Camera QA","slug":"sindremobile-camera-qa","version":"1.0.0",
+    "userInterfaceStyle":"automatic","android":{"package":"dev.sindremobile.cameraqa"},"ios":{"bundleIdentifier":"dev.sindremobile.cameraqa"},
+    "plugins":[
+      ["expo-camera",{"cameraPermission":"点击扫码或拍摄后才使用相机。","microphonePermission":"点击有声录像后才使用麦克风。","recordAudioAndroid":false,"barcodeScannerEnabled":true}],
+      ["expo-image-picker",{"cameraPermission":"点击扫码或拍摄后才使用相机。","microphonePermission":"点击有声录像后才使用麦克风。","photosPermission":"仅打开用户选择的图像。"}]
+    ]
+  }
+}

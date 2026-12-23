@@ -6,7 +6,6 @@ sdk="${ANDROID_HOME:?Android SDK required}"
 adb="$sdk/platform-tools/adb"
 img="system-images;android-36;google_apis;x86_64"
 manager="$sdk/cmdline-tools/latest/bin"
-avd=sm-native-stl-ci
 serial=emulator-5580
 if ! test -c /dev/kvm; then
   echo 'UNAVAILABLE: the hosted runner has no KVM; only the APK is verified.' | tee "$out/android-runtime.txt"
@@ -20,8 +19,16 @@ echo 'Using the runner’s existing KVM access; no permission changes.'
 if ! test -x "$sdk/emulator/emulator" || ! test -d "$sdk/system-images/android-36/google_apis/x86_64"; then
   if ! timeout 8m "$manager/sdkmanager" --sdk_root="$sdk" emulator "$img" </dev/null >"$out/emulator-install.log" 2>&1; then
     echo 'UNAVAILABLE: the standard emulator image installation failed; see emulator-install.log.' | tee "$out/android-runtime.txt"
-    exit 0
+    exit 1
   fi
+fi
+# The runner must be disposable. Keep this AVD separate and never reuse a live emulator.
+export ANDROID_AVD_HOME
+ANDROID_AVD_HOME=$(mktemp -d "${RUNNER_TEMP:?disposable CI runner required}/sm-stl-avd.XXXXXXXX")
+avd="${ANDROID_AVD_HOME##*/}"
+if [[ $("$adb" -s "$serial" get-state 2>/dev/null || true) == device ]]; then
+  echo 'UNAVAILABLE: the test emulator serial is already in use; refusing to use another device.' | tee "$out/android-runtime.txt"
+  exit 1
 fi
 echo no | "$manager/avdmanager" create avd --name "$avd" --package "$img"
 "$sdk/emulator/emulator" -avd "$avd" -port 5580 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader >"$out/emulator.log" 2>&1 &
@@ -29,7 +36,7 @@ pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 if ! timeout 120s "$adb" -s "$serial" wait-for-device; then
   echo 'UNAVAILABLE: emulator did not connect within 120s.' | tee "$out/android-runtime.txt"
-  exit 0
+  exit 1
 fi
 ready=
 for _ in $(seq 1 100); do
@@ -39,7 +46,13 @@ for _ in $(seq 1 100); do
 done
 if [ -z "$ready" ]; then
   echo 'UNAVAILABLE: emulator boot did not complete within 200s.' | tee "$out/android-runtime.txt"
-  exit 0
+  exit 1
+fi
+# Fail closed even if another process claimed the emulator port while this one was booting.
+avd_name=$("$adb" -s "$serial" emu avd name | tr -d '\r' | head -n 1)
+if ! kill -0 "$pid" 2>/dev/null || [[ "$avd_name" != "$avd" ]]; then
+  echo 'UNAVAILABLE: the booted emulator is not the disposable AVD from this job.' | tee "$out/android-runtime.txt"
+  exit 1
 fi
 device() { "$adb" -s "$serial" "$@"; }
 device shell wm dismiss-keyguard

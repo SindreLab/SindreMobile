@@ -1,5 +1,6 @@
 import { Platform } from 'react-native'
-import { readQR } from './scan'
+import { createCameraMedia, currentNativeCamera } from './access'
 
-/** 原生相机尚未接入；不申请权限，保留相同的手工录入降级。 */
-export const camera = { scanQRCode: () => readQR(Platform.OS.toUpperCase()) }
+/** 默认不引入硬件 SDK。挂载可选 Expo CameraHost 后仍用这组相同的业务入口。 */
+export const { camera, image } = createCameraMedia(Platform.OS.toUpperCase(), currentNativeCamera)
+export type { RecordVideoOptions } from './access'

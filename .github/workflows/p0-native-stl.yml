@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   hermes:
-    if: github.repository == 'SindreYang/SindreMobile' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -37,7 +37,7 @@ jobs:
           path: dist/stl-bundles/hermes.json
           retention-days: 7
   ios-simulator:
-    if: github.repository == 'SindreYang/SindreMobile' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: macos-26
     timeout-minutes: 42
     env:
@@ -104,8 +104,9 @@ jobs:
             dist/stl-ios/pixels.json
           retention-days: 7
   android-emulator:
-    if: github.repository == 'SindreYang/SindreMobile' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-22.04
+    if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    # An administrator can opt in a disposable, pre-provisioned runner; never change host permissions.
+    runs-on: ${{ vars.SINDRE_STL_ANDROID_RUNNER == 'dedicated' && 'sindremobile-android-kvm-ephemeral' || 'ubuntu-22.04' }}
     timeout-minutes: 44
     env:
       SINDRE_ANDROID_ABIS: x86_64
@@ -145,7 +146,7 @@ jobs:
           grep -Eq '^Pkg\.Revision[[:space:]]*=[[:space:]]*27\.1\.12297006[[:space:]]*$' "$sdk/ndk/$ndk/source.properties"
       - name: Build APK with Expo GL and the synthetic STL
         run: EXPO_PUBLIC_SM_STL_ANDROID_STEPS=1 node qa/native-graphics.mjs . android dist/stl-android stl
-      - name: Attempt the official isolated emulator and use the rotate/reset buttons
+      - name: Verify the isolated Android emulator with actual rotate/reset controls
         timeout-minutes: 14
         run: bash qa/fixtures/native-stl/android.sh dist/stl-android
       - uses: actions/upload-artifact@v4
