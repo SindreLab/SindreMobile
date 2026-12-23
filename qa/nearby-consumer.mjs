@@ -16,7 +16,7 @@ const run = (exe,args,cwd) => execFileSync(exe,args,{cwd,stdio:'inherit'})
 const probe = [
   'import { useState } from "react"',
   'import { Action, Entry, Screen } from "sindremobile/ui"',
-  'import { createNearby, nearby } from "sindremobile/connect"',
+  'import { createNearby, nearby, localTransfer } from "sindremobile/connect"',
   'let attempted = 0',
   'const simulated = createNearby({ driver: {',
   '  mode: "simulation",',
@@ -28,10 +28,11 @@ const probe = [
   '  const [hint,setHint] = useState("SM-LAN-CONSUMER")',
   '  const [peer,setPeer] = useState("")',
   '  const run = async () => {',
-  '    if (process.env.TARO_ENV === "weapp") { setHint(nearby.getCapabilities().mode); return }',
+  '    const sent = await localTransfer.sendFile({name:"synthetic.bin",bytes:Uint8Array.of(1)}, {to:"demo-local-only",confirm:()=>{throw new Error("No adapter: do not ask consent")}})',
+  '    if (process.env.TARO_ENV === "weapp") { setHint(nearby.getCapabilities().mode+" | 互传:"+(sent.ok?"unexpected":sent.reason)); return }',
   '    const base = await nearby.scan(), demo = await simulated.scan()',
   '    if (demo.ok) setPeer(demo.value.peers[0].id)',
-  '    setHint((base.ok?"unexpected":base.reason) + " | 模拟:" + (demo.ok?demo.value.peers[0].label:"error"))',
+  '    setHint((base.ok?"unexpected":base.reason) + " | 模拟:" + (demo.ok?demo.value.peers[0].label:"error")+" | 互传:"+(sent.ok?"unexpected":sent.reason))',
   '  }',
   '  const pair = async (agree:boolean) => {',
   '    const r = await simulated.pair(peer,{confirm:()=>agree})',
@@ -74,14 +75,14 @@ async function browserProof(root) {
     await page.getByText('SM-LAN-CONSUMER',{exact:true}).waitFor()
     page.on('request', req => requests.push(new URL(req.url()).pathname))
     await page.getByRole('button',{name:'检查发现能力'}).click()
-    await page.getByText('unsupported | 模拟:内存测试外设',{exact:true}).waitFor()
+    await page.getByText('unsupported | 模拟:内存测试外设 | 互传:unsupported',{exact:true}).waitFor()
     await page.getByRole('button',{name:'取消测试配对'}).click()
     await page.getByText('cancelled:0',{exact:true}).waitFor()
     await page.getByRole('button',{name:'确认模拟配对'}).click()
     await page.getByText('simulated:1',{exact:true}).waitFor()
     assert.deepEqual(requests,[])
     assert.deepEqual(errors,[])
-    console.log('H5 真浏览器：默认明确 unsupported；模拟发现；取消后0次驱动调用、显式同意后1次且仅标记 simulated；零动作请求。')
+    console.log('H5 真浏览器：默认发现和互传明确 unsupported；模拟发现；取消后0次驱动调用、显式同意后1次且仅标记 simulated；零动作请求。')
   } finally { try { await browser?.close() } finally { server.closeAllConnections();server.close() } }
 }
 try {
@@ -93,7 +94,7 @@ try {
     const root=join(app,'dist',target)
     const js=(await Promise.all((await readdir(root,{recursive:true})).filter(f=>f.endsWith('.js'))
       .map(f=>readFile(join(root,f),'utf8')))).join('\n')
-    assert.ok(js.includes('SM-LAN-CONSUMER'))
+    assert.ok(js.includes('SM-LAN-CONSUMER') && js.includes('localTransfer.sendFile'))
     if(target==='weapp') {
       const conf=JSON.parse(await readFile(join(root,'app.json'),'utf8'))
       assert.deepEqual(conf.pages,['pages/index/index'])

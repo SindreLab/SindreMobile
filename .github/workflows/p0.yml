@@ -19,6 +19,14 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck && bun run test && bun test
       - run: bun run build weapp && bun run build h5
+      - name: Dual-consent LocalSend wire proof (loopback only)
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1 || \
+             ! git diff --quiet HEAD^1 HEAD -- ':(top)src/connect' ':(top)src/platform' \
+               ':(top)qa/loopback-transfer.mjs' ':(top)tests/local-transfer.test.mjs' ':(top)package.json' \
+               ':(top).github/workflows/p0.yml'; then
+            node --test qa/loopback-transfer.mjs
+          fi
       - name: Real Chromium H5 gate (development-only)
         working-directory: qa
         run: |

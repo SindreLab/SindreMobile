@@ -32,3 +32,5 @@ lan.clear() // 离开当前流程时取消等待、丢弃短期发现结果。
 验收：Node/Bun 内存适配器覆盖超时、旧回复、显式同意/拒绝、对端同意及认证、地址边界；真实生成项目编译微信/H5。H5 浏览器只操作一个 127.0.0.1 上的临时测试页面；点按验证默认降级、模拟发现、取消零配对、确认一次模拟回调，页面动作零请求。
 
 官方参考：[Taro mDNS 接口](https://docs.taro.zone/docs/apis/network/mdns/startLocalServiceDiscovery)、[Android DNS-SD/NSD](https://developer.android.com/develop/connectivity/wifi/use-nsd)、[Apple 本地网络隐私](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)、[LocalSend 公开协议](https://github.com/localsend/protocol/blob/main/README.md)。仅作为后续适配参考，不声明本批互通。
+
+可单独查看后续[文件互传双端回环验收](LOCAL_TRANSFER.md)；发现与配对本身仍不会传送文件。

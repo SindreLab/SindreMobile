@@ -223,3 +223,6 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
 
 /** 默认无适配器。未接无线驱动时不得冒充可发现或可配对。 */
 export const nearby = createNearby()
+
+export { createLocalTransfer, localTransfer } from './transfer.ts'
+export type { LocalTransferChannel, LocalTransferFile, LocalTransferOptions, LocalTransferOutcome, LocalTransferPeer } from './transfer.ts'
