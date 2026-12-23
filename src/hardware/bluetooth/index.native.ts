@@ -1,5 +1,5 @@
 import { hosts, type NativeBleManager } from '../wireless/index.ts'
-import { AppState, nativeCall } from '../wireless/runtime.native.ts'
+import { AppState, PermissionsAndroid, Platform, nativeCall } from '../wireless/runtime.native.ts'
 import { requirePermission } from '../../system/permission/index.native.ts'
 import { checkedText, NativeIssue, type NativeWait } from '../../platform/wechat.ts'
 import type { BluetoothDevice, BluetoothScan } from './index.ts'
@@ -144,9 +144,40 @@ async function disconnect(id:string) {
   if(owned.get(id)===sub){owned.delete(id);sub.remove()}
   return {id}
 }
+let pairPending=false
+/** 不代填 PIN。Android 原生宿主可选；系统接受、已连接都不能代替对目标 ID 的已配对回读。 */
+async function pair(id:string,{signal,timeoutMs=90_000}:NativeWait) {
+  checkedText(id,'请选择要配对的设备。');validDuration(timeoutMs,120_000);aborted(signal)
+  if (Platform.OS!=='android' || !hosts().pairing) throw new NativeIssue('unsupported','此端未接入 Android 系统配对。')
+  if (AppState.currentState!=='active') throw new NativeIssue('unavailable','请在应用前台点击配对。')
+  if (!/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(id)) throw new NativeIssue('execution_failed','无效的 Android 蓝牙设备编号。')
+  if(pairPending) throw new NativeIssue('unavailable','上一次系统配对尚未结束。')
+  const driver=hosts().pairing!
+  pairPending=true
+  let abandoned=false
+  const ensureCurrent=()=>{aborted(signal);if(abandoned)throw new NativeIssue('cancelled')}
+  const job=(async()=>{
+    if (Number(Platform.Version)>=31 && !await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT))
+      throw new NativeIssue('permission_denied','请先允许连接附近设备。')
+    ensureCurrent()
+    await driver.start({showAlert:false})
+    const bonded=async()=>(await driver.getBondedPeripherals()).some(peer=>peer.id?.toLowerCase()===id.toLowerCase())
+    ensureCurrent()
+    if (await bonded()) return {id}
+    ensureCurrent()
+    if(AppState.currentState!=='active')throw new NativeIssue('unavailable','请在应用前台点击配对。')
+    await driver.createBond(id)
+    ensureCurrent()
+    if(!await bonded())throw new NativeIssue('unavailable','系统未确认指定设备已配对。')
+    return {id}
+  })().finally(()=>{pairPending=false})
+  // 超时/取消只停止等待，不撤销系统弹框；迟到的原生回调不会授权另一次调用。
+  try{return await bounded(job,timeoutMs,signal)}finally{abandoned=true}
+}
 // 原生 GATT 读写/订阅不借用微信驱动；保持公开 API 及准确的能力结果。
 const noGatt=<T>(action:string)=>nativeCall<T>('bluetooth.'+action,async()=>{throw new NativeIssue('unsupported','本原生入口尚未接入 GATT 特征操作。')})
 export const bluetooth={
+  pair:(id:string,options:NativeWait={})=>nativeCall('bluetooth.pair',()=>pair(id,options)),
   scan:(options:BluetoothScan={})=>nativeCall('bluetooth.scan',()=>exclusive(()=>foregroundScan(options))),
   connect:(id:string,options:NativeWait={})=>nativeCall('bluetooth.connect',()=>exclusive(()=>connect(id,options))),
   disconnect:(id:string)=>nativeCall('bluetooth.disconnect',()=>exclusive(()=>disconnect(id))),

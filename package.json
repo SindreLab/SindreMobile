@@ -64,6 +64,14 @@
     "./hardware/camera/expo": {
       "react-native": "./src/hardware/camera/expo.native.tsx",
       "default": "./src/hardware/camera/expo.ts"
+    },
+    "./hardware/nfc": {
+      "react-native": "./src/hardware/nfc/index.native.ts",
+      "default": "./src/hardware/nfc/index.ts"
+    },
+    "./hardware/biometric": {
+      "react-native": "./src/hardware/biometric/index.native.ts",
+      "default": "./src/hardware/biometric/index.ts"
     }
   },
   "scripts": {

@@ -28,6 +28,8 @@ await bluetooth.disconnect(chosenDevice.id)
 - 由用户点击开始。搜索默认 4 秒；可选 `services` 过滤、`durationMs`（最多 15 秒）及 `signal` 取消。只返回本轮事件的 `{ id, name?, rssi? }`，去重、不输出广告广播原始数据。监听与本次扫描在正常、取消和报错路径释放，不打断别处已开始的扫描。
 - `connect` 只连接显式选择的低功耗设备，支持本地取消等待与失败清理；`disconnect` 只关闭 SDK 自己成功建立的连接。连接和蓝牙系统配对不等同。需要权限或配对时遵守宿主系统提示，本阶段不调用 Android 专用 PIN 配对，也不模拟配对成功。连接后的服务/特征操作见 [BLE GATT](BLE_GATT.md)。
 
+- 需要操作系统配对时，单独调用 [`bluetooth.pair(chosenDevice.id)`](HARDWARE_ACTIONS.md)。Android 可选原生驱动，微信 Android 通过设置并复查；iOS 与 H5 不伪造通用系统配对。
+
 ## 授权
 
 ```ts

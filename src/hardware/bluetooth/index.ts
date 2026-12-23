@@ -1,7 +1,7 @@
 import { capabilityFailure } from '../../platform/capability.ts'
 import { createGatt } from './gatt.ts'
 export type { BleService, BleCharacteristic, GattService, GattTarget, GattRead, GattWrite, GattSubscription } from './gatt.ts'
-import { checkedText, method, native, NativeIssue, optional, systemInfo, wechat, type WechatContext, type NativeWait } from '../../platform/wechat.ts'
+import { checkedText, method, native, openSystemSettings, NativeIssue, optional, systemInfo, wechat, type WechatContext, type NativeWait } from '../../platform/wechat.ts'
 
 export type BluetoothDevice = { id: string; name?: string; rssi?: number }
 export type BluetoothScan = { durationMs?: number; services?: readonly string[]; signal?: AbortSignal }
@@ -125,6 +125,26 @@ function dwell(ms: number, signal?: AbortSignal): Promise<void> {
 
 export const bluetooth = {
   ...gatt.api,
+  /** 用户选择设备后调用。仅 Android 微信：在系统页完成配对，返回后查询的仍是同一台设备。 */
+  async pair(deviceId: string, options: NativeWait = {}) {
+    const host = wechat()
+    return optional('bluetooth.pair', host, async () => {
+      const id = checkedText(deviceId, '请选择要配对的设备。')
+      const os = systemInfo<{ platform?: string }>(host, 'getDeviceInfo')?.platform ??
+        systemInfo<{ platform?: string }>(host, 'getSystemInfoSync')?.platform
+      if (os !== 'android') throw new NativeIssue('unsupported', '此端没有可复查的系统蓝牙配对接口。')
+      method(host, 'isBluetoothDevicePaired')
+      const session = sessionFor(host)
+      return inSession(host, session, async () => {
+        ensureNotAborted(options.signal)
+        await acquire(host, session, { signal: options.signal })
+        // 不替用户提交 PIN；进入设置后只验证所选 ID，不能以已连接、打开设置或别的设备替代。
+        await openSystemSettings(host, 'openSystemBluetoothSetting', options.timeoutMs ?? 90_000, options.signal)
+        await native(host, 'isBluetoothDevicePaired', { deviceId: id }, { signal: options.signal })
+        return { id }
+      })
+    }, fallback)
+  },
   /** 例：await bluetooth.scan()；只搜索这一轮实际广播，按设备 ID 去重。 */
   async scan(options: BluetoothScan = {}) {
     const host = wechat()

@@ -5,6 +5,12 @@ export type WirelessHost = {
     /** iOS 公开系统确认界面，仅针对精确 SSID，不持久保存网络。 */
     connectToProtectedSSIDOnce?(ssid: string,password: string,isWEP: false,joinOnce: true): Promise<void>
   }
+  /** Android 系统配对；支持 react-native-ble-manager 的公开接口，不从 BLE 已连接推断。 */
+  pairing?: {
+    start(options: { showAlert: false }): Promise<void>
+    getBondedPeripherals(): Promise<readonly { id: string }[]>
+    createBond(id: string): Promise<void>
+  }
   iosPermissions?: {
     check(permission: `ios.permission.${'CAMERA' | 'MICROPHONE' | 'LOCATION_WHEN_IN_USE' | 'BLUETOOTH'}`): Promise<string>
     request(permission: `ios.permission.${'CAMERA' | 'MICROPHONE' | 'LOCATION_WHEN_IN_USE' | 'BLUETOOTH'}`): Promise<string>
@@ -27,6 +33,8 @@ let installed: Readonly<WirelessHost> | undefined
 export function setNativeWirelessHosts(host: WirelessHost): void {
   if (installed) throw new Error('无线宿主已初始化。')
   if (!host || typeof host !== 'object' ||
+      host.pairing && (typeof host.pairing.start !== 'function' || typeof host.pairing.createBond !== 'function' ||
+        typeof host.pairing.getBondedPeripherals !== 'function') ||
       host.wifi && typeof host.wifi.getCurrentWifiSSID !== 'function' ||
       host.iosPermissions && (typeof host.iosPermissions.check !== 'function' || typeof host.iosPermissions.request !== 'function') ||
       host.bluetooth && typeof host.bluetooth !== 'function') throw new TypeError('无线宿主接口不完整。')

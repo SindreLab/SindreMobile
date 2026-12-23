@@ -5,6 +5,8 @@
 ## 应用管理候选 API
 app.open(id), app.find(name), app.isInstalled(id), app.getInstalled(), app.getInfo(id), app.openSettings(id), app.openStore(id), app.openURL(url), app.share(data), app.install(file), app.uninstall(id), app.checkUpdate()。支持系统 Intent、Deep Link、Universal Link、应用间分享与返回结果（平台允许时）。Android 应用可见性受系统及商店政策限制，默认仅查询明确目标，不申请全量查询权限；iOS 不提供通用已安装应用列表或任意安装卸载，小程序仅允许平台规定的跳转。安装卸载必须由系统授权确认，不绕过限制。未知与未安装区分，不伪造成功。
 
+**已接入的独立操作：** [`biometric.verify()`](HARDWARE_ACTIONS.md) 为原生 Android / iOS 提供可选的本机身份校验；这不等于下文的应用锁、登录、支付或防截屏能力已完成。
+
 ## 应用安全候选 API
 security.lock(), security.authenticate(), security.preventScreenshot(), security.hidePreview(), security.checkIntegrity(), security.checkDevice(); crypto.encrypt/decrypt/encryptFile/decryptFile; secureStorage.set/get/remove。支持应用自身密码锁、系统生物识别、后台超时锁定、隐私遮挡、安全密钥管理、数据与文件加密、签名与完整性验证。AppLock、BiometricGate、SecureFilePicker 为候选产品级组件。生物识别采用系统接口，不自行采集指纹或面部模板。
 

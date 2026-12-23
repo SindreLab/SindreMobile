@@ -7,7 +7,8 @@
   },
   "include":[
     "../src/hardware/wireless/*.ts","../src/hardware/wifi/index.native.ts",
-    "../src/hardware/bluetooth/index.native.ts","../src/system/permission/index.native.ts"
+    "../src/hardware/bluetooth/index.native.ts","../src/system/permission/index.native.ts",
+    "../src/hardware/biometric/index.native.ts","../src/hardware/nfc/index.native.ts"
   ],
   "exclude":[]
 }

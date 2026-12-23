@@ -1,4 +1,4 @@
-import { method, native, NativeIssue, optional, systemInfo, wechat, type WechatContext } from '../../platform/wechat.ts'
+import { openSystemSettings, native, NativeIssue, optional, systemInfo, wechat, type WechatContext } from '../../platform/wechat.ts'
 
 export type PermissionName = 'camera' | 'microphone' | 'location' | 'bluetooth'
 export type PermissionStatus = {
@@ -52,39 +52,6 @@ async function request(host: WechatContext, name: PermissionName): Promise<Permi
   return after
 }
 
-/** 系统设置成功打开不代表授权；真实 hide→show 后才读当前状态。 */
-async function openSystemSettings(host: WechatContext, timeout: number, signal?: AbortSignal) {
-  type Callback = (fn: () => void) => void
-  const addHide = method<Callback>(host, 'onAppHide'), removeHide = method<Callback>(host, 'offAppHide')
-  const addShow = method<Callback>(host, 'onAppShow'), removeShow = method<Callback>(host, 'offAppShow')
-  method(host, 'openAppAuthorizeSetting')
-  if (!Number.isFinite(timeout) || timeout <= 0 || timeout > 120_000) throw new NativeIssue('execution_failed', '等待时间不在支持范围。')
-  if (signal?.aborted) throw new NativeIssue('cancelled')
-  let hidden = false
-  let finish!: (returned: boolean) => void
-  const returned = new Promise<boolean>(resolve => { finish = resolve })
-  const onHide = () => { hidden = true }
-  const onShow = () => { if (hidden) finish(true) }
-  const abort = () => finish(false)
-  const timer = setTimeout(() => finish(false), timeout)
-  let hideRegistered = false, showRegistered = false
-  try {
-    addHide(onHide); hideRegistered = true
-    addShow(onShow); showRegistered = true
-    signal?.addEventListener('abort', abort, { once: true })
-    await native(host, 'openAppAuthorizeSetting', {}, { timeoutMs: timeout, signal })
-    if (!await returned) {
-      if (signal?.aborted) throw new NativeIssue('cancelled')
-      throw new NativeIssue('unavailable', '尚未收到返回应用事件；可回到页面后重新检查授权。')
-    }
-  } finally {
-    clearTimeout(timer)
-    signal?.removeEventListener('abort', abort)
-    try { if (hideRegistered) removeHide(onHide) }
-    finally { if (showRegistered) removeShow(onShow) }
-  }
-}
-
 const asking = new WeakSet<object>()
 async function requestOnce(host: WechatContext, name: PermissionName): Promise<PermissionStatus> {
   validate(name)
@@ -117,7 +84,7 @@ export const permission = {
     return optional('permission.openSettings', host, async () => {
       validate(name)
       if (name === 'bluetooth' || options.system) {
-        await openSystemSettings(host, options.timeoutMs ?? 90_000, options.signal)
+        await openSystemSettings(host, 'openAppAuthorizeSetting', options.timeoutMs ?? 90_000, options.signal)
       } else {
         await native(host, 'openSetting', {}, { timeoutMs: options.timeoutMs ?? 90_000, signal: options.signal })
       }

@@ -109,3 +109,36 @@ export function checkedText(value: string, hint: string): string {
   if (typeof value !== 'string' || !value.length || value.includes('\0')) throw new NativeIssue('execution_failed', hint)
   return value
 }
+
+/** 系统设置成功打开不代表授权；真实 hide→show 后才读当前状态。 */
+export async function openSystemSettings(host: WechatContext, api: 'openAppAuthorizeSetting' | 'openSystemBluetoothSetting', timeout: number, signal?: AbortSignal) {
+  type Callback = (fn: () => void) => void
+  const addHide = method<Callback>(host, 'onAppHide'), removeHide = method<Callback>(host, 'offAppHide')
+  const addShow = method<Callback>(host, 'onAppShow'), removeShow = method<Callback>(host, 'offAppShow')
+  method(host, api)
+  if (!Number.isFinite(timeout) || timeout <= 0 || timeout > 120_000) throw new NativeIssue('execution_failed', '等待时间不在支持范围。')
+  if (signal?.aborted) throw new NativeIssue('cancelled')
+  let hidden = false
+  let finish!: (returned: boolean) => void
+  const returned = new Promise<boolean>(resolve => { finish = resolve })
+  const onHide = () => { hidden = true }
+  const onShow = () => { if (hidden) finish(true) }
+  const abort = () => finish(false)
+  const timer = setTimeout(() => finish(false), timeout)
+  let hideRegistered = false, showRegistered = false
+  try {
+    addHide(onHide); hideRegistered = true
+    addShow(onShow); showRegistered = true
+    signal?.addEventListener('abort', abort, { once: true })
+    await native(host, api, {}, { timeoutMs: timeout, signal })
+    if (!await returned) {
+      if (signal?.aborted) throw new NativeIssue('cancelled')
+      throw new NativeIssue('unavailable', '尚未收到返回应用事件，请回到页面后复查。')
+    }
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
+    try { if (hideRegistered) removeHide(onHide) }
+    finally { if (showRegistered) removeShow(onShow) }
+  }
+}

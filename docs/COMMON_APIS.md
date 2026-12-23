@@ -1,6 +1,6 @@
 # 高频场景 API 规划
 
-目标：面向人的任务，一行调用完成常见操作，自动处理必要权限、初始化、清理、平台适配、取消和错误反馈。除[无线与授权 P0 切片](WIRELESS.md)、[前台定位与系统动作](LOCATION_SYSTEM.md)及已有的项目手记/连接状态外，以下为拟议 API；已接入不代表真机或本阶段全部验收。
+目标：面向人的任务，一行调用完成常见操作，自动处理必要权限、初始化、清理、平台适配、取消和错误反馈。除[无线与授权 P0 切片](WIRELESS.md)、[前台定位与系统动作](LOCATION_SYSTEM.md)、[系统配对、生物认证与 NFC 读取](HARDWARE_ACTIONS.md)及已有的项目手记/连接状态外，以下为拟议 API；已接入不代表真机或本阶段全部验收。
 
 | 场景 | API |
 |---|---|
@@ -8,10 +8,10 @@
 | [拍照/录像](CAMERA.md) | camera.takePhoto(), camera.recordVideo() |
 | [相册](CAMERA.md) | image.pick() |
 | Wi-Fi | wifi.getConnected(), wifi.isConnected(ssid), wifi.connect(ssid, password), wifi.openSettings() |
-| 蓝牙 | bluetooth.scan(), bluetooth.pair(deviceId), bluetooth.connect(deviceId), bluetooth.disconnect(deviceId), bluetooth.read(options), bluetooth.write(options), bluetooth.subscribe(options) |
+| 蓝牙 | bluetooth.scan(), [bluetooth.pair(deviceId)](HARDWARE_ACTIONS.md), bluetooth.connect(deviceId), bluetooth.disconnect(deviceId), bluetooth.read(options), bluetooth.write(options), bluetooth.subscribe(options) |
 | 定位 | [location.get()](LOCATION_SYSTEM.md) |
-| 生物认证 | biometric.verify() |
-| NFC | nfc.read() |
+| 生物认证 | [biometric.verify()](HARDWARE_ACTIONS.md) |
+| NFC | [nfc.read()](HARDWARE_ACTIONS.md) |
 | 音频 | audio.record(), audio.play(url) |
 | 系统 | [phone.call(number)、share.text(text)、share.file(file)、clipboard.copy(text)](LOCATION_SYSTEM.md) |
 
