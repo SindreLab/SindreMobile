@@ -1,4 +1,5 @@
-import { clientFor, type HttpClientOptions } from './client.ts'
+import { download, upload } from '../transfer/index.native.ts'
+import { makeClientEntry } from './client.ts'
 import { loadExpoFetch } from './expo-fetch.ts'
 import { makeHttpMethods } from './request.ts'
 export { HttpRequestError } from './request.ts'
@@ -9,4 +10,4 @@ export const { request, post } = makeHttpMethods(() => 'rn', undefined, loadExpo
 
 export type { HttpClientOptions } from './client.ts'
 /** 例：http.createClient('https://example.com/api/').get('/orders')，不使用全局认证或拦截器。 */
-export const createClient = (base: string, options?: HttpClientOptions) => clientFor(request, base, options, true)
+export const createClient = makeClientEntry(request, { upload, download }, true)

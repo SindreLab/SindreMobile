@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const binary = Uint8Array.from({ length: 65553 }, (_, i) => (i * 73) & 255)
 const chunked = Uint8Array.from({ length: 2 * 256 * 1024 + 19 }, (_, i) => (i * 37 + 9) & 255)
 if (process.argv[2] === '--probe') {
-  const { http, HttpError, HttpRequestError } = await import('sindremobile/network')
+  const { createClient, http, HttpError, HttpRequestError } = await import('sindremobile/network')
   const { TransferError } = await import('sindremobile/network/transfer')
   const { file } = await import('sindremobile/storage/file')
   const [origin, dir] = process.argv.slice(3)
@@ -71,7 +71,7 @@ if (process.argv[2] === '--probe') {
   const key = 'public-fixture-01'
   const observed = []
   let refreshes = 0, token = 'fixture-old'
-  const client = http.createClient(origin + '/p1', {
+  const client = createClient({ baseURL: origin + '/p1', timeout: 10000,
     auth: { token:()=>token, async refresh(){ refreshes++; token='fixture-new' } },
     before:()=>({'X-Example':'demo'}), after:event=>observed.push(event), retries: 1,
   })
@@ -101,7 +101,7 @@ if (process.argv[2] === '--probe') {
   pickedName='chunks.bin'
   const chunk = await file.pick(); assert(chunk.ok)
   const progress=[]
-  assert.equal(await http.upload(origin+'/chunks',{file:chunk.value,protocol:'tus',onProgress:p=>progress.push(p)}),'')
+  assert.equal(await createClient({baseURL:origin}).upload('chunks',{file:chunk.value,protocol:'tus',onProgress:p=>progress.push(p)}),'')
   assert.deepEqual(progress.map(p=>p.loaded),[262144,524288,chunked.length])
   assert(progress.every(p=>p.total===chunked.length)); assert.equal(progress.at(-1).percent,100)
   await assert.rejects(http.upload(origin+'/chunks',{file:chunk.value,protocol:'tus'}),fErr('invalid_input'))

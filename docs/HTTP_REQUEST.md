@@ -28,7 +28,8 @@ const edit = await http.request<{ title: string }>(url, { method: 'PUT', json: {
 ## 一个后端复用一个客户端
 
 ```ts
-const orders = http.createClient('https://api.example.com/v1')
+import { createClient } from 'sindremobile'
+const orders = createClient({ baseURL: 'https://api.example.com/v1', timeout: 30000 })
 const items = await orders.get('orders')
 ```
 
@@ -49,3 +50,6 @@ const result = await task // 或 task.cancel()
 - 凭据由应用按请求提供，不持久化。安全方法或显式带幂等键的写入收到 401 时可共享一次刷新并重发；无键写入不因此重放。多个并发 401 只发起一次刷新，刷新应遵守传入的取消信号，超时会释放实例的等待状态。单项取消不影响其他调用。不要将刷新请求再指向带同一刷新回调的客户端。
 - `before` 一次性补充业务请求头；`after` 只给方法、尝试次数、结果、状态、耗时，不提供 URL、凭据、文件或正文。不默认打印任何日志。
 - 网络异常或 502/503/504 只对安全或显式幂等方法按配置重试，默认 0、最多 2 次；所有尝试共用调用者的总超时。所有写入仍需遵守目标平台 / 后端契约。
+
+- 同一实例也可直接 `orders.upload('/uploads/new', { file, protocol: 'tus', onProgress })`、`orders.download('/models/crown.stl')`。文件任务复用受信基础地址和超时，不自动转发 JSON 的认证头或执行刷新/重试；需认证的业务先向后端领取专用文件资源。详情见[文件传输](FILE_TRANSFER.md)。
+- 原生 `network.getStatus()` 可使用宿主可选的 [Expo Network](https://docs.expo.dev/versions/latest/sdk/network/)（`npx expo install expo-network` 后重新构建宿主）；未装返回 `unsupported`。它只读系统连接态，不读 IP、SSID 或 MAC，也不发送探测。不等同于业务服务可达性。

@@ -25,3 +25,5 @@ export const http = {
 
 export { HttpRequestError } from './http/request'
 export type { HttpMethod, RequestOptions, HttpResponse, RequestTask } from './http/request'
+
+export { createClient }

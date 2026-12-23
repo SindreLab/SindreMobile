@@ -1,4 +1,4 @@
-export { http, HttpError, network } from './network'
+export { createClient, http, HttpError, network } from './network'
 export type { NetworkState } from './network/status'
 export { camera, image } from './hardware/camera'
 export type { RecordVideoOptions } from './hardware/camera'
