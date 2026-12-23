@@ -1,6 +1,6 @@
-# 二维轮廓与三维 STL 预览
+# 图像标注与测量、二维轮廓和三维 STL 预览
 
-已有二维折线时用 `LineDrawing`；要查看可旋转的 STL 时用 `ThreeViewer`。两者从独立入口导入，不要求加载地图、相机或三维编辑器。只做浏览，不改动原始坐标和输入文件。
+已有二维折线时用 `LineDrawing`；要查看可旋转的 STL 时用 `ThreeViewer`。要在参考图上标点、量两点的直线距离，用 `ImageAnnotator`。三者均使用独立图形入口；图像/轮廓不会加载 3D 引擎，标注也不修改原文件。
 
 ```tsx
 import { LineDrawing, ThreeViewer } from 'sindremobile/graphics'
@@ -11,6 +11,24 @@ const paths = [{ points: [[0, 0], [20, 0], [15, 8], [0, 5]] as const, closed: tr
 // H5：也可以直接传已有的 ArrayBuffer，不需要先上传。
 <ThreeViewer src="/models/part.stl" label="偏心衬套" maxBytes={16 * 1024 * 1024} />
 ```
+
+### H5 图像标注与测量
+
+```tsx
+import { useState } from 'react'
+import { ImageAnnotator, type ImageMark } from 'sindremobile/graphics'
+
+function ImageNotes({ src }: { src: string }) {
+  const [marks, setMarks] = useState<readonly ImageMark[]>([])
+  return <ImageAnnotator src={src} initialMarks={marks} onChange={setMarks} />
+}
+// 多张图片请按源分别保存标注，例如：<ImageNotes key={src} src={src} />
+```
+
+- 点击「测距」后点起点和终点；「标记点」只需点一次。支持取消起点、撤销/重做。键盘聚焦画布后方向键每次移动 1 个原图像素，Shift 加速到 10，回车放置，Escape 取消。黑边点选不会生成错误坐标。
+- 默认测量单位为 **px**。已知物理标定时，传 `pixelSpacing={0.2}`（每像素 0.2 mm）或 `pixelSpacing={[xMm, yMm]}`（横纵间距不同）；标定值无效时仍可标点，但不会给出虚假的毫米数。无需界面即可调用 `getImageDistance(from, to, pixelSpacing?)`。
+- `onChange` 返回独立标注列表，普通点为 `{kind:'point',at:[x,y]}`，测量线为 `{kind:'distance',from:[x,y],to:[x,y]}`。坐标均为解码后原图坐标，左上为原点、y 向下，独立于设备像素比或视口宽度。组件不上传照片，也不替宿主保存；载入时可通过 `initialMarks` 恢复。多个图源不可共享一份历史。
+- PNG/JPEG、本地 Blob URL，以及浏览器可显示的其它图像均由浏览器解码；不需要读取图像像素或调用第三方服务。微信使用原生 `Image` + 叠加层；Expo 使用 React Native `Image` + `Pressable`，不依赖 SVG 或 WebView。应传入宿主能读取的图片地址，优先本地 PNG/JPEG 或有权限的 HTTPS URL。键盘光标仅适用于 H5；浏览器或编译结果不等于手机真机验收。
 
 **二维。** `paths` 接受多条独立折线，可混用开口线与闭环。点顺序即连线顺序，保持等比例、y 向上；不会把轮廓变成填色面或在开口线两端补直线。空输入和无效坐标分别有提示，不伪造轮廓。
 
@@ -40,6 +58,33 @@ node qa/graphics.mjs --serve
 ```
 
 脚本会在独立临时目录从本 SDK 建立消费应用、编译 H5 和微信、启动仅本机可访问的 HTTP 服务，并在真实 Chromium 浏览器测量旋转、缩放、复位前后的像素差。截图和记录写入 `dist/graphics-evidence/`。自动检查不替代手机触控、微信原生 Canvas 和各原生平台的真机验收。
+
+## 图像合成、图表、网格处理
+
+从 `sindremobile/graphics` 导入。处理函数接收已解码的数据，返回新对象；由宿主决定何时保存、新建文件或覆盖。没有默认上传行为或运行时 CDN。
+
+```ts
+import { editImage, composeImage, chartLines, editTriangleMesh, editSTL, getGraphicsCapabilities } from 'sindremobile/graphics'
+const thumb = editImage(image, {crop:[10,10,120,80], turn:90, grayscale:true})
+const merged = composeImage(image,[{image:overlay,left:12,top:4,opacity:.6}])
+const paths = chartLines([32,36,null,35,41]) // <LineDrawing paths={paths}/>
+const mirror = editTriangleMesh(mesh,{matrix:[-1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]})
+if(getGraphicsCapabilities().stlEdit!=='unsupported') {
+  const editedBytes=await editSTL(existingBytes,{removeFaces:[0]})
+  // editedBytes 是新的二进制 STL；原文件不变。不允许删除全部面。
+}
+```
+
+- 图像输入为 `{width,height,data}`（RGBA，不预乘 alpha）。编辑顺序为裁剪、翻转、90° 整角度旋转，可选灰度。图层从下至上合成，支持负偏移、透明度、隐藏；默认单次输出上限 16,777,216 像素，可通过 `maxPixels` 调整。纯数值能力不负责平台相册授权/解码。
+- 数值网格输入为一维 `positions` 和 `indices`（每 3 个一组），仅支持已列出的仿射变换和按面编号删除；镜像时修正三角面绕序。未实现雕刻、布尔等完整 CAD 功能。H5 的文件级编辑按需调用 Three.js 官方 STLLoader/STLExporter，原生/微信可使用数值网格接口，不会假装已打开 STL。
+- `getGraphicsCapabilities()` 只给能力入口状态，**不创建场景，不证明当前设备已经加载**。例如 H5 有 WebGL2 时 `modelPreview` 仍为 `conditional`。微信/原生 STL 仍由真实适配决定；图片远程权限、格式及设备可用性仍要处理。
+- 模型量的是两个最前方可见表面点之间的**直线**，不是沿曲面距离，不是屏幕像素，也不是临床精度认证。默认不启用。在 H5 用 `<ThreeViewer src={file} measure modelUnit="mm" onMeasure={save}/>`。STL 本身没有单位；未知时不要指定 mm，默认显示“模型单位”。回调给原 STL 坐标 `{from:[x,y,z],to:[x,y,z],distance}`。点击空白不会造出测量点；测距和旋转互不抢手势。
+
+## 真实模型性能基线复测
+
+从工作区执行 `node qa/graphics.mjs --benchmark-stl <本地文件.stl>`，在实际 Chromium/Edge 创建三个新上下文、按真实操作加载并旋转；浏览器服务只监听本机。脚本输出三次首帧、活动帧率、帧间隔和内存快照。内存指 JS 堆与 ArrayBuffer backing storage，不是进程峰值或显存；环境不支持时留空。默认 SDK 上限不变，基准宿主单独按输入文件显式设定上限。
+
+实例：[公开干下颌骨表面扫描](https://zenodo.org/records/21361756)（Kızılay、Kopuz、Çorumlu、Akçer、Eldiven，2026，CC BY 4.0）；此处仅引用来源与测量，不收录原始模型。样本 395,124 个三角面 / 19,756,284 字节，Windows Edge 159 / RTX 4060 三次加载首帧约 385–467 ms，活动旋转约 60 FPS，加载后 JS 堆约 4.7–5.1 MB、backing storage 约 49 MB。桌面移动视口不代表手机；该实物样本也不等同于口内扫描性能。没有据此设真机通过阈值。
 
 ## 本次浏览器实测
 

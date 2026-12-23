@@ -4,7 +4,11 @@ import palette from '../theme/native-tokens.json'
 import { fitPaths, getSvgOutline, previewHeight, type DrawingProps, type ModelProps } from './geometry'
 import { NativeOutlineBackend } from './outline-provider'
 export { NativeGraphicsProvider } from './outline-provider'
-export type { Outline, DrawingProps, ModelProps } from './geometry'
+export type { Outline, DrawingProps, ModelProps, ModelMeasurement, ModelPoint } from './geometry'
+
+export { ImageAnnotator } from './image-annotator.native'
+export { getImageDistance } from './annotation'
+export type { ImageAnnotatorProps, ImageMark, ImagePoint, PixelSpacing } from './annotation'
 
 const useColors = () => palette[useColorScheme() === 'dark' ? 'dark' : 'light']
 
@@ -53,3 +57,11 @@ const styles = StyleSheet.create({
   status: { width: '100%', borderRadius: 10, padding: 14 },
   text: { fontSize: 14, lineHeight: 21 },
 })
+export { editImage, composeImage } from './image-processing'
+export type { PixelImage, ImageLayer, PixelEdit } from './image-processing'
+export { chartLines } from './chart'
+export { editTriangleMesh } from './mesh-edit'
+export type { TriangleMesh, MeshEdit } from './mesh-edit'
+export { editSTL } from './edit-stl'
+export { getGraphicsCapabilities } from './capabilities.native'
+export type { GraphicsSupport, GraphicsCapabilities } from './geometry'

@@ -47,7 +47,7 @@ function prepareConsumer() {
   // 不改 CLI 或手记项目，只把 QA 消费页面放进 CLI 已支持的目录。
   const page = join(sdk, 'examples', 'field-notes', 'pages', 'index')
   mkdirSync(page, { recursive: true })
-  for (const file of ['index.tsx', 'part.ts']) cpSync(fromFixture(file), join(page, file))
+  for (const file of ['index.tsx','part.ts','reference.native.js','reference.ts','part-reference.png']) cpSync(fromFixture(file), join(page, file))
   const app = json(join(template, 'app.json'))
   app.expo.name = 'SindreMobile 轮廓预览'
   app.expo.slug = 'sindremobile-graphics-qa'
@@ -80,10 +80,11 @@ function installSvg(typecheck = false) {
 /** 用实际 Expo 的 React 19 与库类型测试文档中的接入方式。 */
 function verifyConsumerTypes(host) {
   writeFileSync(join(host, 'native-consumer.tsx'), `import Svg, { Path } from 'react-native-svg'
-import { LineDrawing, NativeGraphicsProvider, ThreeViewer } from './src/graphics/index.native'
+import { ImageAnnotator, LineDrawing, NativeGraphicsProvider, ThreeViewer } from './src/graphics/index.native'
 export const Preview = () => <NativeGraphicsProvider svg={Svg} path={Path}>
   <LineDrawing paths={[{ points: [[0, 0], [3, 2], [2, 4]], closed: true }]} />
   <ThreeViewer src="/part.stl" />
+  <ImageAnnotator src="file:///temporary/fixture.png" pixelSpacing={[.1,.12]} />
 </NativeGraphicsProvider>
 `)
   const typecheck = spawnSync(process.execPath, [join(host, 'node_modules/typescript/bin/tsc'),

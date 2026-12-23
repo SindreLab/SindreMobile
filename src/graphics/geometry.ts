@@ -1,6 +1,8 @@
 /** 一条有序二维折线；坐标为笛卡尔坐标，y 向上，单位由调用方决定。 */
 export type Outline = { points: ReadonlyArray<readonly [number, number]>; closed?: boolean }
 export type DrawingProps = { paths: readonly Outline[]; label?: string; height?: number }
+export type ModelPoint = readonly [number,number,number]
+export type ModelMeasurement = {from:ModelPoint;to:ModelPoint;distance:number}
 export type ModelProps = {
   /** 相对地址、HTTPS 地址或调用方已有的 STL 文件内容。不会上传。 */
   src: string | ArrayBuffer
@@ -8,6 +10,11 @@ export type ModelProps = {
   height?: number
   /** 单个输入的内存预算，默认 16 MiB，可按宿主内存调整。 */
   maxBytes?: number
+  /** 开启 H5 表面两点直线测量；默认仍是纯查看。 */
+  measure?: boolean
+  /** STL 不自带单位。仅用来标注原始单位，不缩放数据。 */
+  modelUnit?: string
+  onMeasure?: (measurement:ModelMeasurement)=>void
 }
 export function previewHeight(value?: number) {
   return value !== undefined && Number.isFinite(value) && value > 0 ? value : 248
@@ -50,3 +57,6 @@ export function getSvgOutline(drawing: FittedPaths) {
       points.map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y).join(' ') + (closed ? ' Z' : '')),
   }
 }
+
+export type GraphicsSupport='available'|'conditional'|'unsupported'
+export type GraphicsCapabilities={imageAnnotation:GraphicsSupport;outline:GraphicsSupport;modelPreview:GraphicsSupport;surfaceMeasure:GraphicsSupport;stlEdit:GraphicsSupport}
