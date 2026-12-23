@@ -1,4 +1,4 @@
-import type { CacheFile, ExpoFiles } from '../../storage/file/expo-files.ts'
+import { grantFile, type CacheFile, type ExpoFiles } from '../../storage/file/expo-files.ts'
 import type { MobileFile } from '../../storage/file/picker.ts'
 import { HttpError } from '../response.ts'
 import { downloadName, TransferError, type Flight, type Progress } from './task.ts'
@@ -67,7 +67,7 @@ export function downloadFlight(url: string, fetcher: typeof fetch, fs: ExpoFiles
       check()
       const value: MobileFile = { name: downloadName(url), path: target.uri, size: loaded }
       finished = true
-      return value
+      return grantFile(value, target)
     } finally {
       if (!finished) {
         abort()

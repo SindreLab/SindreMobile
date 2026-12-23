@@ -7,7 +7,7 @@ export type TransferOptions = {
   signal?: AbortSignal
   onProgress?: (progress: TransferProgress) => void
 }
-export type UploadOptions = TransferOptions & { file: MobileFile; field?: string; form?: Record<string, string> }
+export type UploadOptions = TransferOptions & { file: MobileFile; protocol?: 'multipart' | 'tus'; idempotencyKey?: string; field?: string; form?: Record<string, string> }
 export type TransferTask<T> = Promise<T> & { cancel(): void }
 
 const hints = {

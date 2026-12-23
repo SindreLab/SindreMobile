@@ -18,7 +18,7 @@ export default function FileConsumer() {
     }}>选择</Button>
     <Button id="upload" onClick={async () => {
       if (!asset.current) return
-      try { show(await http.upload(url('upload'), { file: asset.current, field: 'asset', form: { group: 'qa' },
+      try { show(await http.upload(url('upload'), { file: asset.current, field: 'asset', idempotencyKey: 'file-qa-01', form: { group: 'qa' },
         onProgress: ({ loaded }) => setProgress('up:' + loaded) })) } catch (err) { report(err) }
     }}>上传</Button>
     <Button id="download" onClick={async () => {

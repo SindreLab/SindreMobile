@@ -39,7 +39,7 @@ test('原生安全方法 no redirect/no credentials；HEAD/204 不读取空响�
   assert.equal((await http.request(url,{method:'OPTIONS'})).status, 204)
   assert.deepEqual([loads,sends], [3,3])
 })
-test('原生写入、伪装方法与带正文 OPTIONS 在网络前按原因拒绝', async () => {
+test('原生未指定幂等契约的写入、伪装方法与带正文 OPTIONS 在网络前按原因拒绝', async () => {
   const deny = () => assert.fail('不能发送')
   const http = makeHttpMethods(() => 'rn', undefined, () => deny)
   for (const method of ['POST','PUT','PATCH','DELETE']) {

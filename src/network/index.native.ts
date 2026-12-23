@@ -1,5 +1,5 @@
 import { readJsonBody, type ReadOptions } from './fetch.ts'
-import { post, request } from './http/index.native.ts'
+import { createClient, post, request } from './http/index.native.ts'
 import { download, upload } from './transfer/index.native.ts'
 import { capabilityFailure } from '../platform/capability.ts'
 export { HttpError } from './response.ts'
@@ -7,9 +7,9 @@ export { HttpRequestError } from './http/request.ts'
 export type { HttpMethod, RequestOptions, HttpResponse, RequestTask } from './http/request.ts'
 export type { NetworkState } from './status.ts'
 
-/** RN 使用经验证的 Expo 只读传输；下载支持应用私有缓存，不支持的写入和上传在发出请求前返回类型化错误。 */
+/** RN 使用锁定的 Expo 传输；写入需服务端幂等契约，下载支持私有缓存。 */
 export const http = {
-  request, post, upload, download,
+  createClient, request, post, upload, download,
   async get<T>(url: string, options: ReadOptions = {}): Promise<T> {
     if (!/^https:\/\//i.test(url)) throw new Error('需要 HTTPS 地址')
     return readJsonBody(request<T>(url, options))

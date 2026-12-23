@@ -9,10 +9,22 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./storage/file": "./src/storage/file/index.ts",
-    "./network/transfer": "./src/network/transfer/index.ts",
-    "./network": "./src/network/index.ts",
-    "./network/http": "./src/network/http/index.ts",
+    "./storage/file": {
+      "react-native": "./src/storage/file/index.native.ts",
+      "default": "./src/storage/file/index.ts"
+    },
+    "./network/transfer": {
+      "react-native": "./src/network/transfer/index.native.ts",
+      "default": "./src/network/transfer/index.ts"
+    },
+    "./network": {
+      "react-native": "./src/network/index.native.ts",
+      "default": "./src/network/index.ts"
+    },
+    "./network/http": {
+      "react-native": "./src/network/http/index.native.ts",
+      "default": "./src/network/http/index.ts"
+    },
     "./hardware/camera": {
       "react-native": "./src/hardware/camera/index.native.ts",
       "default": "./src/hardware/camera/index.ts"

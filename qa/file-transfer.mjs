@@ -41,7 +41,7 @@ try {
             if (size > 65536) { res.writeHead(413).end(); return }
             parts.push(chunk)
           }
-          assert.equal(req.method, 'POST')
+          assert.equal(req.method, 'POST'); assert.equal(req.headers['idempotency-key'], 'file-qa-01')
           const data = await new Response(Buffer.concat(parts), { headers: { 'content-type': req.headers['content-type'] } }).formData()
           assert.equal(data.get('group'), 'qa')
           const asset = data.get('asset')

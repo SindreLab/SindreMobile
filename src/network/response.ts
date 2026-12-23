@@ -11,3 +11,8 @@ export function unwrap<T>(response: { statusCode: number; data: T }): T {
   if (!(response.statusCode >= 200 && response.statusCode < 300)) throw new HttpError(response.statusCode)
   return response.data
 }
+
+/** 跨端使用同一个可打印标识；本库不会自动生成新键或推断服务端是否支持去重。 */
+export function validOperationKey(key: unknown): key is string {
+  return typeof key === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(key)
+}

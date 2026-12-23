@@ -1,5 +1,5 @@
 import { capabilityFailure, type Reason, type Result } from '../../platform/capability.ts'
-import { loadExpoFiles } from './expo-files.ts'
+import { grantFile, loadExpoFiles } from './expo-files.ts'
 import type { MobileFile } from './picker.ts'
 export type { MobileFile } from './picker.ts'
 
@@ -33,7 +33,7 @@ export const file = {
         const size = picked.size
         if (typeof size === 'number' && Number.isSafeInteger(size) && size >= 0) value.size = size
       } catch { /* 仍返回有效引用 */ }
-      return { ok: true, value }
+      return { ok: true, value: grantFile(value, picked) }
     } catch (error) {
       const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
       if (code === 'ERR_PICKER_CANCELLED' || code === 'ERR_FILE_PICKING_CANCELLED') return fail('cancelled')

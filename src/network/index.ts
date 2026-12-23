@@ -1,7 +1,7 @@
 import { download, upload } from './transfer'
 import Taro from '@tarojs/taro'
 import { getBrowserJson, type ReadOptions } from './fetch'
-import { request, post } from './http'
+import { createClient, request, post } from './http'
 import { unwrap } from './response'
 export { HttpError } from './response'
 export { network, type NetworkState } from './status'
@@ -20,7 +20,7 @@ export const http = {
     try { return unwrap(await task) }
     finally { signal?.removeEventListener('abort', abort) }
   },
-  request, post,
+  createClient, request, post,
 }
 
 export { HttpRequestError } from './http/request'

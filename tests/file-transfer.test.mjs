@@ -127,3 +127,12 @@ test('同步进度回调触发取消时仍中止并释放；不把取消变成�
   await assert.rejects(t, reason('cancelled')); await tick()
   assert.equal(aborts, 1); assert.equal(releases, 1)
 })
+
+test('微信上传透传显式业务幂等键，非法值在创建平台任务前失败',async()=>{
+  const host=fakeWeapp()
+  const run=wxUpload(host.api,endpoint,{...opt,idempotencyKey:'file-order-1'},50)
+  assert.deepEqual(host.calls[0].params.header,{'Idempotency-Key':'file-order-1'})
+  host.success({statusCode:200,data:'saved'});assert.equal(await run.result,'saved')
+  assert.throws(()=>wxUpload(host.api,endpoint,{...opt,idempotencyKey:'bad\r\nvalue'},50),reason('invalid_input'))
+  assert.equal(host.calls.length,1)
+})
