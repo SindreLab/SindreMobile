@@ -1,3 +1,4 @@
+import { chat } from './chat.ts'
 import { wechatDiscovery, discoveryController, type DiscoverySignal } from './wechat-discovery.ts'
 import { capabilityFailure, type Reason, type Result } from '../platform/capability.ts'
 
@@ -185,6 +186,8 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
     })
   }
   return {
+    /** 例：const paired = await nearby.chat({ exchange, confirm, onText })；无公网信令。 */
+    chat,
     /** 例：nearby.getCapabilities()；只读配置，不探测网络。 */
     getCapabilities() {
       return { platform: host, mode: activeMode, discover: !!discover, pair: !!pair, manualAddress: !!pair }
@@ -243,3 +246,6 @@ export const nearby = createNearby()
 
 export { createLocalTransfer, localTransfer } from './transfer.ts'
 export type { LocalTransferChannel, LocalTransferFile, LocalTransferOptions, LocalTransferOutcome, LocalTransferPeer } from './transfer.ts'
+
+export type { NearbyChatOptions } from './chat.ts'
+export type { NearbyChat, ChatFileOptions, ChatSendOptions, ChatHandlers } from './messaging.ts'

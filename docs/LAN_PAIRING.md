@@ -34,12 +34,12 @@ lan.clear() // 离开当前流程时取消等待、丢弃短期发现结果。
 | iOS 微信 / 开发者工具 | 不公布 mDNS 发现、配对 | 不用模拟器代替 iOS 设备结果 |
 | 原生 Android / iOS | 默认无适配器；应用可显式声明平台 | Android NSD / iOS Bonjour 与本地网络授权单独验证，不默认依赖 GMS、境外中继或公开设备资料 |
 
-本入口不发布服务。微信使用系统 mDNS 浏览接口，但尚无两机发现证据；没有实现默认可信配对、LocalSend 客户端互通、聊天、剪贴板传输、跨网互连或后台恢复。后续互操作须在独立受控环境测试，不对用户或第三方网络公开设备信息。
+本入口不发布服务。微信使用系统 mDNS 浏览接口，但尚无两机发现证据；没有实现默认可信配对、LocalSend 客户端互通、自动将发现项转成聊天或剪贴板传输、跨网互连或后台恢复。后续互操作须在独立受控环境测试，不对用户或第三方网络公开设备信息。
 
 验收：Node/Bun 内存适配器覆盖超时、旧回复、显式同意/拒绝、对端同意及认证、地址边界；真实生成项目编译微信/H5。H5 浏览器只操作一个 127.0.0.1 上的临时测试页面；点按验证默认降级、模拟发现、取消零配对、确认一次模拟回调，页面动作零请求。
 
 官方参考：[Taro mDNS 接口](https://docs.taro.zone/docs/apis/network/mdns/startLocalServiceDiscovery)、[Android DNS-SD/NSD](https://developer.android.com/develop/connectivity/wifi/use-nsd)、[Apple 本地网络隐私](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)、[LocalSend 公开协议](https://github.com/localsend/protocol/blob/main/README.md)。微信接入使用官方接口，其余仅为参考，不声明跨端真机互通。
 
-可单独查看后续[文件互传双端回环验收](LOCAL_TRANSFER.md)；发现与配对本身仍不会传送文件。
+可单独查看后续[文件互传双端回环验收](LOCAL_TRANSFER.md)；发现与配对本身仍不会传送文件。另见[显式当面单聊/会话文件](NEARBY_CHAT.md)，使用独立可信渠道交换会话信息。
 
 微信发现的独立合同验收：运行 `node --test tests/nearby-wechat.test.mjs`，走包的实际入口，受控事件验证重复、离开、取样上限、权限拒绝、不误停其他页面、取消及宿主没有 DOM AbortController。合同测试和编译不等于真机验收：仍需 Android 微信在有本服务的两机局域网测试发现、网络隔离、无权限与前后台切换。
