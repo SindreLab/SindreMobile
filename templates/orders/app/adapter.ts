@@ -1,0 +1,72 @@
+import { http } from 'sindremobile/network'
+import type { MobileFile } from 'sindremobile/storage/file'
+import { businessOrigin } from './endpoint'
+
+/** 可替换的业务契约。服务端决定账号、权益、订单归属；页面不缓存访问令牌。 */
+export type Order = { id:string; title:string; status:string; model:boolean }
+export type Profile = { member:string; canUpload:boolean }
+export type Membership={tier:string;state:'active'|'expired'|'guest';until:string|null;readOrders:boolean;uploadModel:boolean}
+export const FILE_LIMIT = 1024 * 1024
+export type Desk = ReturnType<typeof createDesk>
+
+export function createDesk(origin:string) {
+  const url = new URL(origin)
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
+    throw Error('请配置可信 HTTPS 业务服务的源地址。')
+  }
+  let token = ''
+  const route = (id:string) => {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw Error('订单编号无效。')
+    return '/orders/' + id
+  }
+  async function call<T>(path:string, method:'GET'|'POST'|'DELETE'='GET', json?:unknown) {
+    const response = await http.request<T>(url.origin + '/api' + path, {method,json,
+      headers:token ? {Authorization:'Bearer '+token} : {},timeout:12000})
+    return response.data
+  }
+  return {
+    async login(code:string) {
+      const session=await call<{token:string}>('/session','POST',{code})
+      if(!session?.token || typeof session.token!=='string' || session.token.length>512) throw Error('登录响应无效。')
+      token=session.token
+    },
+    async logout() {try {if(token) await call('/session','DELETE')} finally {token=''}},
+    async membership(){
+      const data=await call<Membership>('/membership')
+      if(!data || typeof data.tier!=='string' || !['active','expired','guest'].includes(data.state) ||
+        typeof data.readOrders!=='boolean' || typeof data.uploadModel!=='boolean' ||
+        (data.until!==null && (typeof data.until!=='string'||!Number.isFinite(Date.parse(data.until)))))throw Error('会员权益数据格式不正确。')
+      return data
+    },
+    async list() {
+      const value=await call<{profile:Profile; orders:Order[]}>('/orders')
+      if(!value || !value.profile || typeof value.profile.member!=='string' || typeof value.profile.canUpload!=='boolean'
+        || !Array.isArray(value.orders) || !value.orders.every(o=>o && typeof o.id==='string' && /^[A-Za-z0-9_-]{1,64}$/.test(o.id)
+        && typeof o.title==='string' && typeof o.status==='string' && typeof o.model==='boolean')) throw Error('订单数据格式不正确。')
+      return value
+    },
+    async upload(id:string,file:MobileFile,onProgress:(percent:number)=>void) {
+      if(!/\.stl$/i.test(file.name) || (file.size!==undefined && (file.size<1 || file.size>FILE_LIMIT))) throw Error('请选择 1 MiB 以内的 STL 样件。')
+      const path=route(id), grant=await call<{ticket:string}>(path+'/ticket','POST',{})
+      if(!grant || typeof grant.ticket!=='string' || !grant.ticket || grant.ticket.length>512) throw Error('服务端未签发上传凭证。')
+      await http.upload(url.origin+'/api'+path+'/attachment',{file,form:{ticket:grant.ticket},timeout:30000,
+        onProgress:p=>{if(p.percent!==undefined)onProgress(Math.floor(p.percent))}})
+    },
+    async model(id:string):Promise<ArrayBuffer> {
+      const value=await call<{bytes:number; base64:string}>(route(id)+'/model')
+      if(!value || !Number.isInteger(value.bytes) || value.bytes<1 || value.bytes>FILE_LIMIT || typeof value.base64!=='string'
+        || value.base64.length!==4*Math.ceil(value.bytes/3)) throw Error('服务端模型数据无效。')
+      if(typeof atob!=='function')throw Error('当前平台未接入模型解码。')
+      const raw=atob(value.base64)
+      if(raw.length!==value.bytes)throw Error('服务端模型长度不匹配。')
+      const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i)
+      return bytes.buffer
+    },
+  }
+}
+
+export function configuredDesk():Desk {
+  const origin=businessOrigin || (typeof location!=='undefined' ? location.origin : '')
+  if(!origin || !origin.startsWith('https://')) throw Error('请先配置 HTTPS 业务服务。未发送任何凭证。')
+  return createDesk(origin)
+}

@@ -1,0 +1,67 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {request} from 'node:https'
+import {randomBytes} from 'node:crypto'
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {openDesk} from './service.mjs'
+
+test('真实回环 HTTPS：工作室与访客、订单归属、显式交付、读取服务端副本、过期及撤销',async()=>{
+  const temp=mkdtempSync(join(tmpdir(),'mobile-orders-'))
+  try {
+    const key=join(temp,'key.pem'),cert=join(temp,'cert.pem')
+    execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1','-keyout',key,'-out',cert],{stdio:'ignore'})
+    const ca=readFileSync(cert),writer=randomBytes(22).toString('hex'),guest=randomBytes(22).toString('hex')
+    let now=Date.now()
+    const s=await openDesk({key:readFileSync(key),cert:ca,accountCodes:new Map([[writer,'atelier'],[guest,'visitor']]),now:()=>now,membershipUntil:now+5000})
+    try {
+      const call=(method,path,{session,json,body,type}={})=>new Promise((done,fail)=>{
+        const header={};if(session)header.Authorization='Bearer '+session
+        if(json!==undefined){type='application/json';body=Buffer.from(JSON.stringify(json))}
+        if(type)header['Content-Type']=type
+        const r=request(s.origin+'/api'+path,{method,ca,headers:header},res=>{const chunks=[];res.on('data',x=>chunks.push(x));res.on('end',()=>{try{const raw=Buffer.concat(chunks).toString();done({status:res.statusCode,value:raw?JSON.parse(raw):undefined})}catch(e){fail(e)}})})
+        r.on('error',fail);r.end(body)
+      })
+      const enter=async(code)=>(await call('POST','/session',{json:{code}})).value.token
+      const upload=async(ticket,bytes)=>{const form=new FormData();form.set('ticket',ticket);form.set('file',new Blob([bytes]),'piece.stl')
+        const rep=new Response(form);return call('POST','/orders/FW-021/attachment',{type:rep.headers.get('content-type'),body:Buffer.from(await rep.arrayBuffer())})}
+      let alice,bob,ticket;const bytes=Buffer.from('solid part\nendsolid part\n')
+      // 独立会话和服务端订单列表
+      {
+        assert.equal((await call('GET','/orders')).status,401)
+        alice=await enter(writer);bob=await enter(guest);assert.notEqual(alice,bob)
+        const a=await call('GET','/orders',{session:alice}),b=await call('GET','/orders',{session:bob})
+        assert.equal(a.value.profile.canUpload,true);assert.deepEqual(a.value.orders.map(o=>o.id),['FW-021','FW-022']);assert.equal(b.value.profile.canUpload,false)
+        const member=await call('GET','/membership',{session:alice}),visitor=await call('GET','/membership',{session:bob})
+        assert.equal(member.value.state,'active');assert.equal(member.value.uploadModel,true);assert.equal(visitor.value.state,'guest')
+        assert.equal((await call('POST','/orders/FW-101/ticket',{session:bob,json:{}})).status,403)
+        assert.equal((await call('GET','/orders/FW-021/model',{session:bob})).status,404)
+      }
+      // 上传后独立读取字节；每次提交需单独的票据
+      {
+        ticket=(await call('POST','/orders/FW-021/ticket',{session:alice,json:{}})).value.ticket
+        assert.equal(s.audit.uploads,0);assert.equal((await upload(ticket,bytes)).status,201)
+        assert.equal((await upload(ticket,bytes)).status,403)
+        const r=await call('GET','/orders/FW-021/model',{session:alice});assert.equal(r.status,200)
+        assert.deepEqual(Buffer.from(r.value.base64,'base64'),bytes)
+        assert.equal((await call('GET','/orders',{session:alice})).value.orders[0].model,true)
+      }
+      // 退出撤销未用票据，过期会话要求重新登录
+      {
+        ticket=(await call('POST','/orders/FW-021/ticket',{session:alice,json:{}})).value.ticket
+        assert.equal((await call('DELETE','/session',{session:alice})).status,204)
+        assert.equal((await upload(ticket,bytes)).status,403)
+        assert.equal((await call('GET','/orders',{session:alice})).status,401)
+        alice=await enter(writer);ticket=(await call('POST','/orders/FW-021/ticket',{session:alice,json:{}})).value.ticket
+        now+=6000;assert.equal((await call('GET','/membership',{session:alice})).value.state,'expired')
+        assert.equal((await call('GET','/orders',{session:alice})).value.profile.canUpload,false)
+        assert.equal((await call('POST','/orders/FW-021/ticket',{session:alice,json:{}})).status,403)
+        assert.equal((await upload(ticket,bytes)).status,403)
+        now+=16*60000;assert.equal((await call('GET','/orders',{session:bob})).status,401)
+        assert.equal(s.audit.uploads,1);assert.equal(s.audit.models,1)
+      }
+    }finally{await s.close()}
+  } finally{rmSync(temp,{recursive:true,force:true})}
+})

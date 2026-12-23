@@ -6,8 +6,12 @@ import { fileURLToPath } from 'node:url'
 const template = dirname(fileURLToPath(import.meta.url))
 const root = resolve(template,'../..')
 const [target, mode='shop', ...extra] = process.argv.slice(2)
-const usage = 'node templates/shop/create.mjs <新目录> [shop|member]'
-if (!target || !['shop','member'].includes(mode) || extra.length) { console.error(usage);process.exit(2) }
+const usage = 'node templates/shop/create.mjs <新目录> [shop|member|orders]'
+if (!target || !['shop','member','orders'].includes(mode) || extra.length) { console.error(usage);process.exit(2) }
+const orderMode = mode === 'orders'
+const source = orderMode ? resolve(template,'../orders') : template
+const name = orderMode ? '样件交付台' : '山野制纸'
+const slug = orderMode ? 'orderdesk' : 'fieldpress'
 const dest = resolve(target)
 let owned = false, stage
 try {
@@ -19,24 +23,30 @@ try {
   if (created.error || created.status !== 0) throw Error('基础模板创建失败：' + (created.error?.message ?? created.stderr.trim()))
   const sample = join(app,'examples/field-notes')
   const entry = join(sample,'pages/index')
-  cpSync(join(template,'app'),entry,{recursive:true})
-  writeFileSync(join(entry,'start.ts'),'export const startAtMember: boolean = ' + (mode === 'member') + '\n')
-  const html = readFileSync(join(sample,'index.html'),'utf8').replace('项目手记 · SindreMobile','山野制纸 · SindreMobile')
+  cpSync(join(source,'app'),entry,{recursive:true})
+  if (!orderMode) writeFileSync(join(entry,'start.ts'),'export const startAtMember: boolean = ' + (mode === 'member') + '\n')
+  const html = readFileSync(join(sample,'index.html'),'utf8').replace('项目手记 · SindreMobile',name+' · SindreMobile')
   writeFileSync(join(sample,'index.html'),html)
-  writeFileSync(join(sample,'app.config.ts'),"export default defineAppConfig({ pages:['pages/index/index'], window:{ navigationBarTitleText:'山野制纸', navigationBarBackgroundColor:'#fbfaf6', navigationBarTextStyle:'black' } })\n")
+  writeFileSync(join(sample,'app.config.ts'),"export default defineAppConfig({ pages:['pages/index/index'], window:{ navigationBarTitleText:'"+name+"', navigationBarBackgroundColor:'#fbfaf6', navigationBarTextStyle:'black' } })\n")
   // 原生渲染采用独立 Expo 工具链；Taro 无需加载 React Native 类型。
   const config = join(app,'tsconfig.json'), ts = JSON.parse(readFileSync(config,'utf8'))
   ts.exclude = [...new Set([...(ts.exclude ?? []),'examples/**/*.native.tsx'])]
   writeFileSync(config, JSON.stringify(ts,null,2)+'\n')
   const manifest = join(app,'templates/expo/app.json')
   const expo = JSON.parse(readFileSync(manifest,'utf8'))
-  Object.assign(expo.expo,{name:'山野制纸',slug:'fieldpress-sample'})
-  expo.expo.android.package='dev.sindremobile.fieldpress'; expo.expo.ios.bundleIdentifier='dev.sindremobile.fieldpress'
+  Object.assign(expo.expo,{name,slug:slug+'-sample'})
+  expo.expo.android.package='dev.sindremobile.'+slug; expo.expo.ios.bundleIdentifier='dev.sindremobile.'+slug
   writeFileSync(manifest,JSON.stringify(expo,null,2)+'\n')
   // 生成的是应用工程：用实际业务合同替换只适用于 50 行空白 starter 的示例测试。
-  const suite = readFileSync(join(template,'contracts.mjs'),'utf8')
-  writeFileSync(join(app,'tests/core.test.mjs'),suite + "\nimport * as model from '../examples/field-notes/pages/index/model.ts'\ncontracts(model)\n")
-  cpSync(join(template,'README.md'),join(app,'README.md'))
+  if(orderMode){
+    mkdirSync(join(app,'demo'))
+    for(const file of ['service.mjs','service.test.mjs']) cpSync(join(source,file),join(app,'demo',file))
+    writeFileSync(join(app,'tests/core.test.mjs'),"import '../demo/service.test.mjs'\n")
+  } else {
+    const suite = readFileSync(join(template,'contracts.mjs'),'utf8')
+    writeFileSync(join(app,'tests/core.test.mjs'),suite + "\nimport * as model from '../examples/field-notes/pages/index/model.ts'\ncontracts(model)\n")
+  }
+  cpSync(join(source,'README.md'),join(app,'README.md'))
   for (const name of readdirSync(app)) cpSync(join(app,name),join(dest,name),{recursive:true,force:false,errorOnExist:true}); owned=false
   console.log('已创建 '+basename(dest)+'。进入后 bun install --frozen-lockfile && bun run dev。')
 } catch (e) {
