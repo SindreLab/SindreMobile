@@ -64,6 +64,10 @@
     "./hardware/camera/expo": {
       "react-native": "./src/hardware/camera/expo.native.tsx",
       "default": "./src/hardware/camera/expo.ts"
+    },
+    "./ai/mediapipe-native": {
+      "react-native": "./src/ai/mediapipe-native.native.ts",
+      "default": "./src/ai/mediapipe-native.ts"
     }
   },
   "scripts": {

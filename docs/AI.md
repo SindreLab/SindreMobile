@@ -1,6 +1,6 @@
 # 端侧 AI 设计规范
 
-落地入口：[单张图像分类、模型预热及缓存](AI_CLASSIFIER.md)。这里列出的其他能力仍是设计目标。
+落地入口：[单张图像分类、模型预热及缓存](AI_CLASSIFIER.md)。原生可选单图分类见 [Expo 原生桥](AI_NATIVE.md)。其余候选 API 仍是设计目标。
 
 ## 技术选型
 优先采用新版 Google MediaPipe Tasks，Android/iOS 使用原生 SDK 并验证 Taro/React Native 桥接。LiteRT 用于按需扩展自定义模型，LiteRT-LM 后期评估；不默认引入重复推理引擎。云端 AI 使用统一服务接口，供应商密钥留在服务端。微信小程序独立验证，不支持时仍可编译并统一警告；云端替代必须明确告知并取得用户授权。

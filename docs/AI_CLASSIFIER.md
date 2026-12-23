@@ -35,7 +35,7 @@ async function classifyCanvas(canvas: HTMLCanvasElement) {
 
 - `models.register({ id, version, license, size, sha256, load })` 注册自己的分类模型；`load(signal)` 必须返回字节，接收取消信号。指定模型时：`vision.classify(image, { model: id })`。模型不存在会返回 `unavailable`，不会悄悄换模型。替换版本先 `await models.remove(id)`，再登记新版本。
 - 需要接原生 SDK 时从 `sindremobile/ai` 导入 `createAI`、`VisionBackend`、`ModelAsset`。后端实现 `available()`（返回布尔或一条平台配置提示）与 `open(bytes, signal)`，返回具有 `classify(image)` 和 `close()` 的会话。不依赖浏览器 DOM。
-- H5 使用 Google 官方 Web 模型推理。微信小程序、Android/iOS 原生尚未提供随包可用的 MediaPipe 桥，无后端时返回 `unsupported`，不申请权限、不读模型、不上传。不能据此宣称三端或手机真机识别通过。
+- H5 使用 Google 官方 Web 模型推理。微信小程序不使用该后端；Android/iOS 可按需构建[原生分类模块](AI_NATIVE.md)，无后端时返回 `unsupported`，不申请权限、不读模型、不上传。不能据此宣称三端或手机真机识别通过。
 
 ## 怎样验收
 

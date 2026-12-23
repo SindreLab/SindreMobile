@@ -1,3 +1,4 @@
+import { stageMediaPipe } from './mediapipe.mjs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync,
@@ -100,6 +101,7 @@ export function prepareNativeProject(root, host, env, { install = true } = {}) {
   }
   const modules = realpathSync(join(template, 'node_modules'))
   mkdirSync(host)
+  stageMediaPipe(root, host, env.SINDRE_MEDIAPIPE_MODEL)
   for (const file of EXPO_HOST_FILES) cpSync(join(template, file), join(host, file))
   cpSync(source, join(host, 'src'), { recursive: true, filter: isStarterSource })
   mkdirSync(join(host, 'examples'))
