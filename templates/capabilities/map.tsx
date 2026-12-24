@@ -1,8 +1,19 @@
+import { MapDataPanel } from './MapDataPanel'
 import { useState } from 'react'
 import { Action, Entry, Group, ManualInput, Screen } from 'sindremobile/ui'
 import { map, type Place } from 'sindremobile/map'
-const start: Place = { name: '示例起点', longitude: 116.478346, latitude: 39.997361, crs: 'GCJ02' }
-const finish: Place = { name: '示例终点', longitude: 116.3246, latitude: 39.966577, crs: 'GCJ02' }
+const start = {
+  name: '示例起点',
+  longitude: 116.478346,
+  latitude: 39.997361,
+  crs: 'GCJ02',
+} satisfies Place
+const finish = {
+  name: '示例终点',
+  longitude: 116.3246,
+  latitude: 39.966577,
+  crs: 'GCJ02',
+} satisfies Place
 /** 默认只显示已知示例点，不请求用户位置；点击后才交给所选平台。 */
 export default function MapTools() {
   const [query, setQuery] = useState(''),
@@ -42,6 +53,7 @@ export default function MapTools() {
         </Action>
       </Group>
       <Entry tone="info" title={message} />
+      <MapDataPanel from={start} to={finish} />
     </Screen>
   )
 }

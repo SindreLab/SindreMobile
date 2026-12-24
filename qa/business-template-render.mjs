@@ -3,7 +3,7 @@ import {createRequire} from 'node:module'
 import {mkdirSync,writeFileSync,existsSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 const [project,output]=process.argv.slice(2)
-if(!project||!output)throw Error('node qa/business-template-render.mjs <生成的 tools 工程> <新的 QA 目录>')
+if(!project||!output)throw Error('node qa/business-template-render.mjs <生成的 tools/map 工程> <新的 QA 目录>')
 if(existsSync(output))throw Error('QA 输出目录已存在，不覆盖。')
 const root=resolve(project),out=resolve(output,'dist/h5')
 const {build}=createRequire(new URL('../package.json',import.meta.url))('esbuild')
@@ -13,7 +13,7 @@ await build({
  stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';import Page from './examples/field-notes/pages/index/index.tsx';createRoot(document.querySelector('#app')).render(<Page/>);`,
   loader:'tsx',resolveDir:root,sourcefile:'tool-page.tsx'},
  tsconfig:join(root,'tsconfig.json'),bundle:true,platform:'browser',jsx:'automatic',minify:true,outfile:join(out,'page.js'),
- define:{'process.env.NODE_ENV':'"production"','process.env.TARO_ENV':'"h5"'},
+ define:{'process.env.NODE_ENV':'"production"','process.env.TARO_ENV':'"h5"','process.env.TARO_PLATFORM':'"web"','process.env.FRAMEWORK':'"react"','process.env.SUPPORT_TARO_POLYFILL':'"disabled"','process.env.SUPPORT_DINGTALK_NAVIGATE':'"disabled"','DEPRECATED_ADAPTER_COMPONENT':'false'},
  plugins:[{name:'official-taro-h5-components',setup(build){
   build.onResolve({filter:/^@tarojs\/components$/},()=>({path:'official-taro',namespace:'official-taro'}))
   build.onLoad({filter:/.*/,namespace:'official-taro'},()=>({resolveDir:root,contents:modules.map(n=>

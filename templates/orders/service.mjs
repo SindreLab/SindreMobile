@@ -29,7 +29,7 @@ function live(map,key,now){
 }
 
 /** accountCodes 的键是开发者生成的随机访问码，值为 atelier 或 visitor。无第三方账号、支付或订单写入。 */
-export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,generate,membershipUntil=now()+30*86400000}){
+export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,generate,mapData,membershipUntil=now()+30*86400000}){
   if(!accountCodes?.size||[...accountCodes].some(([code,role])=>typeof code!=='string'||code.length<20||code.length>128||!['atelier','visitor'].includes(role)))throw Error('请提供随机合成访问码。')
   const assets=dist?await realpath(dist):null,sessions=new Map(),grants=new Map(),files=new Map()
   // 账号有独立主体；同等级只获得相同示例目录，绝不共用工作区、附件或草稿。
@@ -41,7 +41,7 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,g
     return {serverTime:new Date(now()).toISOString(),tier:held?'协作席位':'访客',state:held?(active?'active':'expired'):'guest',
       until:held?new Date(membershipUntil).toISOString():null,readOrders:true,uploadModel:active}
   }
-  const generating=new Set()
+  const generating=new Set(),mapBusy=new Set()
   const audit={sessions:0,lists:0,memberships:0,uploads:0,models:0}
   const server=createServer({key,cert,requestTimeout:30000,headersTimeout:15000},async(req,res)=>{
     const send=(n,value)=>{res.writeHead(n,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(value===undefined?undefined:JSON.stringify(value))}
@@ -83,6 +83,17 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,g
       if(path==='/api/session'&&method==='DELETE'){
         sessions.delete(session);for(const [k,g] of grants)if(g.session===session)grants.delete(k)
         return send(204)
+      }
+      if(path==='/api/map'&&method==='POST'){
+        if(typeof mapData!=='function')throw status(503)
+        if(req.headers['content-type']?.split(';')[0]!=='application/json')throw status(415)
+        let query;try{query=JSON.parse((await readBody(req,4096)).toString())}catch(e){throw e.status?e:status(400)}
+        if(!live(sessions,session,now))throw status(401)
+        if(mapBusy.has(auth.owner))throw status(429)
+        const stop=new AbortController(),close=()=>stop.abort(),timer=setTimeout(close,10000)
+        mapBusy.add(auth.owner);res.once('close',close)
+        try{const result=await mapData(query,stop.signal);if(!live(sessions,session,now))throw status(401);return send(200,result)}
+        catch(e){throw e.status?e:status(502)}finally{mapBusy.delete(auth.owner);clearTimeout(timer);res.off('close',close)}
       }
       if(path==='/api/assistant' && method==='POST'){
         if(typeof generate!=='function')throw status(503)
@@ -141,6 +152,7 @@ if(process.argv[1]&&fileURLToPath(import.meta.url)===resolve(process.argv[1])){
   if(!codePath)throw Error('node service.mjs <dist/h5> <cert.pem> <key.pem> <访问码文件>')
   const code=(await readFile(codePath,'utf8')).trim()
   const generate=process.env.SINDRE_LOCAL_MODEL?localGenerator(process.env.SINDRE_LOCAL_MODEL):undefined
-  const s=await openDesk({dist,generate,cert:await readFile(certPath),key:await readFile(keyPath),accountCodes:new Map([[code,'atelier']])})
+  const mapData=process.env.SINDRE_AMAP_KEY?(await import('sindremobile/map/server')).createAmapDataServer({key:process.env.SINDRE_AMAP_KEY}):undefined
+  const s=await openDesk({dist,generate,mapData,cert:await readFile(certPath),key:await readFile(keyPath),accountCodes:new Map([[code,'atelier']])})
   console.log('本机联调服务：'+s.origin+'；访问码在你指定的文件中。仅合成数据。')
 }

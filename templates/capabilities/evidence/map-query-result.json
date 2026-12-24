@@ -1,0 +1,12 @@
+{
+  "browser": "158.0.8127.0",
+  "viewport": "390×844",
+  "inputAloneIssuedQuery": false,
+  "operatorQueries": 2,
+  "syntheticProvider": true,
+  "externalCalls": 0,
+  "errors": 0,
+  "realDevice": false,
+  "appAssembly": "Generated map TSX + official Taro H5 React components with the local browser harness",
+  "productionBuild": false
+}

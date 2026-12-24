@@ -34,6 +34,10 @@ try {
       for(const name of ['LongText.tsx','LongText.native.tsx','selected.ts','selected.native.ts'])cpSync(join(source,name),join(entry,name))
       writeFileSync(join(entry,'view.ts'),'export const initialFiles: boolean = '+(mode==='transfer')+'\n')
     }else if(mode==='assistant'){for(const n of ['adapter.ts','endpoint.ts','parts.tsx','parts.native.tsx','style.css'])cpSync(join(deskSource,'app',n),join(entry,n));cpSync(join(source,'assistant.tsx'),join(entry,'index.tsx'))}
+    else if(mode==='map'){
+      cpSync(join(source,'map.tsx'),join(entry,'index.tsx'));cpSync(join(source,'MapDataPanel.tsx'),join(entry,'MapDataPanel.tsx'))
+      for(const n of ['adapter.ts','endpoint.ts','parts.tsx','parts.native.tsx','style.css'])cpSync(join(deskSource,'app',n),join(entry,n))
+    }
     else if(mode==='camera')cpSync(join(root,'examples/camera/index.tsx'),join(entry,'index.tsx'))
     else if(mode==='media'){
       const file=readFileSync(join(root,'examples/media/MediaCheck.tsx'),'utf8')
@@ -61,10 +65,13 @@ try {
   expo.expo.android.package='dev.sindremobile.'+slug; expo.expo.ios.bundleIdentifier='dev.sindremobile.'+slug
   writeFileSync(manifest,JSON.stringify(expo,null,2)+'\n')
   // 生成的是应用工程：用实际业务合同替换只适用于 50 行空白 starter 的示例测试。
-  if(orderMode||fieldMode||mode==='assistant'){
+  if(orderMode||fieldMode||mode==='assistant'||mode==='map'){
     mkdirSync(join(app,'demo'))
     for(const file of ['service.mjs','assistant.mjs','service.test.mjs']) cpSync(join(deskSource,file),join(app,'demo',file))
-    writeFileSync(join(app,'tests/core.test.mjs'),"import '../demo/service.test.mjs'\n")
+    if(mode==='map'){
+      cpSync(join(root,'tests/map-data.test.mjs'),join(app,'tests/map-data.test.mjs'));cpSync(join(root,'tests/map-template.test.mjs'),join(app,'tests/map-template.test.mjs'))
+      writeFileSync(join(app,'tests/core.test.mjs'),"import './map-data.test.mjs'\nimport './map-template.test.mjs'\nimport '../demo/service.test.mjs'\n")
+    }else writeFileSync(join(app,'tests/core.test.mjs'),"import '../demo/service.test.mjs'\n")
   } else if(spoke){
     // 任何模板都保留同一基础组件/SDK，不把商城合同移植到无关示例。
     const checks={chat:'nearby',transfer:'nearby',device:'ble-gatt',camera:'camera-media',media:'media',map:'map-template'}

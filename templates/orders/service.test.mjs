@@ -35,6 +35,7 @@ test('真实回环 HTTPS：工作室与访客、订单归属、显式交付、�
         const a=await call('GET','/orders',{session:alice}),b=await call('GET','/orders',{session:bob})
         assert.equal(a.value.profile.canUpload,true);assert.deepEqual(a.value.orders.map(o=>o.id),['FW-021','FW-022']);assert.equal(b.value.profile.canUpload,false)
         assert.equal((await call('POST','/assistant',{session:alice,json:{prompt:'测试'}})).status,503)
+        assert.equal((await call('POST','/map',{session:alice,json:{task:'geocode',address:'示例'}})).status,503)
         const member=await call('GET','/membership',{session:alice}),visitor=await call('GET','/membership',{session:bob})
         assert.equal(member.value.state,'active');assert.equal(member.value.uploadModel,true);assert.equal(visitor.value.state,'guest')
         assert.equal((await call('POST','/orders/FW-101/ticket',{session:bob,json:{}})).status,403)

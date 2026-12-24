@@ -118,6 +118,18 @@
     "./membership/wechat": {
       "types": "./src/membership/wechat.ts",
       "default": "./src/membership/wechat.ts"
+    },
+    "./map/data": {
+      "types": "./src/map/data.ts",
+      "default": "./src/map/data.ts"
+    },
+    "./map/server": {
+      "types": "./src/map/server.ts",
+      "default": "./src/map/server.ts"
+    },
+    "./map/fence": {
+      "types": "./src/map/fence.ts",
+      "default": "./src/map/fence.ts"
     }
   },
   "scripts": {

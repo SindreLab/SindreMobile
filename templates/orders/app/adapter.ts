@@ -1,3 +1,4 @@
+import {createMapData} from 'sindremobile/map/data'
 import {createMembership,type MembershipStatus} from 'sindremobile/membership'
 import { http } from 'sindremobile/network'
 import type { MobileFile } from 'sindremobile/storage/file'
@@ -36,6 +37,13 @@ export function createDesk(origin:string) {
   const rights=createMembership({status:async()=>(await readMembership()).status})
   return {
     rights,
+    mapData:createMapData(async(query,signal)=>{
+      if(!token)throw Error('请先登录自己的地图服务。')
+      const started=token
+      const response=await http.request<unknown>(url.origin+'/api/map',{method:'POST',headers:{Authorization:'Bearer '+started},json:query,signal,timeout:12000})
+      if(started!==token)throw Error('当前账号已切换。')
+      return response.data
+    }),
     async login(code:string) {
       const session=await call<{token:string}>('/session','POST',{code})
       if(!session?.token || typeof session.token!=='string' || session.token.length>512) throw Error('登录响应无效。')

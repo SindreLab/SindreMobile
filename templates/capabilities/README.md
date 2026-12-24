@@ -25,3 +25,7 @@ SDK 返回 `unsupported` 或 `permission_denied` 等结果时显示原因，不�
 ### 组装其他并行模块
 
 端侧视觉和邻近连接安装后可选用其公开入口；未安装的模板保持原流程，不宣称已经收件或完成识别。在包含 [AI 任务 #26](https://github.com/SindreLab/SindreMobile/pull/26) 的版本中，宿主先 `ai.configure({platform:'h5',vision:runtime})`；页面按需取 `vision` 或 `HandTracker`，模型与使用指标遵从该模块说明。在包含[局域网模块 #28](https://github.com/SindreLab/SindreMobile/pull/28) 的版本中，`nearby.getSignalCodes(local,role)` 与 `nearby.createSignalScanner(role)` 可替换手动粘贴邀请；这不能替代双方核对。只有已经配对并经用户选定的联系人才能由 `nearby.scanSend` / `nearby.touchSend` 发送，无自动配对或自动接收。
+
+**工作区地图数据**：`map` 模板可选展开已认证服务，明确点按才把输入或示例坐标交给高德。在自己的服务器配置 `SINDRE_AMAP_KEY`（只读服务器环境，不能放入前端配置）。无凭证时返回 503；原来无需密钥的地图预览/唤起仍可独立使用。准备本机合成工作区及 TLS 口令的方法见订单模板文档；地理查询需要部署方有上游配额，本项目不会自动使用商户账户。[数据字段与范围](../../docs/MAP_LOCATION.md)。
+
+已配对会话还可复用通信 SDK 的 [`nearby.sendFiles` 与 `nearby.shareClipboard`](https://github.com/SindreLab/SindreMobile/commit/90775c52)。在用户预览并确认后再发送；模板不自动读取剪贴板，也不把系统分享当成对端收到。此能力随通信批次集成，并非本模板的双手机验收结果。

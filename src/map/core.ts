@@ -66,3 +66,6 @@ export function createMap(current:()=>Host) {
     })},
   }
 }
+
+// 地理服务与纯前台围栏共享同一坐标检查，不自行转换坐标系。
+export {point as checkedPlace}
