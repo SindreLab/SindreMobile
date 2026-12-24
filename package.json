@@ -70,6 +70,38 @@
     "./map": {
       "react-native": "./src/map/index.native.ts",
       "default": "./src/map/index.ts"
+    },
+    "./membership": {
+      "types": "./src/membership/index.ts",
+      "default": "./src/membership/index.ts"
+    },
+    "./membership/gate": {
+      "types": "./src/membership/RequireMembership.tsx",
+      "default": "./src/membership/RequireMembership.tsx"
+    },
+    "./state": {
+      "types": "./src/state/index.ts",
+      "default": "./src/state/index.ts"
+    },
+    "./state/react": {
+      "types": "./src/state/react.ts",
+      "default": "./src/state/react.ts"
+    },
+    "./i18n": {
+      "types": "./src/i18n/index.ts",
+      "default": "./src/i18n/index.ts"
+    },
+    "./app": {
+      "types": "./src/app/index.ts",
+      "default": "./src/app/index.ts"
+    },
+    "./app/router": {
+      "types": "./src/app/router.ts",
+      "default": "./src/app/router.ts"
+    },
+    "./app/diagnostics": {
+      "types": "./src/app/diagnostics.ts",
+      "default": "./src/app/diagnostics.ts"
     }
   },
   "scripts": {

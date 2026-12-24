@@ -37,7 +37,7 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,g
   const records=new Map(), options={inspection:['正常','需复核','暂停使用'],booking:['上午 09:00','上午 11:00','下午 14:00','下午 16:00']}
   const membership=owner=>{
     const held=owner==='atelier',active=held&&now()<membershipUntil
-    return {tier:held?'协作席位':'访客',state:held?(active?'active':'expired'):'guest',
+    return {serverTime:new Date(now()).toISOString(),tier:held?'协作席位':'访客',state:held?(active?'active':'expired'):'guest',
       until:held?new Date(membershipUntil).toISOString():null,readOrders:true,uploadModel:active}
   }
   const generating=new Set()

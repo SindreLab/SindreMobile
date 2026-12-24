@@ -1,3 +1,4 @@
+import {createMembership,type MembershipStatus} from 'sindremobile/membership'
 import { http } from 'sindremobile/network'
 import type { MobileFile } from 'sindremobile/storage/file'
 import { businessOrigin } from './endpoint'
@@ -24,7 +25,14 @@ export function createDesk(origin:string) {
       headers:token ? {Authorization:'Bearer '+token} : {},timeout:12000})
     return response.data
   }
+  /** 每次查询都读取本会话的服务端权益；不要把 UI 状态或本机时钟当服务端授权。 */
+  const rights=createMembership({status:async()=>{
+    const d=await call<Membership&{serverTime:string}>('/membership')
+    if(!d||typeof d.uploadModel!=='boolean'||typeof d.readOrders!=='boolean')throw Error('会员权益数据无效。')
+    return {tier:d.tier,state:d.state,serverTime:d.serverTime,validUntil:d.until,features:d.uploadModel?['model.upload']:[]} satisfies MembershipStatus
+  }})
   return {
+    rights,
     async login(code:string) {
       const session=await call<{token:string}>('/session','POST',{code})
       if(!session?.token || typeof session.token!=='string' || session.token.length>512) throw Error('登录响应无效。')

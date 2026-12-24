@@ -1,0 +1,77 @@
+/** 服务端权威的会员状态。界面可据此展示，但受限资源仍必须在服务端重新鉴权。 */
+export interface MembershipStatus {
+  tier:string; state:'guest'|'active'|'expired'; serverTime:string; validUntil:string|null; features:readonly string[]
+}
+export type Channel='wechat-pay'|'alipay'|'apple-iap'|'huawei-iap'|'custom'
+export interface Offer {
+  reference:string; planId:string; title:string; channel:Channel; amountMinor:number; currency:string
+  billingPeriod:string; autoRenew:boolean; cancelGuide:string; serverTime:string; validUntil:string
+}
+export interface OrderStatus {reference:string;state:'pending'|'paid'|'cancelled'|'refunded'|'failed'}
+export interface PurchaseRequest {planId:string;channel:Channel;signal?:AbortSignal;confirm:(offer:Readonly<Offer>)=>boolean|Promise<boolean>}
+export interface MembershipServer {
+  status(signal?:AbortSignal):Promise<MembershipStatus>
+  /** 只报价，不扣款。reference 由服务端签发，用作此笔操作的幂等标识。 */
+  quote?(planId:string,channel:Channel,signal?:AbortSignal):Promise<Offer>
+  /** 只读取服务端已验支付回执；不能转用支付 SDK 的 UI 成功回调。 */
+  order?(reference:string,signal?:AbortSignal):Promise<OrderStatus>
+}
+export interface PaymentPresenter {
+  /** 由宿主按平台/商品/地区选择合规的原厂渠道并处理 UI。不是验证回执或开通权益的入口。 */
+  channel:Channel; present(reference:string,signal?:AbortSignal):Promise<void>
+}
+const channels:readonly Channel[]=['wechat-pay','alipay','apple-iap','huawei-iap','custom']
+const id=(s:unknown)=>typeof s==='string'&&/^[a-zA-Z0-9._:-]{1,160}$/.test(s)
+const text=(s:unknown,n:number)=>typeof s==='string'&&s.trim().length>0&&s.length<=n&&!/[\x00-\x1f\x7f]/.test(s)
+const time=(s:unknown)=>typeof s==='string'&&/T.*(?:Z|[+-]\d\d:\d\d)$/.test(s)?Date.parse(s):NaN
+function abort(signal?:AbortSignal){if(signal?.aborted)throw Error('本次操作已取消。')}
+function checked(s:MembershipStatus):MembershipStatus{
+  if(!s||!text(s.tier,100)||!['guest','active','expired'].includes(s.state)||!Number.isFinite(time(s.serverTime))||s.validUntil!==null&&!Number.isFinite(time(s.validUntil))||
+    !Array.isArray(s.features)||s.features.length>128||!s.features.every(id))throw Error('无法核对服务端权益。')
+  const expired=s.state==='active'&&s.validUntil!==null&&time(s.validUntil)<=time(s.serverTime)
+  return Object.freeze({tier:s.tier,state:expired?'expired':s.state,serverTime:s.serverTime,validUntil:s.validUntil,
+    features:Object.freeze(s.state==='active'&&!expired?[...new Set(s.features)]:[])})
+}
+function offer(q:Offer,planId:string,channel:Channel):Readonly<Offer>{
+  if(!q||!id(q.reference)||q.planId!==planId||q.channel!==channel||!text(q.title,160)||!Number.isSafeInteger(q.amountMinor)||q.amountMinor<0||
+    !/^[A-Z]{3}$/.test(q.currency)||!text(q.billingPeriod,80)||typeof q.autoRenew!=='boolean'||!text(q.cancelGuide,300)||
+    !Number.isFinite(time(q.serverTime))||!Number.isFinite(time(q.validUntil))||time(q.validUntil)<=time(q.serverTime))throw Error('服务端报价无效或已过期。')
+  return Object.freeze({reference:q.reference,planId:q.planId,title:q.title,channel:q.channel,amountMinor:q.amountMinor,currency:q.currency,
+    billingPeriod:q.billingPeriod,autoRenew:q.autoRenew,cancelGuide:q.cancelGuide,serverTime:q.serverTime,validUntil:q.validUntil})
+}
+/** 默认不绑定支付渠道、无自动购买/续费/补单。账号切换时使用新的实例。
+ * 例：const membership=createMembership({status:readServerStatus}); await membership.hasAccess('file.upload')。
+ */
+export function createMembership(server:MembershipServer,presenter?:PaymentPresenter){
+  if(!server||typeof server.status!=='function')throw Error('请提供当前账号的会员状态查询。')
+  let busy=false,unsettled:string|null=null
+  async function getStatus(signal?:AbortSignal){abort(signal);const s=checked(await server.status(signal));abort(signal);return s}
+  async function getOrder(reference:string,signal?:AbortSignal){if(!server.order||!id(reference))throw Error('未配置订单查询或编号无效。')
+    abort(signal);const s=await server.order(reference,signal);abort(signal)
+    if(!s||s.reference!==reference||!['pending','paid','cancelled','refunded','failed'].includes(s.state))throw Error('无法核对服务器订单。')
+    if(unsettled===reference&&s.state!=='pending')unsettled=null
+    return Object.freeze({reference,state:s.state})
+  }
+  return {
+    getStatus, getOrder,
+    async isActive(signal?:AbortSignal){return (await getStatus(signal)).state==='active'},
+    async hasAccess(feature:string,signal?:AbortSignal){if(!id(feature))throw Error('权益名称无效。');return (await getStatus(signal)).features.includes(feature)},
+    /** 已交接但回执未知只返回 pending；不会重新扣款、自动切渠道或在客户端发放权益。 */
+    async checkout({planId,channel,confirm,signal}:PurchaseRequest){
+      if(!id(planId)||!channels.includes(channel)||typeof confirm!=='function')throw Error('需明确计划、渠道与确认操作。')
+      if(!server.quote||!server.order||!presenter||presenter.channel!==channel)throw Error('该渠道未开放；不会切换其他支付方式。')
+      abort(signal);if(busy||unsettled)throw Error('请先核对上次操作状态，不重复发起。');busy=true
+      try{
+        const q=offer(await server.quote(planId,channel,signal),planId,channel);abort(signal)
+        const now=()=>typeof performance!=='undefined'?performance.now():Date.now(),start=now()
+        const allowed=await confirm(q);abort(signal);if(allowed!==true)return {reference:q.reference,state:'cancelled' as const}
+        if(now()-start>=time(q.validUntil)-time(q.serverTime))throw Error('报价已过期。请重新查看。')
+        unsettled=q.reference
+        try{await presenter.present(q.reference,signal)}catch{/* 展示异常也可能服务端已受理，仅查询服务器。 */}
+        try{return await getOrder(q.reference,signal)}catch{return {reference:q.reference,state:'pending' as const}}
+      }finally{busy=false}
+    },
+    /** 当前实例尚未结算的订单号，用于明确查询。跨进程恢复必须从服务端获取本人订单。 */
+    getPendingReference(){return unsettled},
+  }
+}

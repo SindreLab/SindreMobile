@@ -28,7 +28,12 @@ try{
  const ai=await tab(await start('assistant'));await ai.p.getByLabel('工作室访问码').fill(code);await ai.click('登录');await ai.p.getByLabel('问题').fill('synthetic check');await ai.click('发送给工作区模型');await ai.see('本机工作区未启用模型。请联系服务维护者；未生成答复。');await ai.shot('03-assistant-unconfigured-light-390.png');checks.ai='真实 HTTPS 503；没有假答复，没有真实权重推理。'
  const ch=await start('chat'),a=await tab(ch),b=await tab(ch,true);const field='本次信令（仅与选定同伴交换）'
  await a.click('生成本次邀请')
- await a.p.getByLabel(field).waitFor()
+ try{await a.p.getByLabel(field).waitFor()}catch(e){
+  const hint=await a.p.getByRole('status').last().innerText(),host=await a.p.evaluate(()=>({secure:isSecureContext,rtc:typeof RTCPeerConnection,crypto:!!globalThis.crypto?.subtle}))
+  checks.chat={connected:false,visibleReason:hint,host};checks.file={delivered:false};await a.shot('04-peer-unavailable-light-390.png')
+  writeFileSync(join(outDir,'result.json'),JSON.stringify({browser:browser.version(),checks,pageErrors:errors.length,externalOrigins:external.length,physicalDevices:false,actualLLM:false},null,2)+'\n')
+  console.log('受控 H5 未建立会话：'+JSON.stringify(checks.chat));throw e
+ }
  const offer=await a.p.getByLabel(field).inputValue()
  await b.p.getByLabel('对端邀请').fill(offer);await b.click('使用这个邀请');await b.p.getByLabel(field).waitFor()
  const answer=await b.p.getByLabel(field).inputValue();await b.click('我已交给对端');await a.p.getByLabel('对端答复').fill(answer);await a.click('提交对端答复')

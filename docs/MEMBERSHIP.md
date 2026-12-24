@@ -22,4 +22,17 @@ auth.login/register/logout/resetPassword；user.getInfo/updateInfo；membership.
 ## 结构及路线
 复用 auth、app、network、storage/security；按需建立 membership、payment 等模块，避免重复用户状态和支付实现。
 P0 认证、用户信息、登录状态；P1 会员等级、权益、会员中心；P2 支付、订阅、订单、额度；P3 积分、签到、优惠券、邀请奖励、设备限制。
-验收：典型会员应用手写业务代码不超过 50 行；三端编译、无 GMS Android、国内网络、支付取消/失败/重复回调、续订/退款/恢复购买、过期权益、服务端鉴权及真实界面截图。以上为设计目标，尚未实现或验证。
+验收：典型会员应用手写业务代码不超过 50 行；三端编译、无 GMS Android、国内网络、支付取消/失败/重复回调、续订/退款/恢复购买、过期权益、服务端鉴权及真实界面截图。以上为目标能力，已实现的范围列在下方，不代表所有供应商接入。
+
+## 已实现的调用与边界
+
+```ts
+import {createMembership} from 'sindremobile/membership'
+const m = createMembership({status: readAuthenticatedMembership})
+const state = await m.getStatus()                  // 始终查询当前账号的服务端
+if (await m.hasAccess('file.upload')) showUpload()
+```
+
+`readAuthenticatedMembership` 返回 `{tier,state,serverTime,validUntil,features}`；两个时间为带时区的 ISO 时间，永久席位的 validUntil 为 null；访客或过期不授予会员专属权益。普通免费权限仍由应用独立处理。请求失败不使用过期缓存。`sindremobile/membership/gate` 的 `RequireMembership` 只管展示，组件可分别提供 loading、denied、error，不替服务端鉴权。
+
+如果业务已有合规渠道，按需提供服务端 `quote` / `order` 和同一个渠道的 `present(reference)` 作为第二个参数。调用 `m.checkout({planId, channel, confirm})` 时，确认页必须展示服务端报价的金额（最小货币单位）、币种、续费周期及取消方法。服务器必须把 reference 绑定账号、渠道、报价和期限，按 reference 幂等处理；商户密钥及签名留在服务器。支付 SDK 回调不能授予权益；接口只以服务端订单状态为准。等待结果失败会保留 reference、返回 pending，用户可 `getOrder(reference)` 核对，不自动重发。退出/重启请从服务器取得本人的未完成订单。不提供商户账户、真实交易、自动签约/重试；原生微信支付、支付宝、Apple IAP、华为 IAP 的商业接入及真机测试由有资质的应用完成后独立验收。

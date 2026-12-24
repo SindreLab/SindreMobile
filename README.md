@@ -43,3 +43,5 @@ SindreMobile 是跨平台移动应用基础库，覆盖应用框架、视觉组�
 ## 从可编辑模板开始
 
 例如 `node cli/index.mjs create my-map --template map`。参见[模板入口与平台说明](docs/APP_TEMPLATES.md)；生成完整可编辑应用，不会把业务代码引入 SDK 核心。
+
+[应用基础：路由、状态、多语言、日志与错误报告](docs/APP_FOUNDATION.md) · [会员查询与显式支付渠道边界](docs/MEMBERSHIP.md)

@@ -68,3 +68,5 @@ permission.request(name)/ensure(name)/getStatus(name)/openSettings(name)/request
 通用会员系统作为独立可选能力，提供认证、用户中心、会员权益、支付订阅及产品级组件；服务端负责真实权益和支付校验，遵守平台支付政策，国内可用且不引入无关依赖。详细 API、架构与验收见 [MEMBERSHIP.md](MEMBERSHIP.md)。
 
 通用能力优先于垂直业务：核心库只沉淀可自由组合的基础能力和跨行业业务组件；商城等常见应用通过可编辑源码模板提供，不建立独立 Commerce 大模块，不内置垂直业务规则。模板按需生成，不增加核心运行时依赖。详见 [APP_TEMPLATES.md](APP_TEMPLATES.md)。
+
+`state.set`、`router.push`、`i18n.setLanguage`、`logger.info` 和 `app.onError/getCrashReport` 的实际入口与边界见 [应用基础](APP_FOUNDATION.md)；其余候选能力不能按同一注释宣称已通过设备验收。

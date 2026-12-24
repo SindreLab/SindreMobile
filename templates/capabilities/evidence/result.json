@@ -1,0 +1,24 @@
+{
+  "browser": "158.0.8127.0",
+  "checks": {
+    "tools": "50.8 mm → 2 in",
+    "map": "只在本机输入关键词；没有调用外部高德。",
+    "ai": "真实 HTTPS 503；没有假答复，没有真实权重推理。",
+    "chat": {
+      "connected": false,
+      "visibleReason": "没有可用的局域网连接，或等待超时。",
+      "host": {
+        "secure": true,
+        "rtc": "function",
+        "crypto": true
+      }
+    },
+    "file": {
+      "delivered": false
+    }
+  },
+  "pageErrors": 0,
+  "externalOrigins": 0,
+  "physicalDevices": false,
+  "actualLLM": false
+}
