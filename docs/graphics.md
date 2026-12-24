@@ -12,7 +12,7 @@ const paths = [{ points: [[0, 0], [20, 0], [15, 8], [0, 5]] as const, closed: tr
 <ThreeViewer src="/models/part.stl" label="偏心衬套" maxBytes={16 * 1024 * 1024} />
 ```
 
-### H5 图像标注与测量
+### 图像标注与测量
 
 ```tsx
 import { useState } from 'react'
@@ -41,7 +41,7 @@ function ImageNotes({ src }: { src: string }) {
 | 平台 | 二维 | 三维 |
 | --- | --- | --- |
 | Taro H5 | SVG，浏览器验收 | STL + WebGL 2，浏览器验收 |
-| 微信小程序 | 节点 Canvas 2D；已编译，待设备验图 | 明示暂不支持；不下载 STL 或加载三维引擎 |
+| 微信小程序 | 节点 Canvas 2D；已编译，待设备验图 | 二进制 STL：节点 WebGL 1、触摸旋转/双指缩放、最前表面测距；无 WebGL 可返回二维；真机待验 |
 | Expo Android/iOS | 可选 SVG 宿主；验收结论按下节记录 | 暂不支持；不读取 STL，保留二维入口 |
 
 示例在 [examples/graphics-preview](../examples/graphics-preview)。它使用本地生成的 768 面偏心衬套；不是医疗数据，也不是大模型性能或原生真机结果。
@@ -78,7 +78,18 @@ if(getGraphicsCapabilities().stlEdit!=='unsupported') {
 - 图像输入为 `{width,height,data}`（RGBA，不预乘 alpha）。编辑顺序为裁剪、翻转、90° 整角度旋转，可选灰度。图层从下至上合成，支持负偏移、透明度、隐藏；默认单次输出上限 16,777,216 像素，可通过 `maxPixels` 调整。纯数值能力不负责平台相册授权/解码。
 - 数值网格输入为一维 `positions` 和 `indices`（每 3 个一组），仅支持已列出的仿射变换和按面编号删除；镜像时修正三角面绕序。未实现雕刻、布尔等完整 CAD 功能。Android、iOS、微信和 H5 的同一条 `await editSTL(bytes, options)` 可以直接编辑**二进制 STL**。无需 WebGL、SVG、网络、文件系统或可选图形库；传入宿主已读取的 ArrayBuffer。输出是新副本，保留文件头和留下三角面的两字节属性，不写原文件。按变换后的顶点重新计算法向，默认 64 MiB 上限，可显式传 `maxBytes`。H5 的文本 STL 仍按需使用 Three.js 官方 STLLoader/STLExporter；原生/微信遇到文本格式明确返回 `unsupported_format`，损坏或预算超限单独报错。可编辑字节不代表能渲染或已在实体设备验过。
 - `getGraphicsCapabilities()` 只给能力入口状态，**不创建场景，不证明当前设备已经加载**。例如 H5 有 WebGL2 时 `modelPreview` 仍为 `conditional`。支持二进制编辑的平台将 `stlEdit` 标作 `conditional`（取决于格式和预算）；微信/原生三维预览仍由渲染适配决定；图片远程权限、格式及设备可用性仍要处理。
-- 模型量的是两个最前方可见表面点之间的**直线**，不是沿曲面距离，不是屏幕像素，也不是临床精度认证。默认不启用。在 H5 用 `<ThreeViewer src={file} measure modelUnit="mm" onMeasure={save}/>`。STL 本身没有单位；未知时不要指定 mm，默认显示“模型单位”。回调给原 STL 坐标 `{from:[x,y,z],to:[x,y,z],distance}`。点击空白不会造出测量点；测距和旋转互不抢手势。
+- 模型量的是两个最前方可见表面点之间的**直线**，不是沿曲面距离，不是屏幕像素，也不是临床精度认证。默认不启用。在 H5 或微信小程序用 `<ThreeViewer src={file} measure modelUnit="mm" onMeasure={save}/>`。STL 本身没有单位；未知时不要指定 mm，默认显示“模型单位”。回调给原 STL 坐标 `{from:[x,y,z],to:[x,y,z],distance}`。点击空白不会造出测量点；测距和旋转互不抢手势。
+
+### 微信三维：不需要额外渲染依赖
+
+```tsx
+// bytes：业务已选择的二进制 STL；默认 16 MiB 预览预算
+<ThreeViewer src={bytes} measure modelUnit="mm" onMeasure={save}/>
+```
+
+也可以给小程序包内路径、已选择的 wxfile 文件或已配置下载域名的 HTTPS 地址。远程模型下到临时文件，先核对字节数再读取，读取后清理本次下载的临时文件；离开或换源取消旧任务。**微信三维不包含 Three.js，也不承诺 ASCII STL。** 使用 [Taro Canvas WebGL 1](https://docs.taro.zone/docs/apis/canvas/RenderingContext) 的深度测试绘制真实三角面；默认不持续刷帧，拖动或触摸控件时才重绘。测量点取最前方可见表面，返回原始坐标与几何单位，不是模型截图或二维距离。
+
+可用性取决于真实设备能否创建 WebGL 上下文、字节预算及微信下载域名设置；失败可重试或回到二维。开发机 WebGL 与小程序代码构建只验证实现，不代替有 AppID 的微信真机验收。
 
 ## 真实模型性能基线复测
 
@@ -122,3 +133,5 @@ node qa/native-graphics.mjs /path/to/native-cli-checkout ios dist/native-graphic
 `bundle` 还使用 React 19 与 SVG 的实际类型，对上面的接入示例作严格类型检查。脚本只在独立样例宿主加可选依赖，不改 SDK 根包、默认 Expo 模板、手机权限或任何业务订单。样例全部使用合成件。模拟器由样例内部测试状态切换，不自动确认系统弹窗，不把截图验证写成屏幕按压或真机结果。截图与记录由 [P0 Expo graphics 工作流](../.github/workflows/p0-native-graphics.yml) 保存；Android 真机、iPhone 真机及原生 3D 均不在本次验证内。
 
 [iPhone 17 Pro 模拟器浅色轮廓原图](evidence/graphics/outline-ios-simulator.png)来自签名关闭的测试应用，图中确实由原生 SVG 绘制内外两条轮廓；它不是手机真机或其他状态的验收结果。
+
+**微信渲染器离线证据（非微信真机）**：[390px 浅色](./evidence/graphics/weapp-renderer-core-light-390.png) · [320px 深色](./evidence/graphics/weapp-renderer-core-dark-320.png) · [像素与测量记录](./evidence/graphics/weapp-renderer-core-results.json)。画面是下载与平台适配之外的同一渲染器在桌面 Edge WebGL 1 中直接运行的结果；正式微信触控、Canvas 节点和远程文件读取仍须用真实 AppID 和设备验证。

@@ -1,0 +1,30 @@
+{
+  "browser": "159.0.4402.72",
+  "source": "desktop WebGL 1; synthetic 768 triangles; no WeChat runtime",
+  "results": [
+    {
+      "width": 390,
+      "theme": "light",
+      "triangleCount": 768,
+      "silhouette": 15655,
+      "rotation": 17468,
+      "reset": 0,
+      "points": 2,
+      "marks": 176,
+      "error": 0,
+      "gl": "WebGL 1.0 (OpenGL ES 2.0 Chromium)"
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "triangleCount": 768,
+      "silhouette": 15655,
+      "rotation": 17468,
+      "reset": 0,
+      "points": 2,
+      "marks": 176,
+      "error": 0,
+      "gl": "WebGL 1.0 (OpenGL ES 2.0 Chromium)"
+    }
+  ]
+}

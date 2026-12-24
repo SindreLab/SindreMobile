@@ -37,13 +37,15 @@ if(benchmarkFile){
 for(const target of ['weapp','h5'])run(process.execPath,[join(app,'cli/index.mjs'),'build',target],app)
 const h5=join(app,'dist/h5'),weapp=join(app,'dist/weapp')
 writeFileSync(join(h5,'part.stl'),Buffer.from(sample.bytes))
+writeFileSync(join(weapp,'part.stl'),Buffer.from(sample.bytes))
 copyFileSync(join(root,'examples/graphics-preview/part-reference.svg'),join(h5,'part-reference.svg'))
 copyFileSync(join(root,'examples/graphics-preview/part-reference.png'),join(weapp,'part-reference.png'))
 assert.ok(statSync(join(weapp,'part-reference.png')).size>100)
 const scripts=readdirSync(weapp,{recursive:true}).filter(s=>String(s).endsWith('.js'))
 const code=scripts.map(s=>readFileSync(join(weapp,s),'utf8')).join('\n')
 assert.doesNotMatch(code,/STLLoader|class WebGLRenderer|three\.module|THREE\.WebGLRenderer/)
-assert.ok(code.includes('三维预览')||code.includes('\\u4e09'),'缺少小程序降级页面')
+assert.ok(code.includes('三维预览')||code.includes('\\u4e09'),'缺少小程序三维预览提示')
+assert.ok(code.includes('drawArrays') && code.includes('getProgramParameter'),'缺少小程序 WebGL 绘制入口')
 assert.ok(existsSync(join(weapp,'pages/index/index.wxml')))
 if(process.env.SINDRE_GRAPHICS_BUILD_ONLY==='1') {console.log('产物:',h5,weapp);process.exit(0)}
 let reqs=0,fail=false
