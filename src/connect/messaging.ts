@@ -1,3 +1,4 @@
+import { attachRoomPort } from './room.ts'
 import { capabilityFailure, type Reason, type Result } from '../platform/capability.ts'
 
 type FileMeta = Readonly<{ name: string; size: number }>
@@ -43,13 +44,14 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
   let closed = false, txBusy = false, localChoice = false, rxBusy = false, seq = 0, lastId = 0
   let rx: { id: string; bytes: Uint8Array<ArrayBuffer>; used: number; name: string; digest: string; verifying: boolean; timer: ReturnType<typeof setTimeout> } | undefined
   let cancelChoice: ((reason:Reason)=>void) | undefined
+  const rooms=new Map<string,(text:string)=>Promise<void>>()
   let pending: { id: string; resolve: (kind: string)=>void; reject: (e: ChatFault)=>void } | undefined
   // 仅限一个对端、一收一发；没有文件系统访问、公开监听或静默重发。
   const frame = (t: string, id: string, extra: Record<string,unknown> = {}) => dc.send(JSON.stringify({ t, id, ...extra }))
   function dropRx() { if(rx)clearTimeout(rx.timer); rx=undefined; rxBusy=false }
   function close() {
     if(closed)return
-    closed=true;dropRx();cancelChoice?.('unavailable');pending?.reject(new ChatFault('unavailable'));pending=undefined
+    closed=true;rooms.clear();dropRx();cancelChoice?.('unavailable');pending?.reject(new ChatFault('unavailable'));pending=undefined
     dc.removeEventListener('message', got);dc.removeEventListener('close', close);dc.removeEventListener('error', close)
     try {disconnect()} finally {try { handlers.onClose?.() } catch { /* 应用回调不阻塞清理 */ }}
   }
@@ -78,12 +80,13 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
       pending.resolve(x.t);return
     }
     const order=Number(x.id.slice(1))
-    if(!['text','file'].includes(x.t)||order!==lastId+1||rxBusy){close();return}
+    if(!['text','room','file'].includes(x.t)||order!==lastId+1||rxBusy){close();return}
     lastId=order;rxBusy=true
-    if(x.t==='text') {
+    if(x.t==='text'||x.t==='room') {
       try {
-        if(!validText(x.text)||!handlers.onText)throw new Error('unsupported')
-        await handlers.onText(x.text)
+        const receive=x.t==='text'?handlers.onText:(typeof x.room==='string'&&x.room.length<=1024?rooms.get(x.room):undefined)
+        if(!validText(x.text)||!receive)throw new Error('unsupported')
+        await receive(x.text)
         if(!closed)frame('done',x.id)
       } catch {if(!closed)frame('reject',x.id)} finally {rxBusy=false}
       return
@@ -125,7 +128,7 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
       try{write()}catch{end(new ChatFault('unavailable'))}
     })
   }
-  return {
+  const peer:NearbyChat = {
     async sendText(text, options={}) {
       if(!validText(text))return capabilityFailure('nearby.sendText','peer','execution_failed','文字须为 1 至 4096 个字符。')
       return send('sendText',options.signal,id=>exchange(id,'done',()=>frame('text',id,{text})))
@@ -163,4 +166,12 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
     },
     close,
   }
+  attachRoomPort(peer,{
+    bind(key,receive){
+      if(closed||rooms.has(key)||rooms.size>=4)return undefined
+      rooms.set(key,receive);return ()=>{if(rooms.get(key)===receive)rooms.delete(key)}
+    },
+    send:(room,text,options)=>send('roomText',options.signal,id=>exchange(id,'done',()=>frame('room',id,{room,text}))),
+  })
+  return peer
 }

@@ -63,6 +63,28 @@ onLeavePage(() => reader.close())
 - 仅接受本服务的数据通道、局域网 host 候选。网络禁用设备直连或宿主拿不到可用候选时返回不可用，而不是尝试外部服务器。关闭/超时不保证对方已回滚已显示的文字或已收下的文件。
 - 没有默认的可信物理身份或持久设备列表。核对码用于双方通过独立可信渠道核对本次会话；显示名字、IP、二维码在不可信渠道转发都不能证明对方是谁。
 
+### 三至八人的局域网群聊
+
+不经过服务器，不把用户文件或消息广播给扫描出的设备。每台设备先和其他成员分别建立已确认的 `nearby.chat`（三人共三条双向连接），然后按同一个房间标识、标题、成员名单加入。用户看到整张名单并同意后才会收发这间房的消息；显示名是本机选定的会话标签，不是网络证明的真实身份。
+
+```ts
+const joined = await nearby.createRoom({
+  id: 'review-42', name: '设计讨论', self: '小陈',
+  members: [{ name: '小吴', peer: wuSession }, { name: '小周', peer: zhouSession }],
+  confirm: roster => showRosterAndAsk(roster.members),
+  onText: ({ from, text }) => showRoomMessage(from, text),
+})
+if (joined.ok) {
+  const sent = await joined.value.sendText('可以看新版了')
+  if (sent.ok) showDelivery(sent.value.state, sent.value.delivered, sent.value.failed)
+  onLeavePage(() => joined.value.close())
+}
+```
+
+其他成员也使用同一 `id/name`，把自己的名字填入 `self`，`members` 只传其他人。只配对但没加入同一名单时，不会把群消息降级为单聊。结果区分全部收到、部分收到、无人收到，并逐人列出；收到表示对端应用处理完成，不是人已读。离开不关闭单聊，已出发的消息不保证撤回。不自动拉人、补发、转发，不提供离线历史或群文件。变更成员请重新确认新名单；每条单聊最多绑定四个房间。
+
+`cd qa/connect && node room-session.mjs` 使用 3 个应用身份、3 对仅回环的真实 WebRTC 会话：各自发言并取得 6 个接收回执；一人退出后明确报告部分送达。这不是三台实体设备，也不是微信原生群聊。
+
 ### 平台与实测边界
 
 | 场景 | 提供 | 尚不能据此声称 |
