@@ -22,6 +22,35 @@ function host(os='android') {
   return {wx,handlers,starts,stops,fire:(event,row)=>{for(const callback of Array.from(handlers[event]))callback(row)}}
 }
 function item(name, type=service){return {serviceName:name,serviceType:type,ip:'192.168.1.23',port:3000}}
+test('公开单例随实际平台及微信宿主初始化、替换而刷新；只取消旧宿主自己的工作',async()=>{
+  const direct=(await import('sindremobile/connect')).nearby
+  const unavailable=platform=>({platform,mode:'unsupported',discover:false,pair:false,manualAddress:false,advertise:false})
+  const discovery={platform:'weapp',mode:'platform_discovery',discover:true,pair:false,manualAddress:false,advertise:false}
+  delete process.env.TARO_ENV;delete globalThis.wx
+  assert.deepEqual(direct.getCapabilities(),unavailable('unknown'))
+  process.env.TARO_ENV='weapp'
+  assert.deepEqual(direct.getCapabilities(),unavailable('weapp'))
+  const old=host()
+  assert.deepEqual(direct.getCapabilities(),discovery);assert.equal(old.starts.length,0)
+  const scanning=direct.scan({windowMs:500,timeoutMs:1000});await tick()
+  assert.equal(old.starts.length,1);old.starts[0].success()
+  const late=[...old.handlers.Found][0]
+  old.fire('Found',item('旧设备'))
+  const unsupported=host('ios')
+  assert.deepEqual(direct.getCapabilities(),unavailable('weapp'))
+  assert.equal((await scanning).reason,'cancelled')
+  assert.equal(old.stops.length,1);assert.equal(old.handlers.Found.size+old.handlers.Lost.size+old.handlers.DiscoveryStop.size,0)
+  assert.equal(unsupported.starts.length+unsupported.stops.length,0)
+  const current=host()
+  assert.deepEqual(direct.getCapabilities(),discovery);assert.equal(current.starts.length,0)
+  const next=direct.scan();await tick();assert.equal(current.starts.length,1);current.starts[0].success()
+  late(item('迟到旧设备'));current.fire('Found',item('新设备'));current.fire('DiscoveryStop')
+  assert.deepEqual((await next).value.peers,[{id:'wx-1-1',label:'新设备',identity:'unverified'}])
+  assert.equal(current.stops.length,0)
+  process.env.TARO_ENV='h5';assert.deepEqual(direct.getCapabilities(),unavailable('h5'))
+  delete process.env.TARO_ENV;delete globalThis.wx
+  assert.deepEqual(direct.getCapabilities(),unavailable('unknown'))
+})
 test('包公开入口在 Android 微信只公布发现，不在初始化/查能力时浏览或隐式配对', async()=>{
   const h=host()
   // 真实应用通常直接使用首次加载时导出的单例；用独立导入模拟该生命周期。

@@ -45,7 +45,7 @@ export function matchMediaPipeAndroidSdk(gradle) {
   return gradle.replace(property,(_m,indent,v)=>indent+'minSdkVersion Math.max(('+v+') as int, 28)')
 }
 
-/** 仅为选装原生 Tasks 的生产宿主补齐官方 Room 反射构造器规则，不关闭 R8。 */
+/** 仅为选装原生 Tasks 的生产宿主补齐官方 Room / Protobuf Lite 反射规则，不关闭 R8。 */
 export function configureMediaPipeAndroidSdk(project) {
   const gradleFile=join(project,'app','build.gradle')
   const rulesFile=join(project,'app','proguard-rules.pro')
@@ -56,8 +56,15 @@ export function configureMediaPipeAndroidSdk(project) {
   const current=readFileSync(rulesFile,'utf8')
   // AndroidX Room 官方修复 e4765e38e：R8 full mode 不再隐式保留无参构造器。
   // WorkManager 的 Room 数据库在 Application 初始化时通过反射创建。
-  const rule='-keep class * extends androidx.room.RoomDatabase { void <init>(); }'
-  const rules=current.includes(rule)?current:current.trimEnd()+'\n\n# AndroidX Room / WorkManager reflective constructors (R8 full mode)\n'+rule+'\n'
+  const room='-keep class * extends androidx.room.RoomDatabase { void <init>(); }'
+  // protobuf 官方 java/lite/proguard.pgcfg：MessageSchema 需要按原名读取生成消息字段。
+  // 只保留 GeneratedMessageLite 的字段，不冻结消息方法或整个 MediaPipe/Protobuf SDK。
+  const proto='-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }'
+  const missing=[
+    ['# AndroidX Room / WorkManager reflective constructors (R8 full mode)',room],
+    ['# Protobuf Java Lite reflective message fields (R8 full mode)',proto],
+  ].filter(([,rule])=>!current.includes(rule))
+  const rules=missing.length?current.trimEnd()+'\n\n'+missing.map(entry=>entry.join('\n')).join('\n\n')+'\n':current
   writeFileSync(gradleFile,next)
   if(rules!==current)writeFileSync(rulesFile,rules)
 }

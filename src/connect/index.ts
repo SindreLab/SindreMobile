@@ -10,6 +10,7 @@ export { configureNativeNearby } from './native-discovery.ts'
 export type { NativeNearbyHost, NearbyAdvertiseOptions, NearbyVisibility } from './native-discovery.ts'
 import { wechatDiscovery, discoveryController, type DiscoverySignal } from './wechat-discovery.ts'
 import { capabilityFailure, type Reason, type Result } from '../platform/capability.ts'
+import { wechat } from '../platform/wechat.ts'
 
 export type NearbyPlatform = 'h5' | 'weapp' | 'android' | 'ios' | 'unknown'
 export type NearbyAdvertisement = { id: string; label: string }
@@ -276,12 +277,19 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
   }
 }
 
-// 宿主先注册适配器或后加载业务代码均可；模块导入本身不请求权限、不创建原生发现对象。
+// 宿主可延迟注册或更新；平台/宿主变化时取消旧会话并重建，不在导入或查询时启动发现。
 let shared: ReturnType<typeof createNearby> | undefined
 let sharedHost: ReturnType<typeof nativeNearbyHost>
+let sharedPlatform: NearbyPlatform | undefined
+let sharedWechat: ReturnType<typeof wechat>['runtime']
 function current() {
-  const host = nativeNearbyHost()
-  if (!shared || host !== sharedHost) { shared?.clear(); sharedHost = host; shared = createNearby() }
+  const host = nativeNearbyHost(), platform = platformOf()
+  const runtime = platform === 'weapp' ? wechat().runtime : undefined
+  if (!shared || host !== sharedHost || platform !== sharedPlatform || runtime !== sharedWechat) {
+    shared?.clear()
+    sharedHost = host; sharedPlatform = platform; sharedWechat = runtime
+    shared = createNearby({ platform })
+  }
   return shared
 }
 /** 业务使用的共享入口。只有用户点击查找或公开服务时才启动系统操作。 */

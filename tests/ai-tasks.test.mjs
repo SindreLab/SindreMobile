@@ -59,7 +59,7 @@ test('optional official Android SDK raises only the ephemeral host minimum', asy
   assert.throws(()=>matchMediaPipeAndroidSdk('minSdk = hostSdk'),/Expo/)
 })
 
-test('optional Android host preserves existing release shrinking and keeps Room generated constructors', async()=>{
+test('optional Android host preserves shrinking and the official Room/Protobuf Lite reflection members', async()=>{
   const {configureMediaPipeAndroidSdk}=await import('../cli/mediapipe.mjs')
   const {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync}=await import('node:fs')
   const {join}=await import('node:path')
@@ -82,11 +82,24 @@ test('optional Android host preserves existing release shrinking and keeps Room 
     assert.ok(keep.includes('-keep class com.example.Existing { *; }'))
     const official='-keep class * extends androidx.room.RoomDatabase { void <init>(); }'
     assert.equal(keep.split(official).length,2)
-    assert.doesNotMatch(keep,/-dontobfuscate|-dontoptimize|-dontshrink/)
+    const proto='-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }'
+    assert.equal(keep.split(proto).length,2)
+    assert.doesNotMatch(keep,/-dontobfuscate|-dontoptimize|-dontshrink|\b-keep class com\.google\.mediapipe/)
+    // Existing Room workaround from a prior host must not prevent adding the field rule,
+    // nor should either rule be duplicated when the generated project is prepared again.
+    writeFileSync(gradle,template)
+    writeFileSync(rules,'# existing\n'+official+'\n')
+    configureMediaPipeAndroidSdk(dir)
+    const updated=readFileSync(rules,'utf8')
+    assert.equal(updated.split(official).length,2)
+    assert.equal(updated.split(proto).length,2)
+    writeFileSync(gradle,template)
+    configureMediaPipeAndroidSdk(dir)
+    assert.equal(readFileSync(rules,'utf8'),updated)
     // A future changed Expo ProGuard path must fail rather than silently dropping the rule.
     writeFileSync(gradle,template.replace('proguard-rules.pro','other.pro'))
     assert.throws(()=>configureMediaPipeAndroidSdk(dir),/未引用/)
-    assert.equal(readFileSync(rules,'utf8'),keep)
+    assert.equal(readFileSync(rules,'utf8'),updated)
   }finally{rmSync(dir,{recursive:true,force:true})}
 })
 
