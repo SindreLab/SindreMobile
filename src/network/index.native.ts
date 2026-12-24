@@ -42,3 +42,8 @@ export const network = {
   },
 }
 export { createClient }
+
+export {websocket,sse,tcp,udp,setStreamHost,createStreams} from './streams.ts'
+export {mqtt,setMQTTConnect} from './mqtt.ts'
+
+export {createNativeSocketHost,createSSEHost} from './sdk-hosts.ts'
