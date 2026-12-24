@@ -6,6 +6,7 @@ import { wechatAudio } from '../src/media/audio/weapp.ts'
 function wxFixture() {
   const log = []; const events = {}, playback = {}; const hide = new Set()
   const manager = {
+    onPause: fn=>events.pause=fn,onResume:fn=>events.resume=fn,pause:()=>log.push('pause'),resume:()=>log.push('resume'),
     onStart: fn => { log.push('bind'); events.start = fn }, onStop: fn => { events.stop = fn },
     onError: fn => { events.error = fn }, onInterruptionBegin: fn => { events.interrupt = fn },
     start: options => { log.push(['record', options]) }, stop: () => log.push('stop'),
@@ -80,4 +81,21 @@ test('浏览器错误类型不泄露设备或地址，权限与取消、未找�
   for(const [name, expected] of Object.entries({NotAllowedError:'permission_denied',NotFoundError:'unavailable',
     AbortError:'cancelled',NotSupportedError:'unsupported',NotReadableError:'unavailable',UnknownError:'execution_failed'}))
     assert.equal(mediaReason({ name, message:'private-device-name' }),expected)
+})
+
+test('微信暂停继续必须等待原生回调，不能从压缩 MP3 虚构相对电平',async()=>{
+  const {audio,events,log}=wxFixture(), pending=audio.record()
+  events.start();let completed=false
+  const pause=audio.pauseRecording().then(r=>{completed=true;return r})
+  await Promise.resolve();assert.equal(completed,false);assert.equal(log.at(-1),'pause')
+  events.pause();assert.equal((await pause).ok,true)
+  const resume=audio.resumeRecording();events.resume();assert.equal((await resume).ok,true)
+  assert.equal(log.at(-1),'resume');assert.equal(audio.getVolumeLevel().reason,'unsupported')
+  audio.stopRecording();events.stop(info());assert.equal((await pending).ok,true)
+})
+test('指定 AbortSignal 只取消自己发起的录音，不能抢占原有会话',async()=>{
+  const {audio,events}=wxFixture(), signal=new AbortController(),other=new AbortController()
+  const pending=audio.record({signal:signal.signal});events.start()
+  assert.equal((await audio.record({signal:other.signal})).reason,'unavailable')
+  other.abort();signal.abort();events.stop(info());assert.equal((await pending).reason,'cancelled')
 })

@@ -1,13 +1,17 @@
 import type Taro from '@tarojs/taro'
-import { HttpError, unwrap } from '../response.ts'
+import { HttpError, unwrap, validOperationKey } from '../response.ts'
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS'
 export type RequestOptions = {
+  /** 仅用于已按此键去重的服务端。同一业务操作（含重试）沿用同一键。 */
+  idempotencyKey?: string
   method?: HttpMethod
   json?: unknown
   headers?: Record<string, string>
   timeout?: number
   signal?: AbortSignal
+  /** 不跟随跳转（支持的 fetch 宿主）；微信需业务使用最终合法域名。 */
+  redirect?: 'error'
   responseType?: 'json' | 'text'
 }
 export type HttpResponse<T> = { status: number; headers: Record<string, string>; data: T | undefined }
@@ -27,30 +31,37 @@ const invalid = () => new HttpRequestError('invalid_input')
 const methods: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 
 /** 两端只接受显式 JSON 写入。正文仅编码一次，小程序与浏览器发送同一串内容。 */
-function prepare(url: string, options: RequestOptions, nativeRead = false) {
+function prepare(url: string, options: RequestOptions, native = false) {
   const { method = 'GET', timeout = 10000, responseType = 'json' } = options
   const host = typeof url === 'string' && /^https:\/\/([^/?#]+)/i.exec(url)?.[1]
   if (!host || host.includes('@') || /[\\\s\u0000-\u001f\u007f]/.test(url) || !methods.includes(method)
-    || (responseType !== 'json' && responseType !== 'text') || !Number.isSafeInteger(timeout) || timeout < 1 || timeout > 2147483647) throw invalid()
-  // 先拒绝原生写入，不读取或序列化用户提供的写入正文。
-  if (nativeRead && !['GET', 'HEAD', 'OPTIONS'].includes(method)) throw new HttpRequestError('unsupported_method')
+    || (options.redirect !== undefined && options.redirect !== 'error') || (responseType !== 'json' && responseType !== 'text') || !Number.isSafeInteger(timeout) || timeout < 1 || timeout > 2147483647) throw invalid()
+  const write = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)
+  const key = options.idempotencyKey
+  if (key !== undefined && (!write || !validOperationKey(key))) throw invalid()
+  // Expo / OkHttp 可能重放写入；只有调用方明确指定服务端幂等契约才能启用，不先读取正文。
+  if (native && write && key === undefined) throw new HttpRequestError('unsupported_method')
   const headers: Record<string, string> = Object.create(null)
   for (const [key, v] of Object.entries(options.headers ?? {})) {
     const k = key.toLowerCase()
     if (!/^[!#$%&'*+.^_|\x60~0-9A-Za-z-]+$/.test(k) || typeof v !== 'string' || /[\r\n\u0000]/.test(v)
       || k === 'cookie' || k === 'set-cookie' || k === 'host' || k === 'content-length' || k === 'referer' || k in headers) throw invalid()
-    if (nativeRead && ['x-http-method', 'x-http-method-override', 'x-method-override'].includes(k)) throw invalid()
+    if (native && ['x-http-method', 'x-http-method-override', 'x-method-override'].includes(k)) throw invalid()
     headers[k] = v
+  }
+  if (key !== undefined) {
+    if ('idempotency-key' in headers) throw invalid()
+    headers['idempotency-key'] = key
   }
   headers.accept ??= responseType === 'text' ? 'text/plain, */*' : 'application/json'
   let body: string | undefined
   if (options.json !== undefined) {
-    if (nativeRead || method === 'GET' || method === 'HEAD') throw invalid()
+    if (method === 'GET' || method === 'HEAD' || (native && method === 'OPTIONS')) throw invalid()
     try { body = JSON.stringify(options.json) } catch { throw invalid() }
     if (body === undefined) throw invalid()
     headers['content-type'] ??= 'application/json'
   }
-  return { method, timeout, responseType, headers, body }
+  return { method, timeout, responseType, headers, body, noRedirect: options.redirect === 'error' }
 }
 type Plan = ReturnType<typeof prepare>
 type Wire = { status: number; headers: Record<string, string>; text: string }
@@ -62,13 +73,13 @@ function normalizeHeaders(entries: Record<string, unknown>) {
   }
   return headers
 }
-function getFetchResponse(url: string, plan: Plan, fetcher: typeof fetch, nativeRead = false) {
+function getFetchResponse(url: string, plan: Plan, fetcher: typeof fetch, native = false) {
   if (typeof fetcher !== 'function' || typeof AbortController === 'undefined') throw new HttpRequestError('unsupported_platform')
   const ctrl = new AbortController()
   const result = fetcher(url, { method: plan.method, headers: plan.headers, body: plan.body, signal: ctrl.signal,
-    credentials: 'omit', referrerPolicy: 'no-referrer', redirect: !nativeRead && ['GET', 'HEAD'].includes(plan.method) ? 'follow' : 'error' })
+    credentials: 'omit', referrerPolicy: 'no-referrer', redirect: !native && !plan.noRedirect && !('authorization' in plan.headers) && ['GET', 'HEAD'].includes(plan.method) ? 'follow' : 'error' })
     .then(async r => {
-      if (nativeRead && r.redirected) throw new HttpRequestError('network')
+      if (native && r.redirected) throw new HttpRequestError('network')
       if (!r.ok) throw new HttpError(r.status)
       const headers: Record<string, string> = Object.create(null)
       r.headers.forEach((v, k) => { headers[k] = v })
@@ -94,7 +105,7 @@ function decode<T>(result: Wire, plan: Plan): HttpResponse<T> {
   try { return { status, headers, data: JSON.parse(text) as T } }
   catch { throw new SyntaxError('响应不是有效的 JSON。') }
 }
-/** 发起恰好一次请求；提交后取消只终止客户端等待，不能回滚服务端已执行的写入。 */
+/** SDK 仅发起一次请求；底层重放由服务端幂等契约处理。提交后取消只终止客户端等待，不能回滚服务端已执行的写入。 */
 export function requestIn<T>(platform: string | undefined, api: Host | undefined, url: string, options: RequestOptions = {},
   fetcher?: typeof fetch): RequestTask<HttpResponse<T>> {
   let cancel = () => {}

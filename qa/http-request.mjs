@@ -43,6 +43,7 @@ try {
         if (req.method === 'HEAD' || req.method === 'OPTIONS') { res.writeHead(req.method === 'HEAD' ? 200 : 204,meta).end(); return }
         if (req.method === 'DELETE') { row = undefined; res.writeHead(204,meta).end(); return }
         if (['POST','PUT','PATCH'].includes(req.method)) {
+          if (req.method === 'POST') assert.equal(req.headers['idempotency-key'],'create-note-01')
           assert.equal(req.headers['x-control'],'sample'); assert.match(req.headers['content-type'],/^application\/json/)
           row = {id:1,...(req.method === 'PATCH' ? row : {}),...JSON.parse(text)}
         }
@@ -66,7 +67,7 @@ try {
   await page.goto(origin,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.testedHttp)
   const values=await page.evaluate(async () => {
     const h=window.testedHttp,u=location.origin+'/fixture/',n=u+'notes',headers={'X-Control':'sample'}
-    const created=await h.post(n,{title:'初稿'},{headers})
+    const created=await h.post(n,{title:'初稿'},{headers,idempotencyKey:'create-note-01'})
     const replaced=await h.request(n,{method:'PUT',json:{title:'修改'},headers})
     const patched=await h.request(n,{method:'PATCH',json:{ok:true},headers})
     const read=await h.get(n),head=await h.request(n,{method:'HEAD'}),opts=await h.request(n,{method:'OPTIONS'})

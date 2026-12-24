@@ -2,9 +2,15 @@ import { useContext, useMemo, useState } from 'react'
 import { StyleSheet, Text, useColorScheme, View } from 'react-native'
 import palette from '../theme/native-tokens.json'
 import { fitPaths, getSvgOutline, previewHeight, type DrawingProps, type ModelProps } from './geometry'
-import { NativeOutlineBackend } from './outline-provider'
+import { NativeOutlineBackend, NativeThreeBackend } from './outline-provider'
 export { NativeGraphicsProvider } from './outline-provider'
-export type { Outline, DrawingProps, ModelProps } from './geometry'
+export { createNativeSTLViewer } from './native-stl-viewer'
+export type { NativeSTLSourceOptions } from './native-stl-viewer'
+export type { Outline, DrawingProps, ModelProps, ModelMeasurement, ModelPoint } from './geometry'
+
+export { ImageAnnotator } from './image-annotator.native'
+export { getImageDistance } from './annotation'
+export type { ImageAnnotatorProps, ImageMark, ImagePoint, PixelSpacing } from './annotation'
 
 const useColors = () => palette[useColorScheme() === 'dark' ? 'dark' : 'light']
 
@@ -43,8 +49,10 @@ export function LineDrawing({ paths, label = '二维轮廓', height: requested }
   </View>
 }
 
-/** 原生三维渲染未验收，不下载模型，不加依赖，不拿图像冒充 3D。 */
-export function ThreeViewer(_props: ModelProps) {
+/** 未注册三维后端时不下载文件，注册后使用宿主选择的渲染组件。 */
+export function ThreeViewer(props: ModelProps) {
+  const Backend = useContext(NativeThreeBackend)
+  if (Backend) return <Backend {...props} />
   return <GraphicStatus message="原生三维预览暂未开放，可切回二维轮廓。" />
 }
 
@@ -53,3 +61,15 @@ const styles = StyleSheet.create({
   status: { width: '100%', borderRadius: 10, padding: 14 },
   text: { fontSize: 14, lineHeight: 21 },
 })
+export { editImage, composeImage } from './image-processing'
+export type { PixelImage, ImageLayer, PixelEdit } from './image-processing'
+export { chartLines } from './chart'
+export { editTriangleMesh } from './mesh-edit'
+export type { TriangleMesh, MeshEdit } from './mesh-edit'
+export { editSTL } from './edit-stl'
+export type { STLEdit } from './portable-stl'
+export { getGraphicsCapabilities } from './capabilities.native'
+export type { GraphicsSupport, GraphicsCapabilities } from './geometry'
+
+export {imageTools,setImageEditor} from './image-tools'
+export {qrcode} from './qrcode'

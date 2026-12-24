@@ -7,26 +7,26 @@ export interface ModelAsset {
   license: string
   size: number
   sha256: string
-  load: (signal: AbortSignal) => Promise<Uint8Array>
+  load: (signal: AbortSignal, onProgress?: (loaded:number,total:number)=>void) => Promise<Uint8Array>
 }
 export interface ClassHead {
   headIndex: number
   headName: string
   categories: { index: number; score: number; categoryName: string; displayName: string }[]
 }
-export interface Classifier<Input> {
-  classify(image: Input): ClassHead[] | Promise<ClassHead[]>
+export interface Classifier<Input, Output = ClassHead[]> {
+  classify(image: Input): Output | Promise<Output>
   close(): void | Promise<void>
 }
-export interface VisionBackend<Input> {
+export interface VisionBackend<Input, Output = ClassHead[]> {
   name: string
   /** 返回 false 表示平台不支持；缺少宿主配置时可返回可操作的提示。 */
   available(): boolean | { reason: 'unavailable' | 'permission_denied'; message: string }
-  open(bytes: Uint8Array, signal: AbortSignal): Promise<Classifier<Input>>
+  open(bytes: Uint8Array, signal: AbortSignal): Promise<Classifier<Input, Output>>
 }
 export type ModelState = 'idle' | 'loading' | 'ready' | 'failed'
-type Slot<I> = { abort: AbortController; ready: Promise<Classifier<I>>; tail: Promise<void> }
-type Entry<I> = { asset: ModelAsset; state: ModelState; slot?: Slot<I> }
+type Slot<I,O> = { abort: AbortController; ready: Promise<Classifier<I,O>>; tail: Promise<void> }
+type Entry<I,O> = { asset: ModelAsset; state: ModelState; slot?: Slot<I,O> }
 class Failure extends Error {
   reason: Reason
   constructor(reason: Reason, publicMessage: string) { super(publicMessage); this.reason = reason }
@@ -42,19 +42,21 @@ async function sha256(bytes: Uint8Array) {
 }
 
 /** 在应用组合层创建一次，可注入原生后端。没有后端就明确降级，绝不自动改用云服务。 */
-export function createAI<Input = unknown>(options: {
-  backend?: VisionBackend<Input>
+export function createAI<Input = unknown, Output = ClassHead[]>(options: {
+  /** 诊断名称只允许调用方指定业务能力名，不包含用户输入。 */
+  capability?: string
+  backend?: VisionBackend<Input,Output>
   models?: readonly ModelAsset[]
   /** 仅供没有 Web Crypto 的原生宿主注入等价的 SHA-256 实现。 */
   digest?: (bytes: Uint8Array) => Promise<string>
 } = {}) {
   const { backend, digest = sha256 } = options
-  const entries = new Map<string, Entry<Input>>()
+  const entries = new Map<string, Entry<Input,Output>>()
   async function result<T>(op: () => T | Promise<T>): Promise<Result<T>> {
     try { return { ok: true, value: await op() } }
     catch (cause) {
       const known = cause instanceof Failure
-      return capabilityFailure('vision.classify', backend?.name ?? 'UNKNOWN',
+      return capabilityFailure(options.capability ?? 'vision.classify', backend?.name ?? 'UNKNOWN',
         known ? cause.reason : 'execution_failed', known ? cause.message : '本地模型执行失败，请检查模型及运行环境。')
     }
   }
@@ -68,7 +70,7 @@ export function createAI<Input = unknown>(options: {
   }
   for (const asset of options.models ?? []) register(asset)
 
-  function getSlot(id?: string): Slot<Input> {
+  function getSlot(id?: string): Slot<Input,Output> {
     if (!backend) throw new Failure('unsupported', '当前平台未配置可用的本地图像分类后端。')
     const availability = backend.available()
     if (!availability) throw new Failure('unsupported', '当前平台未配置可用的本地图像分类后端。')
@@ -104,7 +106,7 @@ export function createAI<Input = unknown>(options: {
     return slot
   }
 
-  async function release(entry: Entry<Input>) {
+  async function release(entry: Entry<Input,Output>) {
     const slot = entry.slot
     entry.slot = undefined
     entry.state = 'idle'

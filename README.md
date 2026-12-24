@@ -23,7 +23,7 @@
 ## 跨平台承诺（建设目标）
 一次编写，多端生成，体验一致，优雅降级。可选功能不受平台支持时仍可编译，运行时提供统一警告与可用替代方案；不伪造成功，不掩盖真实构建错误。
 
-高频场景优先建设：扫码、Wi-Fi 检测与连接、蓝牙搜索与配对/连接等完整任务封装，详见 [docs/COMMON_APIS.md](docs/COMMON_APIS.md)。P0 验证平台能力，P1 优先交付单行 API 与默认交互。
+高频场景优先建设：扫码、Wi-Fi 检测与连接、蓝牙搜索与配对/连接等完整任务封装，详见 [docs/COMMON_APIS.md](docs/COMMON_APIS.md)。需要倒计时、系统闹钟、日历、通讯录或打开其他应用时，请看[系统服务：用法与平台限制](docs/SYSTEM_SERVICES.md)。P0 验证平台能力，P1 优先交付单行 API 与默认交互。
 
 ## 综合能力定位
 SindreMobile 是跨平台移动应用基础库，覆盖应用框架、视觉组件、文件数据、图像与语音 AI、设备互联、系统服务、辅助自动化及开发发布工具。优先交付精致默认体验和极简调用，专业能力按需求扩展。详细候选能力见 [COMMON_APIS.md](docs/COMMON_APIS.md)。
@@ -39,3 +39,26 @@ SindreMobile 是跨平台移动应用基础库，覆盖应用框架、视觉组�
 通用会员系统作为独立可选能力，提供认证、用户中心、会员权益、支付订阅及产品级组件；服务端负责真实权益和支付校验，遵守平台支付政策，国内可用且不引入无关依赖。详细 API、架构与验收见 [docs/MEMBERSHIP.md](docs/MEMBERSHIP.md)。
 
 通用能力优先于垂直业务：核心库只沉淀可自由组合的基础能力和跨行业业务组件；商城等常见应用通过可编辑源码模板提供，不建立独立 Commerce 大模块，不内置垂直业务规则。模板按需生成，不增加核心运行时依赖。详见 [docs/APP_TEMPLATES.md](docs/APP_TEMPLATES.md)。
+
+- [统一授权与应用内辅助操作](docs/PERMISSIONS_AUTOMATION.md)
+
+- [图形指南：图像标注、测量、图层与 STL](docs/graphics.md)
+
+## 从可编辑模板开始
+
+例如 `node cli/index.mjs create my-map --template map`。参见[模板入口与平台说明](docs/APP_TEMPLATES.md)；生成完整可编辑应用，不会把业务代码引入 SDK 核心。
+
+[应用基础：路由、状态、多语言、日志与错误报告](docs/APP_FOUNDATION.md) · [会员查询与显式支付渠道边界](docs/MEMBERSHIP.md)
+
+## 各模块快速入口
+
+- [主题与基础界面](docs/UI.md)
+- [文件、数据库与流通信](docs/FILE_DATA_STREAMS.md) / [断点续传和同步](docs/SYNC_RESUME_STREAM.md)
+- [图片和通用二维码](docs/IMAGE_TOOLS.md)
+- [录音、播放](docs/MEDIA_CONTROLS.md) / [媒体编辑](docs/MEDIA_EDITING.md) / [实时相机](docs/MEDIA_LIVE.md)
+- [端侧及选配 AI](docs/AI_TASKS.md) / [OCR、服务网关和降噪](docs/AI_OPTIONAL_TASKS.md)
+- [设备互联](docs/CONNECT.md) / [近距聊天](docs/NEARBY_CHAT.md)
+
+本次合包后的实现与生产发布验收分开记录，实体设备及真实服务不以模拟替代。
+
+[原始文档逐项功能及集中验收清单](docs/INTEGRATION_STATUS.md)。

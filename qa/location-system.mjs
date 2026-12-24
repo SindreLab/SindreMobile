@@ -116,8 +116,29 @@ function native() {
       const i=sources.findIndex(p=>p===file||p.endsWith('/'+file));assert.ok(i>=0,file+' missing')
       assert.equal(map.sourcesContent[i],file===pagePath?pageSource:readFileSync(join(root,file),'utf8'))
     }
-    assert.equal(sources.filter(s=>s.includes('/@tarojs/')||/\/node_modules\/expo-(location|clipboard|sharing)\//.test(s)).length,0)
-    console.log(JSON.stringify({platform,hermesBytes:statSync(join(dir,path)).size,optionalModulesBundled:0,bundledEntrypoints:true,deviceVerified:false}))
+    // Keep unconfigured native capabilities and Taro out of the native bundle.
+    const unexpected=sources.filter(s=>/(?:^|\/)@tarojs\//.test(s)||/(?:^|\/)node_modules\/expo-(location|sharing)\//.test(s))
+    assert.deepEqual(unexpected,[], 'Unexpected unconfigured native dependencies: '+JSON.stringify(unexpected))
+
+    // The default LAN host intentionally binds only user-initiated Clipboard.get/set.
+    // Verify the actual bundled template, not only its package manifest or a count.
+    const defaultEntry=readFileSync(join(root,'templates/expo/index.js'),'utf8')
+    const hostIndex=sources.findIndex((s,i)=>(s==='index.js'||s.endsWith('/index.js'))&&map.sourcesContent[i]===defaultEntry)
+    assert.ok(hostIndex>=0,'Bundled default native host missing')
+    assert.match(map.sourcesContent[hostIndex],/setNativeActionHosts\s*\(\{\s*clipboard\s*:\s*\{/)
+    assert.match(map.sourcesContent[hostIndex],/setStringAsync\s*:\s*text\s*=>\s*require\(['"]expo-clipboard['"]\)\.setStringAsync\(text\)/)
+    assert.match(map.sourcesContent[hostIndex],/getStringAsync\s*:\s*\(\)\s*=>\s*require\(['"]expo-clipboard['"]\)\.getStringAsync\(\)/)
+    const clipboardPackage=JSON.parse(readFileSync(join(host,'node_modules','expo-clipboard','package.json'),'utf8'))
+    assert.equal(clipboardPackage.version,'58.0.4','Review the native Clipboard import closure before changing its version.')
+    const clipboardSources=sources.map(s=>s.match(/(?:^|\/)node_modules\/expo-clipboard\/(.+)$/)?.[1]).filter(Boolean)
+    // expo-clipboard@58.0.4 native entry: Clipboard -> types, ExpoClipboard, utils/options,
+    // ClipboardPasteButton -> ExpoClipboardPasteButton. Accept JS or original TS source-map names,
+    // not the Web implementation or an arbitrary number of dependency paths.
+    const clipboardModules=clipboardSources.map(s=>s.replace(/^(build|src)\//,'').replace(/\.(js|jsx|ts|tsx)$/,'')).sort()
+    const expectedClipboardModules=['Clipboard','Clipboard.types','ClipboardPasteButton','ExpoClipboard','ExpoClipboardPasteButton','utils/options'].sort()
+    console.log(JSON.stringify({platform,unconfiguredOptionalModules:unexpected,configuredClipboardVersion:clipboardPackage.version,configuredClipboardSources:clipboardSources}))
+    assert.deepEqual(clipboardModules,expectedClipboardModules,'Unexpected Clipboard native module closure')
+    console.log(JSON.stringify({platform,hermesBytes:statSync(join(dir,path)).size,optionalModulesBundled:0,configuredClipboardModules:clipboardSources.length,bundledEntrypoints:true,deviceVerified:false}))
   }
 }
 try { if(process.argv.includes('--native')) native();else await web() }

@@ -39,7 +39,7 @@ test('不配置适配器时四个平台均明确不可用，配置读取不发�
   const seen = []
   for (const platform of ['h5','weapp','android','ios']) {
     const client = createNearby({ platform })
-    assert.deepEqual(client.getCapabilities(),{ platform, mode:'unsupported', discover:false, pair:false, manualAddress:false })
+    assert.deepEqual(client.getCapabilities(),{ platform, mode:'unsupported', discover:false, pair:false, manualAddress:false, advertise:false })
     const scan = await client.scan()
     fail(scan,'unsupported')
     fail(await client.pair('unused',{confirm:()=>assert.fail('不得出现假确认框')}),'unsupported')

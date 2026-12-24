@@ -1,5 +1,8 @@
+import {fileActions} from './actions.native.ts'
+export {setZIPCodec} from './operations.ts'
+export type {ArchiveEntry,ZIPCodec} from './operations.ts'
 import { capabilityFailure, type Reason, type Result } from '../../platform/capability.ts'
-import { loadExpoFiles } from './expo-files.ts'
+import { grantFile, loadExpoFiles } from './expo-files.ts'
 import type { MobileFile } from './picker.ts'
 export type { MobileFile } from './picker.ts'
 
@@ -14,7 +17,7 @@ const fail = (reason: Reason) => capabilityFailure<MobileFile>('file.pick', 'RN'
 let picking = false
 
 /** 仅由点击触发系统单选；返回系统授予的临时引用，不上传、不枚举目录。 */
-export const file = {
+export const file = { ...fileActions,
   async pick(): Promise<Result<MobileFile>> {
     if (picking) return fail('unavailable')
     const fs = loadExpoFiles()
@@ -33,7 +36,7 @@ export const file = {
         const size = picked.size
         if (typeof size === 'number' && Number.isSafeInteger(size) && size >= 0) value.size = size
       } catch { /* 仍返回有效引用 */ }
-      return { ok: true, value }
+      return { ok: true, value: grantFile(value, picked) }
     } catch (error) {
       const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
       if (code === 'ERR_PICKER_CANCELLED' || code === 'ERR_FILE_PICKING_CANCELLED') return fail('cancelled')
@@ -44,3 +47,5 @@ export const file = {
     } finally { picking = false }
   },
 }
+
+export {pdf,setPDFViewer} from './pdf.native.ts'

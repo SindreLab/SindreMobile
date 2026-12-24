@@ -1,0 +1,11 @@
+{
+  "name": "sindremobile-peripherals",
+  "private": true,
+  "version": "0.0.0",
+  "description": "SindreMobile optional platform USB, torch and consumer IR drivers",
+  "license": "UNLICENSED",
+  "main": "index.js",
+  "peerDependencies": {
+    "expo": ">=55 <59"
+  }
+}

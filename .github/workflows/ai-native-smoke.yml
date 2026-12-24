@@ -1,0 +1,119 @@
+name: P2 optional native vision Tasks
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/ai-native-smoke.yml'
+      - 'src/ai/**'
+      - 'templates/mediapipe/**'
+      - 'templates/mediapipe-language/**'
+      - 'templates/speech/**'
+      - 'cli/stage-speech.mjs'
+      - 'cli/mediapipe.mjs'
+      - 'qa/ai/*smoke*.mjs'
+      - 'tests/ai-native.test.mjs'
+      - 'tests/ai-tracker-camera.test.mjs'
+      - 'tests/ai-public.test.mjs'
+      - 'tests/ai-extras.test.mjs'
+      - 'src/index.ts'
+permissions:
+  contents: read
+concurrency:
+  group: p2-native-ai-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  infer:
+    if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ios
+            runner: macos-26
+          - platform: android
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 55
+    env:
+      SINDRE_ANDROID_ABIS: x86_64
+      SINDRE_NATIVE_SPEECH: '1'
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Targeted public API tests and official, version-pinned synthetic image fixture
+        run: |
+          node --test tests/ai-*.test.mjs
+          bun test tests/ai-*.test.mjs
+          node qa/ai/install-smoke-model.mjs "$RUNNER_TEMP/p2-efficientnet.tflite"
+          echo "SINDRE_MEDIAPIPE_MODEL=$RUNNER_TEMP/p2-efficientnet.tflite" >> "$GITHUB_ENV"
+          node qa/ai/install-task-fixtures.mjs "$RUNNER_TEMP/sindre-vision-models"
+          echo "SINDRE_MEDIAPIPE_MODELS=$RUNNER_TEMP/sindre-vision-models" >> "$GITHUB_ENV"
+          echo "SINDRE_MEDIAPIPE_LANGUAGE_MODELS=$RUNNER_TEMP/sindre-vision-models" >> "$GITHUB_ENV"
+          if [[ "${{ matrix.platform }}" == "android" ]]; then
+            node qa/ai/native-smoke.mjs templates/expo/index.js "$RUNNER_TEMP/sindre-vision-models" --android-diagnostics
+          else
+            node qa/ai/native-smoke.mjs templates/expo/index.js "$RUNNER_TEMP/sindre-vision-models"
+          fi
+      - name: Android toolchain for existing public build entry
+        if: matrix.platform == 'android'
+        shell: bash
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          set -x
+          test -s "$ANDROID_HOME/licenses/android-sdk-license"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006" "cmake;3.22.1" </dev/null || { test -f "$ANDROID_HOME/ndk/27.1.12297006/source.properties" && test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"; }
+          if [[ ! -r "$ANDROID_HOME/platforms/android-37.0/android.jar" && ! -r "$ANDROID_HOME/platforms/android-37/android.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37' </dev/null
+          fi
+          if [[ ! -d "$ANDROID_HOME/build-tools/37.0.0" ]]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;37.0.0' </dev/null; fi
+          if [[ ! -c /dev/kvm ]]; then echo "::error::This runner has no /dev/kvm emulator device."; exit 1; fi
+          sudo chmod a+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Select repository-tested Xcode
+        if: matrix.platform == 'ios'
+        run: echo 'DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer' >> "$GITHUB_ENV"
+      - name: Compile opt-in binary with public CLI; no signing keys
+        run: bun run build ${{ matrix.platform }}
+      - name: iOS Simulator real CPU inference
+        if: matrix.platform == 'ios'
+        shell: bash
+        run: |
+          set -euo pipefail
+          udid=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("node:fs").readFileSync(0)).devices;const v=Object.entries(d).filter(([k])=>k.includes("SimRuntime.iOS")).sort(([a],[b])=>b.localeCompare(a,undefined,{numeric:true})).flatMap(x=>x[1]).find(x=>x.isAvailable&&x.name.startsWith("iPhone"));if(!v)process.exit(1);process.stdout.write(v.udid)')
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          app=$(node -p '"dist/ios/"+require("./dist/compatibility.json").ios.artifact')
+          id=$(node -p 'require("./dist/compatibility.json").ios.appId')
+          model=$(find "$app" -name efficientnet_lite0_int8.tflite -type f -print -quit)
+          test -n "$model" && test "$(shasum -a 256 "$model" | cut -d " " -f 1)" = bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16
+          xcrun simctl install "$udid" "$app"
+          xcrun simctl launch "$udid" "$id"
+          data=$(xcrun simctl get_app_container "$udid" "$id" data)
+          for i in $(seq 1 90); do
+            m=$(plutil -extract sindreNativeAiSmoke raw -o - "$data/Library/Preferences/$id.plist" 2>/dev/null || true)
+            if [[ "$m" == "AI VERIFIED" ]]; then echo "iOS Simulator: two synthetic, distinct images classified offline on-device; repeat / malformed input / release verified"; exit 0; fi
+            if [[ "$m" == "AI FAILED:"* ]]; then echo "$m"; exit 1; fi
+            sleep 2
+          done
+          echo 'No native JS success marker received'; exit 1
+      - name: Android emulator real CPU inference
+        if: matrix.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: bash qa/ai/android-smoke.sh

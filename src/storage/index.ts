@@ -1,3 +1,6 @@
+import {addBackup} from './backup.ts'
+export {db,createDB} from './database.ts'
+export type {Backup} from './backup.ts'
 import { capabilityFailure, type Result } from '../platform/capability.ts'
 import { createStore, jsonCodec, secretCodec, type NativeStorageHosts } from './core.ts'
 export type { StorageValue, NativeStorageHosts } from './core.ts'
@@ -17,7 +20,7 @@ const inWeChat = () => typeof wx !== 'undefined' && wx !== null &&
 const platform = () => inWeChat() ? 'WEAPP' :
   typeof window !== 'undefined' && typeof document !== 'undefined' ? 'H5' : 'UNKNOWN'
 
-export const storage = createStore('storage', () => ({
+export const storage = addBackup(createStore('storage', () => ({
   platform: platform(),
   open() {
     if (inWeChat()) {
@@ -39,7 +42,7 @@ export const storage = createStore('storage', () => ({
     }
     if (platform() === 'H5') return window.localStorage
   },
-}), jsonCodec)
+}), jsonCodec))
 
 /** 不使用 Web Crypto、localStorage、微信普通缓存或内存来替代原生凭据库。 */
 export const secureStorage = createStore('storage.secure', () => ({ platform: platform(), open: () => undefined }), secretCodec)

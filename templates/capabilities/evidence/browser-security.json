@@ -1,0 +1,16 @@
+{
+  "browser": "158.0.8127.0",
+  "secureLoopbackContext": true,
+  "nonexportableKeyPersistedAcrossReload": true,
+  "concurrentProvision": [
+    "created",
+    "exists"
+  ],
+  "crossAccountDenied": true,
+  "userDeclinedDeletionPreserved": true,
+  "explicitForgetPreventedOpen": true,
+  "renderErrorRecoveredOnRetry": true,
+  "rawFailureTextInReport": false,
+  "externalRequests": 0,
+  "physicalDevices": false
+}

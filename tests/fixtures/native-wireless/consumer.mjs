@@ -93,7 +93,10 @@ AppState.currentState='active'
 connected.add('foreign');fail(await bluetooth.connect('foreign'),'unavailable');fail(await bluetooth.disconnect('foreign'),'unavailable');assert(connected.has('foreign'))
 assert.deepEqual(good(await bluetooth.connect(found[0].id)),{id:found[0].id});assert.equal(opens,1)
 fail(await bluetooth.connect(found[0].id),'unavailable')
-assert.deepEqual(good(await bluetooth.disconnect(found[0].id)),{id:found[0].id});assert.equal(disconnectEvents.size,0);assert(connected.has('foreign'))
+const {checkGatt}=await import('./gatt.mjs')
+const verifyDropped=await checkGatt(driver,found[0].id)
+
+assert.deepEqual(good(await bluetooth.disconnect(found[0].id)),{id:found[0].id});assert.equal(disconnectEvents.size,0);assert(connected.has('foreign'));verifyDropped()
 delay=true;const c=new AbortController();const delayed=bluetooth.connect('fixture-late',{signal:c.signal});await tick();c.abort()
 fail(await delayed,'cancelled');fail(await bluetooth.connect('fixture-late'),'unavailable')
 late();await tick();await tick();assert(!connected.has('fixture-late'));assert.equal(disconnectEvents.size,0)

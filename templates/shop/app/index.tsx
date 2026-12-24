@@ -4,6 +4,7 @@ import { storage } from 'sindremobile/storage'
 import { Cover, MemberCard, Query, Row, Shell, Step, Tabs } from './parts'
 import { count, draftKey, findItem, MAX_QTY, memberSamples, money, pack, search, setQuantity, total, unpack, type Line } from './model'
 import { startAtMember } from './start'
+import { LiveMemberCenter } from './LiveMemberCenter'
 
 type Note = { title: string; tone: 'error' | 'info' }
 const groups = ['全部','笔记本','卡片'] as const
@@ -128,6 +129,7 @@ export default function PaperShop() {
     </>}
     {tab === 2 && <>
       <MemberCard name={member.name} code={member.code}/>
+      <LiveMemberCenter/>
       <Group title="身份预览" variant="list"><Tabs items={['访客示例','会员示例']} index={sample} onChange={i => { setSample(i); setTerms(false) }}/>
         <Entry title={member.title} note={member.note}/></Group>
       <Group title="可见权益" variant="list" action={<Action secondary onPress={() => setTerms(!terms)}>{terms ? '收起说明' : '权益说明'}</Action>}>

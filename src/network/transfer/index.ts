@@ -1,5 +1,7 @@
+import {createResumeDownload,createBlobDownloadStore,type ResumeDownload} from './resume.ts'
 import Taro from '@tarojs/taro'
 import type { MobileFile } from '../../storage/file'
+import { blobSource, tusUpload } from './tus'
 import { webTransfer } from './browser'
 import { wxDownload, wxUpload } from './weapp'
 import { runTransfer, TransferError, type TransferOptions, type TransferTask, type UploadOptions } from './task'
@@ -10,6 +12,12 @@ export type { TransferOptions, TransferProgress, TransferTask, UploadOptions } f
 export function upload(url: string, options: UploadOptions): TransferTask<string> {
   return runTransfer(url, options, (timeout, progress) => {
     if (!options.file?.name || (options.field !== undefined && !options.field.trim())) throw new TransferError('invalid_input')
+    if (options.protocol === 'tus') {
+      if (process.env.TARO_ENV !== 'h5' || typeof fetch !== 'function' || typeof AbortController === 'undefined')
+        throw new TransferError('unsupported')
+      return tusUpload(url,options,blobSource(options.file.blob),globalThis.fetch,progress)
+    }
+    if (options.protocol !== undefined && options.protocol !== 'multipart') throw new TransferError('invalid_input')
     if (process.env.TARO_ENV === 'h5') return webTransfer(url, timeout, progress, options)
     if (process.env.TARO_ENV === 'weapp') return wxUpload(Taro, url, options, timeout, progress)
     throw new TransferError('unsupported')
@@ -17,10 +25,15 @@ export function upload(url: string, options: UploadOptions): TransferTask<string
 }
 
 /** 下载为临时文件引用，不覆盖用户文件。微信返回临时路径，浏览器返回 Blob。 */
-export function download(url: string, options: TransferOptions = {}): TransferTask<MobileFile> {
+function downloadOnce(url: string, options: TransferOptions = {}): TransferTask<MobileFile> {
   return runTransfer<MobileFile>(url, options, (timeout, progress) => {
     if (process.env.TARO_ENV === 'h5') return webTransfer(url, timeout, progress)
     if (process.env.TARO_ENV === 'weapp') return wxDownload(Taro, url, timeout, progress)
     throw new TransferError('unsupported')
   })
 }
+
+export const download=Object.assign(downloadOnce,{resumable:(url:string,config?:{maxBytes?:number})=>createResumeDownload(url,{
+ platform:process.env.TARO_ENV==='h5'?'H5':'WEAPP',fetcher:process.env.TARO_ENV==='h5'&&typeof fetch==='function'?fetch:undefined,
+ createStore:process.env.TARO_ENV==='h5'&&typeof Blob!=='undefined'?async()=>createBlobDownloadStore():undefined},config),resume:(task:ResumeDownload,options?:TransferOptions)=>task.resume(options)})
+export type {ResumeDownload,ResumeSnapshot,ResumeState} from './resume.ts'

@@ -1,12 +1,24 @@
+import {receiveFiles, sendDocument, getLocalDeviceIdentity} from './native-https.ts'
+import { sendText, sendFile, sendFiles, shareClipboard } from './sending.ts'
+import { getContactCard, scanSend, touchSend } from './contact.ts'
+import { createReceiveCache } from './resume.ts'
+import { createChatRoom } from './room.ts'
+import { getSignalCodes, createSignalScanner } from './signal-qr.ts'
+import { chat } from './chat.ts'
+import { advertiseNative, nativeDiscovery, nativeNearbyHost, type NearbyAdvertiseOptions, type NearbyVisibility } from './native-discovery.ts'
+export { configureNativeNearby } from './native-discovery.ts'
+export type { NativeNearbyHost, NearbyAdvertiseOptions, NearbyVisibility } from './native-discovery.ts'
+import { wechatDiscovery, discoveryController, type DiscoverySignal } from './wechat-discovery.ts'
 import { capabilityFailure, type Reason, type Result } from '../platform/capability.ts'
+import { wechat } from '../platform/wechat.ts'
 
 export type NearbyPlatform = 'h5' | 'weapp' | 'android' | 'ios' | 'unknown'
 export type NearbyAdvertisement = { id: string; label: string }
 export type NearbyPeer = Readonly<NearbyAdvertisement & { identity: 'unverified' }>
 export type NearbyTarget = Readonly<{ kind: 'peer'; peer: NearbyPeer } | { kind: 'address'; address: string }>
-export type NearbyDriverMode = 'simulation' | 'trusted_transport'
+export type NearbyDriverMode = 'simulation' | 'trusted_transport' | 'platform_discovery'
 type Scope = { signal: AbortSignal }
-type DiscoveryScope = Scope & { service: '_sindremobile._tcp.'; maxPeers: number }
+type DiscoveryScope = Scope & { service: '_sindremobile._tcp.'; maxPeers: number; windowMs: number }
 type PairScope = Scope & { requestId: string; target: NearbyTarget }
 export type NearbyPairReply = {
   requestId: string
@@ -22,6 +34,8 @@ export type NearbyDriver = {
   pair?(scope: PairScope): Promise<Result<NearbyPairReply>>
 }
 export type NearbyWait = { signal?: AbortSignal; timeoutMs?: number }
+/** 设备发现的取样时长；timeoutMs 是包含宿主启动的总等待上限。 */
+export type NearbyScanOptions = NearbyWait & { windowMs?: number }
 export type NearbyPairOptions = NearbyWait & {
   /** 消费页面必须从用户真实操作取得同意；没有默认同意。 */
   confirm: (target: NearbyTarget, signal: AbortSignal) => boolean | Promise<boolean>
@@ -44,6 +58,8 @@ const messages: Record<Reason, string> = {
   cancelled: '已取消等待，尚未确认新的配对。',
 }
 function platformOf(): NearbyPlatform {
+  const h = nativeNearbyHost()
+  if (h) return h.platform
   try {
     const value = process.env.TARO_ENV
     return value === 'h5' || value === 'weapp' ? value : 'unknown'
@@ -90,12 +106,12 @@ function fromDriver<T>(reply: Result<T>): T {
   if (reply?.ok === false && Object.prototype.hasOwnProperty.call(messages, reply.reason)) throw new NearbyIssue(reply.reason)
   throw new NearbyIssue('execution_failed')
 }
-function deadline<T>(wait: NearbyWait, defaultMs: number, run: (signal: AbortSignal) => Promise<T>, publishCancel: (cancel: Stop) => void) {
+function deadline<T, S extends { readonly aborted: boolean }>(wait: NearbyWait, defaultMs: number, run: (signal: S) => Promise<T>,
+  publishCancel: (cancel: Stop) => void, makeController: () => { signal: S; abort(): void }) {
   const ms = wait.timeoutMs ?? defaultMs
   if (!Number.isInteger(ms) || ms <= 0 || ms > 120_000) throw new NearbyIssue('execution_failed','等待时间须在 1 至 120000 毫秒之间。')
   if (wait.signal?.aborted) throw new NearbyIssue('cancelled')
-  if (typeof AbortController !== 'function') throw new NearbyIssue('unsupported', '此适配器需要支持可取消的运行环境。')
-  const controller = new AbortController()
+  const controller = makeController()
   let stop!: Stop
   const aborted = new Promise<never>((_, reject) => {
     stop = issue => {
@@ -116,25 +132,30 @@ function deadline<T>(wait: NearbyWait, defaultMs: number, run: (signal: AbortSig
     wait.signal?.removeEventListener('abort', abort)
   })
 }
-function ensureActive(signal: AbortSignal) {
+function ensureActive(signal: { readonly aborted: boolean }) {
   if (signal.aborted) throw new NearbyIssue('cancelled')
 }
 
-/** 没有默认网络实现、后台发现、固定中继、文件读取或静默配对。 */
+/** 微信 Android 可显式发起服务发现；不启动后台发现、固定中继、文件读取或静默配对。 */
 export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_000 }:
   { platform?: NearbyPlatform; driver?: NearbyDriver; peerTtlMs?: number } = {}) {
   const host = platform === 'h5' || platform === 'weapp' || platform === 'android' || platform === 'ios' ? platform : 'unknown'
+  const systemDiscovery = !driver && host === 'weapp' ? wechatDiscovery() : undefined
+  const nativeHost = nativeNearbyHost()
+  const mdns = !driver && nativeHost?.platform === host && nativeHost.available() ? nativeHost : undefined
+  driver ??= systemDiscovery ?? (mdns ? nativeDiscovery(mdns) : undefined)
   const mode = driver?.mode
-  const acceptedMode = mode === 'simulation' || mode === 'trusted_transport'
+  const acceptedMode = mode === 'simulation' || mode === 'trusted_transport' || mode === 'platform_discovery'
   const activeMode = acceptedMode ? mode : 'unsupported'
   const discover = acceptedMode ? driver?.discover?.bind(driver) : undefined
-  const pair = acceptedMode ? driver?.pair?.bind(driver) : undefined
+  const pair = acceptedMode && mode !== 'platform_discovery' ? driver?.pair?.bind(driver) : undefined
   const prefix = 'nearby-' + ++instance
   const now = () => typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now()
   let sequence = 0, validUntil = 0, active: Stop | undefined, busy = false
   let peers = new Map<string, NearbyPeer>()
+  let advertising: AbortController | undefined
   function fallback() {
-    if (host === 'weapp') return '此版本未接微信局域网适配器，请使用已验证的设备端。'
+    if (host === 'weapp') return '微信端需要相应的系统接口；服务发现本身不支持配对。'
     if (host === 'h5') return '浏览器端没有默认设备发现或配对能力。'
     if (host === 'android' || host === 'ios') return '此原生端尚未接入局域网适配器。'
     return messages.unsupported
@@ -152,7 +173,10 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
     } finally { if (owned) { busy = false; active = undefined } }
   }
   function run<T>(wait: NearbyWait, ms: number, work: (signal: AbortSignal) => Promise<T>) {
-    return deadline(wait, ms, work, cancel => { active = cancel })
+    return deadline(wait, ms, work, cancel => { active = cancel }, () => {
+      if (typeof AbortController !== 'function') throw new NearbyIssue('unsupported', '此适配器需要支持可取消的运行环境。')
+      return new AbortController()
+    })
   }
   async function confirmAndPair(target: NearbyTarget, options?: NearbyPairOptions): Promise<NearbyPair> {
     if (!pair) throw new NearbyIssue('unsupported')
@@ -177,24 +201,55 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
     })
   }
   return {
+    /** 例：const paired = await nearby.chat({ exchange, confirm, onText })；无公网信令。 */
+    receive:receiveFiles, sendDocument, getLocalDeviceIdentity, chat, getSignalCodes, createSignalScanner, createRoom:createChatRoom, createReceiveCache, getContactCard, scanSend, touchSend, sendText, sendFile, sendFiles, shareClipboard,
     /** 例：nearby.getCapabilities()；只读配置，不探测网络。 */
     getCapabilities() {
-      return { platform: host, mode: activeMode, discover: !!discover, pair: !!pair, manualAddress: !!pair }
+      return { platform: host, mode: activeMode, discover: !!discover, pair: !!pair, manualAddress: !!pair, advertise: !!mdns }
     },
     /** 例：await nearby.scan()；只查应用自己的服务类型，不枚举 IP。 */
-    async scan(wait: NearbyWait = {}): Promise<Result<NearbyDiscovery>> {
+    async scan(wait: NearbyScanOptions = {}): Promise<Result<NearbyDiscovery>> {
       return job('scan', async () => {
         if (!discover || !acceptedMode) throw new NearbyIssue('unsupported')
         if (!Number.isInteger(peerTtlMs) || peerTtlMs <= 0 || peerTtlMs > 120_000)
           throw new NearbyIssue('execution_failed', '发现结果的有效时间须在 1 至 120000 毫秒之间。')
-        return run(wait, 5000, async signal => {
-          const rows = fromDriver(await discover({ signal, service, maxPeers }))
+        const defaultWait = mdns ? 35_000 : 5000
+        const timeout = wait.timeoutMs ?? defaultWait
+        const windowMs = wait.windowMs ?? Math.min(2000, Math.max(1, Math.floor(timeout * 0.6)))
+        if (wait.windowMs !== undefined && (!Number.isInteger(windowMs) || windowMs < 1 || windowMs > 25_000 || windowMs >= timeout))
+          throw new NearbyIssue('execution_failed', '发现取样时长须为 1 至 25000 毫秒，且小于总等待时间。')
+        const scope = { service, maxPeers, windowMs }, discoveryMode = mode
+        function publish(result: Result<readonly NearbyAdvertisement[]>, signal: { readonly aborted: boolean }): NearbyDiscovery {
+          const rows = fromDriver(result)
           ensureActive(signal)
           peers = candidates(rows)
           validUntil = now() + peerTtlMs
-          return { mode, peers: Object.freeze([...peers.values()]) }
-        })
+          return { mode: discoveryMode, peers: Object.freeze([...peers.values()]) }
+        }
+        if (systemDiscovery) return deadline(wait, 5000,
+          async (signal: DiscoverySignal) => publish(await systemDiscovery.discover({ ...scope, signal }), signal),
+          cancel => { active = cancel }, discoveryController)
+        return run(wait, defaultWait, async signal => publish(await discover({ ...scope, signal }), signal))
       })
+    },
+    /** 例：await nearby.advertise(port)；仅显式公布正在监听的应用端口，退到后台或到期即撤销。 */
+    async advertise(port: number, options: NearbyAdvertiseOptions = {}): Promise<Result<NearbyVisibility>> {
+      if (!mdns) return capabilityFailure('nearby.advertise', host, 'unsupported', '当前宿主不支持发布本地服务。')
+      if (advertising) return capabilityFailure('nearby.advertise', host, 'unavailable', '本页已有一个可见服务。')
+      const owned = new AbortController(), abort = () => owned.abort()
+      advertising = owned
+      options.signal?.addEventListener('abort', abort, { once: true })
+      if (options.signal?.aborted) abort()
+      const release = () => {
+        options.signal?.removeEventListener('abort', abort)
+        if (advertising === owned) advertising = undefined
+      }
+      try {
+        const result = await advertiseNative(mdns, port, {...options, signal:owned.signal})
+        if (result.ok) void result.value.closed.finally(release)
+        else release()
+        return result
+      } catch { release(); return capabilityFailure('nearby.advertise', host, 'execution_failed', '未能公布本地服务。') }
     },
     /** 例：await nearby.pair(device.id, { confirm: askUser })；只接受当前发现结果中的选中设备。 */
     async pair(id: string, options?: NearbyPairOptions) {
@@ -214,6 +269,7 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
     },
     /** 例：nearby.clear()；撤销当前等待并丢弃发现结果，不建立/恢复配对。 */
     clear() {
+      advertising?.abort()
       peers.clear()
       validUntil = 0
       active?.(new NearbyIssue('cancelled'))
@@ -221,8 +277,48 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
   }
 }
 
-/** 默认无适配器。未接无线驱动时不得冒充可发现或可配对。 */
-export const nearby = createNearby()
+// 宿主可延迟注册或更新；平台/宿主变化时取消旧会话并重建，不在导入或查询时启动发现。
+let shared: ReturnType<typeof createNearby> | undefined
+let sharedHost: ReturnType<typeof nativeNearbyHost>
+let sharedPlatform: NearbyPlatform | undefined
+let sharedWechat: ReturnType<typeof wechat>['runtime']
+function current() {
+  const host = nativeNearbyHost(), platform = platformOf()
+  const runtime = platform === 'weapp' ? wechat().runtime : undefined
+  if (!shared || host !== sharedHost || platform !== sharedPlatform || runtime !== sharedWechat) {
+    shared?.clear()
+    sharedHost = host; sharedPlatform = platform; sharedWechat = runtime
+    shared = createNearby({ platform })
+  }
+  return shared
+}
+/** 业务使用的共享入口。只有用户点击查找或公开服务时才启动系统操作。 */
+export const nearby: ReturnType<typeof createNearby> = {
+  receive:receiveFiles, sendDocument, getLocalDeviceIdentity, chat, getSignalCodes, createSignalScanner, createRoom:createChatRoom, createReceiveCache, getContactCard, scanSend, touchSend, sendText, sendFile, sendFiles, shareClipboard,
+  getCapabilities: () => current().getCapabilities(),
+  scan: (options) => current().scan(options),
+  advertise: (port, options) => current().advertise(port, options),
+  pair: (id, options) => current().pair(id, options),
+  pairAddress: (address, options) => current().pairAddress(address, options),
+  clear: () => current().clear(),
+}
 
 export { createLocalTransfer, localTransfer } from './transfer.ts'
 export type { LocalTransferChannel, LocalTransferFile, LocalTransferOptions, LocalTransferOutcome, LocalTransferPeer } from './transfer.ts'
+
+export { configureNativeChat } from './chat.ts'
+export type { NativeChatRuntime, NearbyChatOptions } from './chat.ts'
+export type { NearbyChat, ChatFile, ChatFileOptions, ChatSendOptions, ChatHandlers } from './messaging.ts'
+
+export type { SignalImage, SignalPages, ScanProgress } from './signal-qr.ts'
+export type { ChatRoom, CreateRoomOptions, RoomDelivery, RoomMember, RoomRoster, RoomText } from './room.ts'
+export type { ReceiveCache } from './resume.ts'
+export type { NearbyContact, ContactCard, ContactPrompt, ScanSendOptions, TouchSendOptions } from './contact.ts'
+export type { FileBatch, BatchDelivery, ClipboardShareOptions, FileSendOptions } from './sending.ts'
+export { createLocalReceiver } from './receiver.ts'
+export type { LocalReceiveOptions, LocalReceiveItem, LocalReceiveReview, LocalReceiveRequest, LocalReceiveResponse, LocalStreamSink, LocalStreamOptions } from './receiver.ts'
+
+export { configureNativeHttps } from './native-https.ts'
+export type { NativeHttpsBridge, LocalReceipt, LocalReceiptOptions } from './native-https.ts'
+
+export type {LocalDeviceContact,LocalDocumentOptions,LocalDocumentDelivery} from './native-send.ts'

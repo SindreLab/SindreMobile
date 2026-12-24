@@ -13,3 +13,34 @@
 .sm-model-retry { min-height:44PX; padding:0 12PX; color:var(--sm-accent); background:transparent; border:1PX solid var(--sm-control-line); border-radius:var(--sm-radius); font:inherit; }
 .sm-model-retry:active { background:var(--sm-tint-press); }
 .sm-model-retry:focus-visible { outline:2PX solid var(--sm-focus); }
+.sm-mark-editor { position:relative; display:block; width:100%; min-width:0; color:var(--sm-ink); }
+.sm-mark-image,.sm-mark-overlay { width:100%; height:var(--sm-mark-height); display:block; border-radius:var(--sm-radius); }
+.sm-mark-image { position:relative; overflow:hidden; background:var(--sm-field); }
+.sm-mark-bitmap { width:100%; height:100%; display:block; object-fit:contain; }
+.sm-mark-overlay { position:absolute; inset:0 0 auto; cursor:crosshair; touch-action:manipulation; }
+.sm-mark-overlay:focus-visible { outline:2PX solid var(--sm-focus); outline-offset:-2PX; }
+.sm-mark-line,.sm-mark-crosshair,.sm-mark-point,.sm-mark-end { pointer-events:none; stroke:#062e58; stroke-width:2; }
+.sm-mark-line,.sm-mark-crosshair { filter:drop-shadow(0 0 1px #fff); }
+.sm-mark-overlay .sm-mark-point { fill:#b4ecff; }
+.sm-mark-overlay .sm-mark-end { fill:#fff; }
+.sm-mark-tools,.sm-mark-readout,.sm-mark-modes,.sm-mark-history,.sm-mark-placeholder { display:flex; align-items:center; }
+.sm-mark-tools,.sm-mark-readout { justify-content:space-between; min-width:0; gap:6PX; }
+.sm-mark-tools { margin-top:8PX; flex-wrap:wrap; }
+.sm-mark-modes { gap:2PX; background:var(--sm-field); padding:2PX; border-radius:var(--sm-radius); }
+.sm-mark-button { min-width:44PX; min-height:44PX; font:inherit; font-size:14PX; color:var(--sm-muted); padding:0 7PX; background:transparent; border:1PX solid transparent; border-radius:7PX; cursor:pointer; transition:transform var(--sm-press),background-color var(--sm-press); }
+.sm-mark-button[aria-pressed="true"] { color:var(--sm-ink); background:var(--sm-paper); border-color:var(--sm-line); font-weight:600; }
+.sm-mark-button:focus-visible { outline:2PX solid var(--sm-focus); outline-offset:-2PX; }
+.sm-mark-button:enabled:active { transform:translateY(1PX); background:var(--sm-tint-press); }
+.sm-mark-button:disabled { opacity:.45; cursor:default; }
+.sm-mark-readout { margin-top:4PX; line-height:1.6; font-size:13PX; color:var(--sm-muted); flex-wrap:wrap; }
+.sm-mark-value { color:var(--sm-ink); font-weight:600; font-variant-numeric:tabular-nums; }
+.sm-mark-placeholder { position:absolute; inset:0; justify-content:center; gap:8PX; color:var(--sm-muted); font-size:14PX; }
+@media (prefers-reduced-motion: reduce) { .sm-mark-button { transition:none; } .sm-mark-button:enabled:active {transform:none;} }
+.sm-mark-native-line,.sm-mark-native-dot { position:absolute; pointer-events:none; }
+.sm-mark-native-line { background:#062e58; }
+.sm-mark-native-dot { box-sizing:border-box; border:2PX solid #062e58; border-radius:50%; background:#eef8ff; }
+.sm-mark-button.sm-mark-selected { color:var(--sm-ink); background:var(--sm-paper); border-color:var(--sm-line); font-weight:600; }
+
+.sm-model-view .sm-model-retry { font-size:14PX; line-height:1.25; font-weight:550; }
+.sm-model-view .sm-mark-tools { align-items:center; flex-wrap:wrap; }
+.sm-model-view .sm-mark-tools .sm-model-status { margin-left:auto; font-variant-numeric:tabular-nums; }

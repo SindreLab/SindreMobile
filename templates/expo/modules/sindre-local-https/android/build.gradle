@@ -1,0 +1,8 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'dev.sindremobile'
+version = '0.1.0'
+android { namespace 'expo.modules.sindrelocal' }
+dependencies { implementation 'org.nanohttpd:nanohttpd:2.3.1' }

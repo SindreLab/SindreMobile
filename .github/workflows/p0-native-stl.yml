@@ -1,0 +1,165 @@
+name: Optional native STL lab
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - src/graphics/index.native.tsx
+      - src/graphics/outline-provider.ts
+      - qa/native-graphics.mjs
+      - qa/fixtures/native-stl/**
+      - .github/workflows/p0-native-stl.yml
+permissions:
+  contents: read
+concurrency:
+  # Preserve the original runtime evidence while the diagnostic revision is under test.
+  group: stl-lab-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  hermes:
+    if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Verify default and optional STL bundles are isolated
+        run: node qa/native-graphics.mjs . bundle dist/stl-bundles stl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-stl-hermes
+          path: dist/stl-bundles/hermes.json
+          retention-days: 7
+  ios-simulator:
+    if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: macos-26
+    timeout-minutes: 42
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set up isolated screenshot analysis
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sm-stl-pixels"
+          "$RUNNER_TEMP/sm-stl-pixels/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: Pillow==12.0.0
+      - name: Build standalone native simulator app with opt-in GL
+        timeout-minutes: 29
+        run: EXPO_PUBLIC_SM_STL_SIM_STEPS=1 node qa/native-graphics.mjs . ios dist/stl-ios stl
+      - name: Render, rotate, reset and drop the optional backend in iPhone Simulator
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          out=dist/stl-ios
+          udid=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("node:fs").readFileSync(0,"utf8")).devices;const t=Object.entries(d).filter(([n])=>n.includes("SimRuntime.iOS")).sort(([a],[b])=>b.localeCompare(a,undefined,{numeric:true})).flatMap(([,v])=>v).find(p=>p.isAvailable&&/^iPhone/.test(p.name));if(!t)process.exit(1);process.stdout.write(t.udid)')
+          state=$(xcrun simctl list devices -j | node -e 'const d=JSON.parse(require("node:fs").readFileSync(0,"utf8")).devices;process.stdout.write(Object.values(d).flat().find(x=>x.udid===process.argv[1])?.state||"")' "$udid")
+          if [ "$state" != Booted ]; then xcrun simctl boot "$udid"; fi
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl ui "$udid" appearance light
+          app=$(node -p 'require("./dist/stl-ios/native.json").artifact')
+          xcrun simctl install "$udid" "$out/$app"
+          pid=$(xcrun simctl launch --terminate-running-process "$udid" dev.sindremobile.stlqa | awk -F': ' 'END{print $2}')
+          test "$pid" -gt 1
+          sleep 12
+          grab() { xcrun simctl io "$udid" screenshot "$out/$1.png"; }
+          advance() {
+            # Use the same in-app state signal validated in #15. No external intents or dialogs.
+            xcrun simctl ui "$udid" appearance dark
+            sleep 3
+            xcrun simctl ui "$udid" appearance light
+            sleep 3
+            grab "$1"
+          }
+          grab initial
+          advance rotated
+          advance reset
+          advance unregistered
+          advance outline
+          kill -0 "$pid"
+          "$RUNNER_TEMP/sm-stl-pixels/bin/python" qa/fixtures/native-stl/pixels.py "$out"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-stl-ios-evidence
+          path: |
+            dist/stl-ios/native.json
+            dist/stl-ios/*.png
+            dist/stl-ios/pixels.json
+          retention-days: 7
+  android-emulator:
+    if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    # An administrator can opt in a disposable, pre-provisioned runner; never change host permissions.
+    runs-on: ${{ vars.SINDRE_STL_ANDROID_RUNNER == 'dedicated' && 'sindremobile-android-kvm-ephemeral' || 'ubuntu-22.04' }}
+    timeout-minutes: 44
+    env:
+      SINDRE_ANDROID_ABIS: x86_64
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set up isolated screenshot analysis
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sm-stl-pixels"
+          "$RUNNER_TEMP/sm-stl-pixels/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: Pillow==12.0.0
+      - name: Verify the known Android toolchain
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          sdk="$ANDROID_HOME"
+          test -r "$sdk/platforms/android-37.0/android.jar" || test -r "$sdk/platforms/android-37/android.jar"
+          test -x "$sdk/build-tools/37.0.0/aapt"
+          test -x "$sdk/cmake/3.22.1/bin/cmake"
+          ndk=27.1.12297006
+          if ! test -x "$sdk/ndk/$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"; then
+            test -s "$sdk/licenses/android-sdk-license"
+            timeout 9m "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" "ndk;$ndk" </dev/null
+          fi
+          grep -Eq '^Pkg\.Revision[[:space:]]*=[[:space:]]*27\.1\.12297006[[:space:]]*$' "$sdk/ndk/$ndk/source.properties"
+      - name: Build APK with Expo GL and the synthetic STL
+        run: EXPO_PUBLIC_SM_STL_ANDROID_STEPS=1 node qa/native-graphics.mjs . android dist/stl-android stl
+      - name: Verify the isolated Android emulator with actual rotate/reset controls
+        timeout-minutes: 14
+        run: bash qa/fixtures/native-stl/android.sh dist/stl-android
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-stl-android-evidence
+          path: |
+            dist/stl-android/native.json
+            dist/stl-android/*.png
+            dist/stl-android/pixels.json
+            dist/stl-android/android-runtime.txt
+            dist/stl-android/android-ui-*.xml
+            dist/stl-android/android-exit-info.txt
+            dist/stl-android/android-app.log
+            dist/stl-android/emulator*.log
+          retention-days: 7

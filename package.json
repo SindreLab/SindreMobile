@@ -9,10 +9,22 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./storage/file": "./src/storage/file/index.ts",
-    "./network/transfer": "./src/network/transfer/index.ts",
-    "./network": "./src/network/index.ts",
-    "./network/http": "./src/network/http/index.ts",
+    "./storage/file": {
+      "react-native": "./src/storage/file/index.native.ts",
+      "default": "./src/storage/file/index.ts"
+    },
+    "./network/transfer": {
+      "react-native": "./src/network/transfer/index.native.ts",
+      "default": "./src/network/transfer/index.ts"
+    },
+    "./network": {
+      "react-native": "./src/network/index.native.ts",
+      "default": "./src/network/index.ts"
+    },
+    "./network/http": {
+      "react-native": "./src/network/http/index.native.ts",
+      "default": "./src/network/http/index.ts"
+    },
     "./hardware/camera": {
       "react-native": "./src/hardware/camera/index.native.ts",
       "default": "./src/hardware/camera/index.ts"
@@ -64,6 +76,148 @@
     "./hardware/camera/expo": {
       "react-native": "./src/hardware/camera/expo.native.tsx",
       "default": "./src/hardware/camera/expo.ts"
+    },
+    "./graphics/image": "./src/graphics/image-tools.ts",
+    "./graphics/image/native": "./src/graphics/image-editor-native.ts",
+    "./graphics/qrcode": "./src/graphics/qrcode.ts",
+    "./media/editor": "./src/media/editor/index.ts",
+    "./media/editor/web": "./src/media/editor/web.ts",
+    "./media/editor/native": "./src/media/editor/native.ts",
+    "./media/live": "./src/media/editor/live.ts",
+    "./sync": "./src/sync/index.ts",
+    "./ai/mediapipe-native": {
+      "react-native": "./src/ai/mediapipe-native.native.ts",
+      "default": "./src/ai/mediapipe-native.ts"
+    },
+    "./ai/vision-web": "./src/ai/vision/web-tasks.ts",
+    "./ai/language-audio-web": "./src/ai/web-language-audio.ts",
+    "./ai/trackers": {
+      "react-native": "./src/ai/vision/trackers.native.tsx",
+      "default": "./src/ai/vision/trackers.tsx"
+    },
+    "./ai/models-web": "./src/ai/models/web-store.ts",
+    "./ai/language-audio-native": {
+      "react-native": "./src/ai/language-audio-native.native.ts",
+      "default": "./src/ai/language-audio-native.ts"
+    },
+    "./ai/speech-native": {
+      "react-native": "./src/ai/speech-native.native.ts",
+      "default": "./src/ai/speech-native.ts"
+    },
+    "./ai/tracker-camera": {
+      "react-native": "./src/ai/vision/expo-preview.native.tsx",
+      "default": "./src/ai/vision/expo-preview.ts"
+    },
+    "./ai/models-native": {
+      "react-native": "./src/ai/models/native-store.native.ts",
+      "default": "./src/ai/models/native-store.ts"
+    },
+    "./ai/optional-hosts": "./src/ai/optional-hosts.ts",
+    "./ai/gateway": "./src/ai/gateway.ts",
+    "./hardware/sensor": {
+      "react-native": "./src/hardware/sensor/index.native.ts",
+      "default": "./src/hardware/sensor/index.ts"
+    },
+    "./hardware/nfc": {
+      "react-native": "./src/hardware/nfc/index.native.ts",
+      "default": "./src/hardware/nfc/index.ts"
+    },
+    "./hardware/biometric": {
+      "react-native": "./src/hardware/biometric/index.native.ts",
+      "default": "./src/hardware/biometric/index.ts"
+    },
+    "./hardware/controls": {
+      "react-native": "./src/hardware/controls/index.native.ts",
+      "default": "./src/hardware/controls/index.ts"
+    },
+    "./hardware/peripherals": {
+      "react-native": "./src/hardware/peripherals/index.native.ts",
+      "default": "./src/hardware/peripherals/index.ts"
+    },
+    "./system/timer": "./src/system/timer/index.ts",
+    "./system/alarm": "./src/system/alarm/index.ts",
+    "./system/background": "./src/system/background/index.ts",
+    "./system/personal": {
+      "react-native": "./src/system/personal/index.native.ts",
+      "default": "./src/system/personal/index.ts"
+    },
+    "./system/apps": {
+      "react-native": "./src/system/apps/index.native.ts",
+      "default": "./src/system/apps/index.ts"
+    },
+    "./system/setup": {
+      "react-native": "./src/system/setup/index.native.ts",
+      "default": "./src/system/setup/index.ts"
+    },
+    "./automation": "./src/automation/index.ts",
+    "./connect/https-host": {
+      "node": "./src/connect/https-host.mjs"
+    },
+    "./storage/draft": "./src/storage/draft.ts",
+    "./app/lock": "./src/app/lock.ts",
+    "./map": {
+      "react-native": "./src/map/index.native.ts",
+      "default": "./src/map/index.ts"
+    },
+    "./membership": {
+      "types": "./src/membership/index.ts",
+      "default": "./src/membership/index.ts"
+    },
+    "./membership/gate": {
+      "types": "./src/membership/gate.tsx",
+      "default": "./src/membership/gate.tsx"
+    },
+    "./state": {
+      "types": "./src/state/index.ts",
+      "default": "./src/state/index.ts"
+    },
+    "./state/react": {
+      "types": "./src/state/react.ts",
+      "default": "./src/state/react.ts"
+    },
+    "./i18n": {
+      "types": "./src/i18n/index.ts",
+      "default": "./src/i18n/index.ts"
+    },
+    "./app": {
+      "types": "./src/app/index.ts",
+      "default": "./src/app/index.ts"
+    },
+    "./app/router": {
+      "types": "./src/app/router.ts",
+      "default": "./src/app/router.ts"
+    },
+    "./app/diagnostics": {
+      "types": "./src/app/diagnostics.ts",
+      "default": "./src/app/diagnostics.ts"
+    },
+    "./security": {
+      "types": "./src/security/index.ts",
+      "default": "./src/security/index.ts"
+    },
+    "./security/vault": {
+      "types": "./src/security/vault.ts",
+      "default": "./src/security/vault.ts"
+    },
+    "./security/browser-vault": {
+      "types": "./src/security/browser-vault.ts",
+      "default": "./src/security/browser-vault.ts"
+    },
+    "./membership/wechat": {
+      "types": "./src/membership/wechat.ts",
+      "default": "./src/membership/wechat.ts"
+    },
+    "./map/data": {
+      "types": "./src/map/data.ts",
+      "default": "./src/map/data.ts"
+    },
+    "./map/server": {
+      "types": "./src/map/server.ts",
+      "default": "./src/map/server.ts"
+    },
+    "./map/fence": {
+      "types": "./src/map/fence.ts",
+      "default": "./src/map/fence.ts"
     }
   },
   "scripts": {
@@ -81,7 +235,8 @@
     "@tarojs/runtime": "4.3.3",
     "@tarojs/shared": "4.3.3",
     "@tarojs/helper": "4.3.3",
-    "@tarojs/react": "4.3.3"
+    "@tarojs/react": "4.3.3",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "@types/react": "18.3.20",
@@ -99,13 +254,18 @@
     "@vitejs/plugin-react": "4.3.4",
     "@babel/preset-react": "7.27.1",
     "@types/three": "0.185.1",
-    "three": "0.185.1"
+    "three": "0.185.1",
+    "mediabunny": "1.66.8"
   },
   "peerDependencies": {
-    "three": "~0.185.1"
+    "three": "~0.185.1",
+    "mediabunny": "~1.66.8"
   },
   "peerDependenciesMeta": {
     "three": {
+      "optional": true
+    },
+    "mediabunny": {
       "optional": true
     }
   }
