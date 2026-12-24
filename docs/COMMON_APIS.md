@@ -45,7 +45,7 @@ permission.request(name)/ensure(name)/getStatus(name)/openSettings(name)/request
 
 ## 本地存储
 
-[普通键值与安全存储](P1_STORAGE.md)：适用于偏好、小型缓存和可选原生凭据库。文件与传输独立。
+[普通键值与安全存储](P1_STORAGE.md)：适用于偏好、小型缓存和可选原生凭据库。[文件、SQLite 绑定、备份及流式网络](FILE_DATA_STREAMS.md) 记录已实现的选配入口及平台边界。
 
 ## 综合能力扩展（候选 API）
 - 应用基础：state.set、router.push、app.onError、logger.info、i18n.setLanguage、theme.set、app.checkUpdate/getCrashReport/openLink/openApp。

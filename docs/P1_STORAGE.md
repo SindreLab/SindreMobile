@@ -1,6 +1,6 @@
 # 本地存储
 
-`storage` 保存界面偏好、小型缓存等非敏感 JSON；`secureStorage` 用于需要原生设备凭据库保护的小文本。两者不互相回退，不提供列举、全清、文件传输或云备份。
+`storage` 保存界面偏好、小型缓存等非敏感 JSON；`secureStorage` 用于需要原生设备凭据库保护的小文本。两者不互相回退，不提供列举、全清、文件传输或云备份。需要显式普通缓存备份、文件内容处理与 SQLite，可查阅[文件数据与流式网络](FILE_DATA_STREAMS.md)。
 
 ```ts
 import { storage, secureStorage } from 'sindremobile/storage'
