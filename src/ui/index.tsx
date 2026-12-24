@@ -1,11 +1,17 @@
-import { useState } from 'react'
+import { useContext,useState } from 'react'
+import { DesignContext } from './design-context'
+import { ThemeProvider } from './controls'
 import { utcDay, type ActionProps, type EntryProps, type GroupProps, type ManualInputProps, type ScreenProps } from './common'
 import { Button, Input, Text, View } from '@tarojs/components'
 import '../theme/tokens.css'
 import './theme.css'
 
 /** 共享页面骨架；标题保持一级，业务可按需提供品牌署名和说明。 */
-export function Screen({ title, caption, brand, children }: ScreenProps) {
+export function Screen(props:ScreenProps) {
+  const theme = useContext(DesignContext)
+  return theme ? <ScreenContent {...props}/> : <ThemeProvider><ScreenContent {...props}/></ThemeProvider>
+}
+function ScreenContent({ title, caption, brand, children }: ScreenProps) {
   const content = <View className="sm-shell">
     {process.env.TARO_ENV === 'h5' ? <h1 className="sm-title">{title}</h1> : <Text className="sm-title">{title}</Text>}
     {caption && <Text className="sm-caption">{caption}</Text>}
@@ -62,3 +68,5 @@ export function ManualInput({ value, onChange, label }: ManualInputProps) {
     <Input className="sm-input" maxlength={256} value={value} ariaLabel={accessibleLabel}
       placeholder="输入编号" onInput={e => onChange(e.detail.value)} /></View>
 }
+
+export * from "./controls"
