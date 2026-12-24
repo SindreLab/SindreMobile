@@ -26,7 +26,7 @@ test('包公开入口在 Android 微信只公布发现，不在初始化/查能�
   const h=host()
   // 真实应用通常直接使用首次加载时导出的单例；用独立导入模拟该生命周期。
   const direct=(await import('sindremobile/connect')).nearby
-  assert.deepEqual(direct.getCapabilities(),{platform:'weapp',mode:'platform_discovery',discover:true,pair:false,manualAddress:false})
+  assert.deepEqual(direct.getCapabilities(),{platform:'weapp',mode:'platform_discovery',discover:true,pair:false,manualAddress:false, advertise:false})
   assert.equal(h.starts.length,0)
   assert.equal((await direct.pair('wx-1-1',{confirm:()=>assert.fail()})).reason,'unsupported')
   assert.equal((await direct.pairAddress('192.168.1.23:3000',{confirm:()=>assert.fail()})).reason,'unsupported')

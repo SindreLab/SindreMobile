@@ -3,9 +3,25 @@
     "name": "SindreMobile 项目手记",
     "slug": "sindremobile-field-notes",
     "version": "0.1.0",
-    "platforms": ["android", "ios"],
+    "platforms": [
+      "android",
+      "ios"
+    ],
     "userInterfaceStyle": "automatic",
-    "android": { "package": "dev.sindremobile.fieldnotes" },
-    "ios": { "bundleIdentifier": "dev.sindremobile.fieldnotes" }
+    "android": {
+      "package": "dev.sindremobile.fieldnotes",
+      "permissions": [
+        "android.permission.ACCESS_LOCAL_NETWORK"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "dev.sindremobile.fieldnotes",
+      "infoPlist": {
+        "NSBonjourServices": [
+          "_sindremobile._tcp"
+        ],
+        "NSLocalNetworkUsageDescription": "在你选择查找或分享时，发现同一局域网的 SindreMobile 设备。"
+      }
+    }
   }
 }
