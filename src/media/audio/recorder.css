@@ -1,0 +1,8 @@
+.sm-recorder-display{background:var(--sm-field);border:1PX solid var(--sm-line);border-radius:var(--sm-radius);padding:16PX;text-align:center;display:flex;flex-direction:column;gap:8PX;color:var(--sm-ink)}
+.sm-recorder-time{font-size:34PX;line-height:1.15;font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:-1PX}
+.sm-recorder-state,.sm-recorder-hint{display:block;color:var(--sm-muted);font-size:12PX;line-height:18PX}
+.sm-recorder-wave{display:flex;align-items:center;justify-content:center;gap:3PX;height:48PX;overflow:hidden}
+.sm-recorder-bar{height:4PX;width:3PX;max-width:2%;flex-shrink:1;border-radius:2PX;background:var(--sm-accent)}
+.sm-recorder-empty{background:var(--sm-control-line)}
+.sm-recorder-actions{display:flex;flex-wrap:wrap;gap:8PX;margin-top:8PX}
+@media(prefers-reduced-motion:no-preference){.sm-recorder-bar{transition:height 90ms linear}}

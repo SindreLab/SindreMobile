@@ -1,5 +1,5 @@
 import type { Reason } from '../../platform/capability.ts'
-import { createAudio, mediaReason, session, type AudioDriver, type Clip } from '../audio/session.ts'
+import { createAudio, fail, relativeDbLevel, mediaReason, session, type AudioDriver, type Clip } from '../audio/session.ts'
 
 type Subscription = { remove(): void }
 export type ExpoMediaAppState = {
@@ -13,7 +13,9 @@ type ExpoRecorder = {
   readonly uri: string | null
   readonly isRecording: boolean
   prepareToRecordAsync(): Promise<void>
-  record(options: { forDuration: number }): void
+  record(options?: { forDuration: number }): void
+  pause?(): void
+  getStatus?(): { durationMillis: number; isRecording:boolean; metering?:number }
   stop(): Promise<void>
   addListener(event: 'recordingStatusUpdate', listener: (status: EndOfRecording) => void): Subscription
   release(): void
@@ -76,6 +78,7 @@ export function createExpoAudio<P extends Preset>(sdk: ExpoAudio<P>, host: ExpoA
       inUse = true
       let native: ExpoRecorder | undefined, status: Subscription | undefined, visibility: Subscription | undefined
       let stopPending: Promise<void> | undefined, watchdog: ReturnType<typeof setTimeout> | undefined
+      let paused = false
       let wasStarted = false, finished = false, modeChanged = false, prompting = false
       let resume: ((foreground: boolean) => void) | undefined
       const result = session<Clip>('audio.record', platform, () => {})
@@ -131,7 +134,7 @@ export function createExpoAudio<P extends Preset>(sdk: ExpoAudio<P>, host: ExpoA
           if (terminal.closed || !active()) { terminal.failure('cancelled'); return }
           const preset = sdk.RecordingPresets.HIGH_QUALITY
           native = new sdk.AudioModule.AudioRecorder({ ...preset, ...(platform === 'IOS' ? preset.ios : preset.android),
-            directory: 'cache', numberOfChannels: 1, isMeteringEnabled: false })
+            directory: 'cache', numberOfChannels: 1, isMeteringEnabled: true })
           status = native.addListener('recordingStatusUpdate', event => {
             if (event.mediaServicesDidReset) { cancel(); return }
             if (!event.isFinished) return
@@ -177,7 +180,30 @@ export function createExpoAudio<P extends Preset>(sdk: ExpoAudio<P>, host: ExpoA
         }
       }
       void run()
-      return { result: result.result, stop: keepAudio, cancel }
+      function transition(action:'pause'|'resume') {
+        const name='audio.'+action
+        if (!wasStarted || !native || terminal.closed || stopPending || !active() || paused !== (action==='resume'))
+          return fail<void>(name,platform,'unavailable')
+        if (!native.pause || !native.getStatus) return fail<void>(name,platform,'unsupported')
+        try {
+          if (action==='pause') native.pause()
+          else native.record()
+          const state=native.getStatus()
+          if (state.isRecording !== (action==='resume')) { cancel();return fail<void>(name,platform,'execution_failed') }
+          paused=action==='pause'
+          clearTimeout(watchdog)
+          if (!paused) watchdog=setTimeout(()=>terminal.failure('execution_failed'), Math.max(0,duration-state.durationMillis)+terminalGraceMs)
+          return {ok:true as const,value:undefined}
+        } catch(e) { cancel();return fail<void>(name,platform,nativeReason(e)) }
+      }
+      return { result: result.result, stop: keepAudio, cancel,pause:()=>transition('pause'),resume:()=>transition('resume'),
+        level() {
+          if (!wasStarted || paused || terminal.closed || !native?.isRecording) return fail<number>('audio.getVolumeLevel',platform,'unavailable')
+          const db=native.getStatus?.().metering
+          if (typeof db!=='number' || !Number.isFinite(db)) return fail<number>('audio.getVolumeLevel',platform,'unsupported')
+          return {ok:true as const,value:relativeDbLevel(db)}
+        },
+      }
     },
     play(uri) {
       if (platform === 'UNKNOWN') return unavailable<void>('audio.play', 'unsupported')

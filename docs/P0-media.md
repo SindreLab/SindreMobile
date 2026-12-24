@@ -39,3 +39,5 @@ async function onListen() {
 **平台：** H5 使用浏览器原生 MediaRecorder、Audio 和视频控制条。录音需要 HTTPS 或 localhost、用户点击和浏览器授权；编码随浏览器，不能把所有文件强行按 MP3 处理。微信小程序接宿主 [RecorderManager](https://developers.weixin.qq.com/miniprogram/dev/api/media/recorder/wx.getRecorderManager.html) 和 [InnerAudioContext](https://developers.weixin.qq.com/miniprogram/dev/api/media/audio/wx.createInnerAudioContext.html)，业务小程序需按自身用途完成录音隐私声明及用户授权。Expo Android/iOS 走独立的按需入口，不使用 Taro 默认导入，见 [Expo 原生配置与验收](EXPO_MEDIA.md)。本切片不录制视频、不打开相机，也不包含编辑、截取或后台录音。
 
 **验证：** `bun install --frozen-lockfile` 后执行 `bun run typecheck`、`node --test tests/media.test.mjs`、`node qa/media-build.mjs h5 weapp`。最后一个命令输出两个实际产物路径。H5 进一步用 `qa/` 的冻结依赖及真实 Chromium 执行 `node qa/media-browser.mjs <H5输出路径> <截屏目录>`。测试只使用浏览器虚拟麦克风，以及仓库内从波形与 440 Hz 音调合成的 [1.5 秒视频](../examples/media/check.mp4)；不读取私人的录音或摄像头。视觉检查会确认标题四个中文字实际渲染为不同字形，而不是缺字方框。相关 CI 可下载浅色和深色的原始截图；只有浏览器任务通过才有对应实测结论。微信生产包编译和微信适配器合成测试，不替代微信开发者工具/手机授权、录放及系统打断实测。
+
+需要暂停、继续、当前电平、可视录音面板和 `video.play()` 的应用，见[统一录音与播放](MEDIA_CONTROLS.md)。

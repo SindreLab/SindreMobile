@@ -1,5 +1,6 @@
 import {createVideoEditor,type Driver} from './common.ts'
 import {wechatMedia, type WeChatMedia} from './weapp.ts'
+import {playVideo,stopVideo} from '../video/playback.ts'
 
 export {createVideoEditor, MediaError} from './common.ts'
 export type {Driver, Edit, Crop, MediaFile, MediaSource, VideoFrame, Quality, Task} from './common.ts'
@@ -11,8 +12,10 @@ export function setMediaEditor(driver:Driver) {
   const binding={driver};bindings.add(binding)
   return () => {bindings.delete(binding)}
 }
-export const video=createVideoEditor(()=>{
+const editor=createVideoEditor(()=>{
   const current=[...bindings].at(-1);if(current)return current.driver
   const wx=(globalThis as {wx?:WeChatMedia}).wx
   return wx ? wechatMedia(wx) : {platform:'unconfigured'}
 })
+
+export const video={...editor,play:playVideo,stopPlayback:stopVideo}
