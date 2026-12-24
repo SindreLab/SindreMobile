@@ -13,12 +13,13 @@ export type Category={index:number;score:number;categoryName:string;displayName:
 export type Landmark={x:number;y:number;z:number;visibility?:number}
 type Hands={landmarks:Landmark[][];worldLandmarks:Landmark[][];handedness:Category[][]}
 type Detections={detections:{categories:Category[];boundingBox:{originX:number;originY:number;width:number;height:number};keypoints:{x:number;y:number}[]}[]}
-export interface NativeResults {
+export interface NativeResultPayloads {
   hand:Hands; gesture:Hands&{gestures:Category[][]}; face:Detections; faceLandmarks:{faceLandmarks:Landmark[][]}
   pose:{landmarks:Landmark[][];worldLandmarks:Landmark[][]};object:Detections
   segment:{width:number;height:number;categories:Uint8Array}
   embed:{embeddings:{headIndex:number;headName:string;floatEmbedding:number[]}[]}
 }
+export type NativeResults={ [K in keyof NativeResultPayloads]: NativeResultPayloads[K]&{imageSize?:{width:number;height:number}} }
 type Frame={bytes:Uint8Array;timestamp:number}
 /** 由应用已获授权的摄像头或媒体源提供帧；不会自动打开或上传。stop 必须能取消迟到的授权/帧。 */
 export interface NativeFrames {

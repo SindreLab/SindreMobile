@@ -60,7 +60,7 @@ class SindreMediaPipeModule : Module() {
     }
     AsyncFunction("visionFrame") { id: String, bytes: ByteArray, ms: Double ->
       require(ms.isFinite() && ms == ms.toLong().toDouble())
-      synchronized(lock) { val handle=requireNotNull(vision[id]); useImage(bytes) { input -> handle.frame(input,ms.toLong()) } }
+      synchronized(lock) { val handle=requireNotNull(vision[id]); useImage(bytes) { input -> handle.frame(input,ms.toLong()) + ("imageSize" to mapOf("width" to input.width, "height" to input.height)) } }
     }
     AsyncFunction("sha256") { bytes: ByteArray ->
       MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

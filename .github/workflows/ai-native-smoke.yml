@@ -12,6 +12,7 @@ on:
       - 'cli/mediapipe.mjs'
       - 'qa/ai/*smoke*.mjs'
       - 'tests/ai-native.test.mjs'
+      - 'tests/ai-tracker-camera.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -47,8 +48,8 @@ jobs:
           bun-version: '1.3.14'
       - name: Targeted public API tests and official, version-pinned synthetic image fixture
         run: |
-          node --test tests/ai-models.test.mjs tests/ai-native.test.mjs tests/ai-tasks.test.mjs
-          bun test tests/ai-models.test.mjs tests/ai-native.test.mjs tests/ai-tasks.test.mjs
+          node --test tests/ai-models.test.mjs tests/ai-native.test.mjs tests/ai-tasks.test.mjs tests/ai-tracker-camera.test.mjs
+          bun test tests/ai-models.test.mjs tests/ai-native.test.mjs tests/ai-tasks.test.mjs tests/ai-tracker-camera.test.mjs
           node qa/ai/install-smoke-model.mjs "$RUNNER_TEMP/p2-efficientnet.tflite"
           echo "SINDRE_MEDIAPIPE_MODEL=$RUNNER_TEMP/p2-efficientnet.tflite" >> "$GITHUB_ENV"
           node qa/ai/install-task-fixtures.mjs "$RUNNER_TEMP/sindre-vision-models"

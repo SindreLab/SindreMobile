@@ -21,7 +21,7 @@ public final class SindreMediaPipeModule: Module {
     lock.lock(); defer { lock.unlock() }; return try work()
   }
   private var vision: [String: VisionHandle] = [:]
-  private func image(_ data: Data) throws -> MPImage {
+  private func image(_ data: Data, dimensions: ((Int, Int) -> Void)? = nil) throws -> MPImage {
     guard !data.isEmpty, data.count <= 16 * 1024 * 1024,
       let source = CGImageSourceCreateWithData(data as CFData, nil),
       let type = CGImageSourceGetType(source), ["public.png", "public.jpeg"].contains(type as String),
@@ -35,6 +35,7 @@ public final class SindreMediaPipeModule: Module {
       kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true]
     guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, scale as CFDictionary)
       else { throw Failure.invalidInput }
+    dimensions?(image.width, image.height)
     return try MPImage(uiImage: UIImage(cgImage: image))
   }
   private func model(_ name: String) throws -> Data {
@@ -54,7 +55,12 @@ public final class SindreMediaPipeModule: Module {
         self.vision[id]=try VisionHandle(kind,data,video,count,conf); return id }
     }
     AsyncFunction("visionFrame") { (id: String, data: Data, ms: Int) throws -> [String: Any] in
-      try self.synchronized { guard let h=self.vision[id] else {throw Failure.unavailable}; return try h.frame(self.image(data),ms) }
+      try self.synchronized {
+        guard let h=self.vision[id] else {throw Failure.unavailable}
+        var size=[String:Int]()
+        let input=try self.image(data) {w,h in size=["width":w,"height":h]}
+        var result=try h.frame(input,ms); result["imageSize"]=size; return result
+      }
     }
     AsyncFunction("sha256") { (data: Data) -> String in
       SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()

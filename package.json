@@ -83,6 +83,14 @@
     "./ai/speech-native": {
       "react-native": "./src/ai/speech-native.native.ts",
       "default": "./src/ai/speech-native.ts"
+    },
+    "./ai/tracker-camera": {
+      "react-native": "./src/ai/vision/expo-preview.native.tsx",
+      "default": "./src/ai/vision/expo-preview.ts"
+    },
+    "./ai/models-native": {
+      "react-native": "./src/ai/models/native-store.native.ts",
+      "default": "./src/ai/models/native-store.ts"
     }
   },
   "scripts": {
