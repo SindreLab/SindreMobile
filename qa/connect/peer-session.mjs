@@ -4,6 +4,7 @@ import {createRequire} from 'node:module'
 import {webcrypto} from 'node:crypto'
 const {nearby,configureNativeChat}=await import(createRequire(new URL('../../package.json',import.meta.url)).resolve('sindremobile/connect'))
 
+const exchangeQR=process.argv.includes('--qr')?async (value,role)=>(await import('./qr-roundtrip.mjs')).qrRoundTrip(nearby,value,role):async value=>value
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done});return {promise,resolve}}
 const bytes=(n,salt)=>Uint8Array.from({length:n},(_,i)=>(i*29+salt)%251)
 const connections=[]
@@ -36,10 +37,10 @@ const receivedA=[],receivedB=[],textsA=[],textsB=[]
 let accepts=true
 const active=[]
 try {
-  const start=nearby.chat({...connectionOptions,timeoutMs:20000,exchange:async value=>{offer.resolve(value);return answer.promise},confirm,
+  const start=nearby.chat({...connectionOptions,timeoutMs:20000,exchange:async value=>{offer.resolve(await exchangeQR(value,'invite'));return answer.promise},confirm,
     onText:t=>textsA.push(t),acceptFile:()=>true,onFile:x=>receivedA.push(x)})
   const incoming=await Promise.race([offer.promise,start.then(x=>{if(!x.ok)throw Error('invite: '+x.reason);return null})])
-  const join=nearby.chat({...connectionOptions,timeoutMs:20000,invite:incoming,exchange:value=>{answer.resolve(value)},confirm,
+  const join=nearby.chat({...connectionOptions,timeoutMs:20000,invite:incoming,exchange:async value=>{answer.resolve(await exchangeQR(value,'reply'))},confirm,
     onText:t=>textsB.push(t),acceptFile:()=>accepts,onFile:x=>receivedB.push(x)})
   const result=await Promise.all([start,join])
   assert.deepEqual(result.map(r=>r.ok?'ok':r.reason),['ok','ok'])

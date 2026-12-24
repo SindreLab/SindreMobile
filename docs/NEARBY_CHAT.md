@@ -29,7 +29,32 @@ await peer.sendFile({ name: selected.name, bytes }, {
 peer.close() // 页面退出：销毁连接、终止等待；不会后台重发
 ```
 
-`exchange` 的值包含一次性局域网信令，可能含本地地址；请当面、安全交换，不记录到日志，不放公共剪贴板/聊天群。二维码若装不下，支持明确选择的文本/文件交换；库不拆分、公开广播或替用户发布邀请。`timeoutMs` 为双方操作总等待时间，默认 120 秒、最长 300 秒；`signal` 可取消配对。
+`exchange` 的值包含一次性局域网信令，可能含本地地址；请当面、安全交换，不记录到日志，不放公共剪贴板/聊天群。可以使用下方离线分页二维码，或者由用户选择的文本交换；库不公开广播或替用户发布邀请。`timeoutMs` 为双方操作总等待时间，默认 120 秒、最长 300 秒；`signal` 可取消配对。
+
+### 当面扫码（不占用云服务）
+
+在 `exchange` 弹层显示邀请码或答复码，用翻页按钮切换，保留文本输入作为替代方案。每页最多 512 字节、四模块白边，不要裁边或反色：
+
+```ts
+const pages = await nearby.getSignalCodes(local, role) // role: 'invite' 或 'reply'
+if (pages.ok) {
+  const page = pages.value.page(1) // 页码 1 … pages.value.total
+  if (page.ok) showSquareImage(page.value.imageUri, page.value.width)
+  onLeavePage(() => pages.value.close())
+}
+const reader = nearby.createSignalScanner('reply') // 接收邀请则用 'invite'
+async function onScanButtonClick() {
+  const part = await reader.scanNext() // 一次点击扫描一页，不循环申请权限
+  if (!part.ok) return showNotice(part.message)
+  showProgress(part.value.received, part.value.total)
+  if (part.value.signal) submitToExchange(part.value.signal) // 扫完仍须核对同一码
+}
+onLeavePage(() => reader.close())
+```
+
+`reader.add(text)` 可以接入已有扫码页，不会打开任意二维码链接。支持倒序和重扫；不同信令、摘要不符、超出 64 页不作为有效邀请。五分钟后或关闭页面需重新生成；没有本机摘要或相机时可以当面交换文本。原生扫描按钮依赖已挂载的 [Expo 相机宿主](CAMERA.md)，手动导入无需相机。此方案是二维码近距离交换，不是 NFC 一碰传或 LocalSend 互操作。
+
+独立图像回读（合成数据）：在测试 Python 环境安装 Pillow 和 `zxing-cpp==3.2.2`，按下文准备 `qa/connect`，运行 `node peer-session.mjs --native-host --qr`。程序从 GIF 像素读码，两端分别恢复本地信令后，经正常核对互发文本和文件；不写出信令、图片或用户文件。
 
 ### 收发的实际含义
 

@@ -67,6 +67,12 @@ function description(source:unknown,type:'offer'|'answer') {
   if(!fp)throw bad()
   return { version,compact:doc.code==='hash', rtc:{type,sdp:doc.sdp} as RTCSessionDescriptionInit, fingerprint:fp[1].replaceAll(':','').toUpperCase() }
 }
+/** 校验输入确为本库当面交换的受约束 SDP，不解释为 URL 或命令。 */
+export function inspectChatSignal(source:string,role:'invite'|'reply'){description(source,role==='invite'?'offer':'answer')}
+function currentNative(){
+  try{return nativeRuntime?.available()?nativeRuntime:undefined}catch{return undefined}
+}
+export function chatDigest(){return webDigest()??currentNative()?.sha256}
 function deferred<T>() {
   let resolve!:(value:T)=>void,reject!:(e:unknown)=>void
   const promise=new Promise<T>((a,b)=>{resolve=a;reject=b})
@@ -88,8 +94,7 @@ export async function chat(options:NearbyChatOptions):Promise<Result<NearbyChat>
   }[reason])
   if(!options||typeof options.exchange!=='function'||typeof options.confirm!=='function')return fail('permission_denied')
   if(options.signal?.aborted)return fail('cancelled')
-  let native:NativeChatRuntime|undefined
-  try{if(nativeRuntime?.available())native=nativeRuntime}catch{/* 未链接的原生模块不能阻断浏览器入口。 */}
+  const native=currentNative()
   const open = options.createConnection ?? native?.createConnection ??
     (typeof RTCPeerConnection==='function' ? (config:RTCConfiguration)=>new RTCPeerConnection(config) : undefined)
   const digest = webDigest() ?? native?.sha256
