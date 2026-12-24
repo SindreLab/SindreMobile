@@ -59,6 +59,37 @@ test('optional official Android SDK raises only the ephemeral host minimum', asy
   assert.throws(()=>matchMediaPipeAndroidSdk('minSdk = hostSdk'),/Expo/)
 })
 
+test('optional Android host preserves existing release shrinking and keeps Room generated constructors', async()=>{
+  const {configureMediaPipeAndroidSdk}=await import('../cli/mediapipe.mjs')
+  const {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync}=await import('node:fs')
+  const {join}=await import('node:path')
+  const {tmpdir}=await import('node:os')
+  const dir=mkdtempSync(join(tmpdir(),'sindre-mediapipe-r8-'))
+  const gradle=join(dir,'app','build.gradle'),rules=join(dir,'app','proguard-rules.pro')
+  const template='defaultConfig {\n  minSdkVersion rootProject.ext.minSdkVersion\n}\nrelease {\n  minifyEnabled enableMinifyInReleaseBuilds\n  proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"\n}'
+  try{
+    mkdirSync(join(dir,'app'))
+    writeFileSync(gradle,template)
+    // Missing referenced rules file must not silently produce a broken release.
+    assert.throws(()=>configureMediaPipeAndroidSdk(dir),/ENOENT/)
+    assert.equal(readFileSync(gradle,'utf8'),template)
+    writeFileSync(rules,'# existing host rule\n-keep class com.example.Existing { *; }\n')
+    configureMediaPipeAndroidSdk(dir)
+    const configured=readFileSync(gradle,'utf8'),keep=readFileSync(rules,'utf8')
+    assert.match(configured,/minSdkVersion Math.max.*28/)
+    assert.ok(configured.includes('minifyEnabled enableMinifyInReleaseBuilds'))
+    assert.ok(configured.includes('proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"'))
+    assert.ok(keep.includes('-keep class com.example.Existing { *; }'))
+    const official='-keep class * extends androidx.room.RoomDatabase { void <init>(); }'
+    assert.equal(keep.split(official).length,2)
+    assert.doesNotMatch(keep,/-dontobfuscate|-dontoptimize|-dontshrink/)
+    // A future changed Expo ProGuard path must fail rather than silently dropping the rule.
+    writeFileSync(gradle,template.replace('proguard-rules.pro','other.pro'))
+    assert.throws(()=>configureMediaPipeAndroidSdk(dir),/未引用/)
+    assert.equal(readFileSync(rules,'utf8'),keep)
+  }finally{rmSync(dir,{recursive:true,force:true})}
+})
+
 test('native text/audio: deny invalid values before reading models; verified cache is released',async()=>{
   const {bindNativeLanguageAudio}=await import('../src/ai/native/language-audio.ts')
   let loads=0,opens=0,closes=0;let ok=false

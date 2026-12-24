@@ -85,3 +85,14 @@
 - [第二轮视觉与本地媒体](https://github.com/SindreLab/SindreMobile/actions/runs/51496976795/job/159146118496) 全门槛成功，[修订原图及实际指标](https://github.com/SindreLab/SindreMobile/actions/runs/51496976795/artifacts/17732212022) 已实际复核：390×844 对话居中/保留边缘安全间距，按压矩阵0.978809/下沉1.05957px，按钮48px；另深色320×740、内部手势和 reduced-motion。共享 UI 样例之外的产品审美、实体App视觉仍独立验收。
 - 包含六项集中修复的合包本地 Bun1.3.14 原命令全量再次通过454/454、73文件、15.82s，未改变运行器、未移除断言。正式结果取新固定提交。
 - [第二轮 P2 Android](https://github.com/SindreLab/SindreMobile/actions/runs/51496976892/job/159146288915) 已真实构建 opt-in APK、启动 Android emulator（03:15:06 UTC），旧验收03:19:17报 No native JS success marker received，未得到真实模型输出或诊断。后续修订保留原成功门槛，明确完整 JS verify 标记及失败进程/崩溃信息；不把启动应用当作端到端推理成功。
+
+### 第三次集中验收（候选 f4ce2c1f）
+
+- [P0 正式日志](https://github.com/SindreLab/SindreMobile/actions/runs/51499584891/job/159154650807) 根严格类型、Node 454/454、Bun 454/454、LocalSend 8/8、H5/微信构建及真实 H5 nearby 消费、两个 werift0.29.4 WebRTC 对端双方向131089/65553字节完整传输均通过；末尾独立 Chromium 聊天 QA 的裸 TS 模块动态加载失败。原固定15文件路由遗漏新增 native-send.ts、graphics/qrcode.ts 及 QR npm 依赖。修复采用已锁定 Vite esbuild 真实构建源闭包、不外部化模块，保持真实双Chromium上下文全部原断言，附加零外部请求/页面错误。云端多context实际起屏遇系统限制，独立本地未能完成双端，仍取下一正式验收。
+- [Foreground location/system](https://github.com/SindreLab/SindreMobile/actions/runs/51499584805/job/159154650836) 第三轮正式成功；Android 2,163,676 / iOS 2,154,276 bytes Hermes；真实 source map 具名六个 Clipboard58.0.4 模块，未配置的 Taro、Location、Sharing 均0。
+- [STL 原生消费者](https://github.com/SindreLab/SindreMobile/actions/runs/51499584815/job/159154650968) 第三轮官方型验证/Hermes成功。未选配 SVG/GL 时 Android/iOS 2,036,232 / 2,027,384 bytes，选配后3,094,700 / 3,085,380 bytes，明确选择SVG15.16.0、GL58.0.4。原生实体机和专用KVM仍分别验收。
+- [第三轮视觉、Apple与JVM真实合同](https://github.com/SindreLab/SindreMobile/actions/runs/51499584895) 三-job全成功，不再次修改已过 TLS。根用户体验/真实设备、实际外部服务仍不以模拟冒充。
+- 修复后单context真实 Chromium 实际完成公开 nearby 模块加载、chat 入口/RTCPeerConnection存在、getContactCard 动态 QR 生成148px data:image/gif，浏览器 ESM 432,830 bytes、100源输入、无外部 imports、0外部HTTP/0页异常。双context互传仍取真实正式runner，未把单context模块自检冒充双向实测。
+- 同一 Chromium158 对旧 QA 实际复现 404 的两条路由为 /connect/native-send.ts、/graphics/qrcode.ts，报同一动态 import 失败；新QA两个真实独立context均成功导入并进入 paired()；本云机 NETLINK/mDNS 不可用后被 SIGKILL，正向双端断言留真实 runner，不算模拟通过。
+- [第三轮 P2 Android 新诊断](https://github.com/SindreLab/SindreMobile/actions/runs/51499584877/job/159154657334) 真实 opt-in APK 构建/模拟器启动，但实际进程启动期崩溃（03:29:57 UTC Main/AndroidRuntime）：androidx.startup.InitializationProvider → WorkManagerInitializer → Room WorkDatabase 实例创建失败，R8 堆栈；未执行模型算法。按实际官方依赖保持规则修正，不能通过关闭全部混淆、跳过初始化或提高超时伪装成功。
+- 按 [AndroidX Room 官方修复 e4765e38](https://android.googlesource.com/platform/frameworks/support/+/e4765e38e27a3f4d86188b996df97a52403dff46%5E!/) 已只在明确选装原生AI的生成Android宿主加入官方RoomDatabase无参构造器保留规则，未禁用R8缩减/混淆或WorkManager启动，无依赖更改。实际安装的 Expo58.1.4 官方模板确认 release 配置引用 app/proguard-rules.pro；Node/Bun1.3.14 定向各10/10，保留已有规则、缺少文件/模板不引用规则时明确失败、普通宿主不变。真实新APK启动和推理仍以集中 CI 为准。

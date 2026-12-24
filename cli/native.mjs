@@ -1,4 +1,4 @@
-import { stageMediaPipe, stageMediaPipeLanguage, matchMediaPipeAndroidSdk } from './mediapipe.mjs'
+import { stageMediaPipe, stageMediaPipeLanguage, configureMediaPipeAndroidSdk } from './mediapipe.mjs'
 import { stageSpeech } from './stage-speech.mjs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -167,7 +167,7 @@ function buildAndroid(host, out, env, { java, sdk, abis }, appId) {
   const gradle = readFileSync(join(project, 'app', 'build.gradle'), 'utf8')
   if (!/release\s*\{\s*(?:\/\/[^\n]*\n\s*)*signingConfig\s+signingConfigs\.debug\b/.test(gradle))
     throw Error('生成的 Android 模板不是当前验收的调试签名配置，不进行商店签名。')
-  if (env.SINDRE_MEDIAPIPE_MODEL || env.SINDRE_MEDIAPIPE_MODELS || env.SINDRE_MEDIAPIPE_LANGUAGE_MODELS || env.SINDRE_SPEECH_MODELS || env.SINDRE_NATIVE_SPEECH==='1') writeFileSync(join(project, 'app', 'build.gradle'), matchMediaPipeAndroidSdk(gradle))
+  if (env.SINDRE_MEDIAPIPE_MODEL || env.SINDRE_MEDIAPIPE_MODELS || env.SINDRE_MEDIAPIPE_LANGUAGE_MODELS || env.SINDRE_SPEECH_MODELS || env.SINDRE_NATIVE_SPEECH==='1') configureMediaPipeAndroidSdk(project)
   appendFileSync(join(project, 'gradle.properties'), '\nandroid.builder.sdkDownload=false\n')
   terminal('Android Gradle 出包', java,
     ['-classpath', join('gradle', 'wrapper', 'gradle-wrapper.jar'), 'org.gradle.wrapper.GradleWrapperMain',

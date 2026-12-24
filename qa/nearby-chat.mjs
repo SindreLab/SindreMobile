@@ -1,30 +1,37 @@
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
-import {readFile} from 'node:fs/promises'
-import {stripTypeScriptTypes} from 'node:module'
+import {fileURLToPath} from 'node:url'
+import {createRequire} from 'node:module'
 import {chromium} from 'playwright-core'
 
 // 两个独立浏览器上下文；仅人工信令交换由测试控制器代劳。库仍走公开入口及浏览器自己的 ICE/DTLS/SCTP。
-const approved=new Map([['/connect/native-https.ts','../src/connect/native-https.ts'],['/connect/receiver.ts','../src/connect/receiver.ts'],['/connect/sending.ts','../src/connect/sending.ts'],['/connect/contact.ts','../src/connect/contact.ts'],['/connect/resume.ts','../src/connect/resume.ts'],['/connect/room.ts','../src/connect/room.ts'],['/connect/signal-qr.ts','../src/connect/signal-qr.ts'],['/connect/native-discovery.ts','../src/connect/native-discovery.ts'],['/connect/index.ts','../src/connect/index.ts'],['/connect/chat.ts','../src/connect/chat.ts'],
-  ['/connect/messaging.ts','../src/connect/messaging.ts'],['/connect/wechat-discovery.ts','../src/connect/wechat-discovery.ts'],
-  ['/connect/transfer.ts','../src/connect/transfer.ts'],['/platform/capability.ts','../src/platform/capability.ts'],
-  ['/platform/wechat.ts','../src/platform/wechat.ts']])
-const modules=new Map(await Promise.all([...approved].map(async([url,src])=>[url,stripTypeScriptTypes(await readFile(new URL(src,import.meta.url),'utf8'),{mode:'strip'})])))
-const html='<meta charset="utf-8"><script type="importmap">{"imports":{"sindremobile/connect":"/connect/index.ts"}}</script>'
+// 复用锁定的 Vite 所带 esbuild，真实构建 SDK 浏览器依赖闭包，不手工维护易漏的 TS 路由白名单。
+const {build}=createRequire(import.meta.resolve('vite'))('esbuild')
+const bundle=await build({entryPoints:[fileURLToPath(new URL('../src/connect/index.ts',import.meta.url))],
+  bundle:true,platform:'browser',format:'esm',target:'es2022',write:false,metafile:true,
+  define:{'process.env.TARO_ENV':'"h5"'}})
+assert.equal(bundle.outputFiles.length,1)
+assert.ok(Object.values(bundle.metafile.outputs).every(out=>out.imports.length===0),'浏览器配对包不应有未解析或外部模块')
+const source=bundle.outputFiles[0].contents
+const html='<meta charset="utf-8"><script type="importmap">{"imports":{"sindremobile/connect":"/connect/index.mjs"}}</script>'
 const s=createServer((req,res)=>{
   if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html'}).end(html);return}
-  const data=modules.get(req.url)
-  if(!data){res.writeHead(404).end();return}
-  res.writeHead(200,{'Content-Type':'text/javascript'}).end(data)
+  if(req.url==='/connect/index.mjs'){res.writeHead(200,{'Content-Type':'text/javascript'}).end(source);return}
+  res.writeHead(404).end()
 })
 s.listen(0,'127.0.0.1');await once(s,'listening')
 let browser
 try {
   browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,headless:true,args:['--allow-loopback-in-peer-connection']})
-  const pages=await Promise.all([0,1].map(async()=>{const c=await browser.newContext();const p=await c.newPage()
-    await p.goto('http://127.0.0.1:'+s.address().port)
-    await p.evaluate(async()=>{window.lib=(await import('sindremobile/connect')).nearby});return p}))
+  const origin='http://127.0.0.1:'+s.address().port, external=[], errors=[]
+  const pages=[]
+  for(let i=0;i<2;i++){const c=await browser.newContext();const p=await c.newPage()
+    p.on('request',r=>{if(new URL(r.url()).origin!==origin)external.push(r.url())})
+    p.on('pageerror',e=>errors.push(e.message))
+    await p.goto(origin)
+    await p.evaluate(async()=>{window.lib=(await import('sindremobile/connect')).nearby});pages.push(p)
+  }
   const [a,b]=pages
   async function start(page,invite,accept=true){
     await page.evaluate(({invite,accept})=>{
@@ -84,4 +91,6 @@ try {
   assert.equal(rejected[1],'permission_denied');assert.notEqual(rejected[0],'connected')
   console.log('H5 Chromium：两个独立上下文真实数据通道；核对码双端相同，双向文字回执，98311 / 65537 字节双向逐字节相等，本端取消/对端拒收/关闭/拒绝配对通过。不是实体机局域网。')
   }
+  assert.deepEqual(errors,[],'双端浏览器不应出现未处理脚本异常')
+  assert.deepEqual(external,[],'浏览器互联不应请求外部服务')
 }finally{await browser?.close();s.closeAllConnections();await new Promise(resolve=>s.close(resolve))}

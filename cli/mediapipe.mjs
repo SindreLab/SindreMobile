@@ -45,6 +45,23 @@ export function matchMediaPipeAndroidSdk(gradle) {
   return gradle.replace(property,(_m,indent,v)=>indent+'minSdkVersion Math.max(('+v+') as int, 28)')
 }
 
+/** 仅为选装原生 Tasks 的生产宿主补齐官方 Room 反射构造器规则，不关闭 R8。 */
+export function configureMediaPipeAndroidSdk(project) {
+  const gradleFile=join(project,'app','build.gradle')
+  const rulesFile=join(project,'app','proguard-rules.pro')
+  const gradle=readFileSync(gradleFile,'utf8')
+  const next=matchMediaPipeAndroidSdk(gradle)
+  if(!/\bproguardFiles[^\r\n]*['"]proguard-rules\.pro['"]/.test(gradle))
+    throw Error('选装 MediaPipe 的宿主未引用 app/proguard-rules.pro；请检查 Expo 模板。')
+  const current=readFileSync(rulesFile,'utf8')
+  // AndroidX Room 官方修复 e4765e38e：R8 full mode 不再隐式保留无参构造器。
+  // WorkManager 的 Room 数据库在 Application 初始化时通过反射创建。
+  const rule='-keep class * extends androidx.room.RoomDatabase { void <init>(); }'
+  const rules=current.includes(rule)?current:current.trimEnd()+'\n\n# AndroidX Room / WorkManager reflective constructors (R8 full mode)\n'+rule+'\n'
+  writeFileSync(gradleFile,next)
+  if(rules!==current)writeFileSync(rulesFile,rules)
+}
+
 /** 文本及音频独立选择；无显式目录时不添加 npm/Gradle/Pod 依赖。 */
 export function stageMediaPipeLanguage(root,host,directory){
   if(!directory)return false
