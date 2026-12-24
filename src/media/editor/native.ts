@@ -12,7 +12,7 @@ type Kit={
 export function nativeMedia(kit:Kit):Driver {
   function file(input:string,path:string) {
     if(!path || path===input)throw new MediaError('execution_failed','原生 SDK 未生成独立文件。')
-    return outputFile(path,()=>kit.deleteGeneratedFile(path))
+    return outputFile(path,async()=>{if(await kit.deleteGeneratedFile(path)===false)throw new MediaError('execution_failed','原生平台未能释放生成的临时文件。')})
   }
   return {platform:'native',
     async edit(src,e,task){

@@ -67,7 +67,8 @@
     },
     "./media/editor": "./src/media/editor/index.ts",
     "./media/editor/web": "./src/media/editor/web.ts",
-    "./media/editor/native": "./src/media/editor/native.ts"
+    "./media/editor/native": "./src/media/editor/native.ts",
+    "./media/live": "./src/media/editor/live.ts"
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",

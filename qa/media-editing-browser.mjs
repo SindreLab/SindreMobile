@@ -8,14 +8,12 @@ import {tmpdir} from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {build} from 'vite'
 import {chromium} from 'playwright-core'
 const root=fileURLToPath(new URL('../',import.meta.url)), dir=await mkdtemp(join(tmpdir(),'sindre-media-edit-'))
-const run=(cmd,args)=>{const p=spawnSync(cmd,args,{encoding:'utf8'});if(p.status!==0)throw new Error(cmd+': '+(p.stderr||p.error));return p.stdout}
+const run=(cmd,args)=>{const p=spawnSync(cmd,args,{encoding:'utf8'});if(p.status!==0)throw new Error(cmd+': '+(p.stderr||p.error||p.signal||p.status));return p.stdout}
 run('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=128x84:rate=12','-t','2','-an','-c:v','libvpx-vp9','-threads','2','-y',join(dir,'source.webm')])
 run('ffmpeg',['-hide_banner','-loglevel','error','-i',join(dir,'source.webm'),'-i',join(root,'examples/media/check.mp4'),'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','libopus','-shortest','-y',join(dir,'with-audio.webm')])
-await build({root,configFile:false,logLevel:'warn',build:{target:'es2022',outDir:dir,emptyOutDir:false,minify:false,
-  lib:{entry:join(root,'src/media/editor/web.ts'),formats:['es'],fileName:()=> 'editor.js'}}})
+run(process.execPath,[join(root,'qa/media-editor-bundle.mjs'),'web',dir])
 const input=await readFile(join(dir,'source.webm')),hash=createHash('sha256').update(input).digest('hex')
 const server=createServer(async(q,r)=>{if(q.url==='/editor.js')r.writeHead(200,{'content-type':'text/javascript'}).end(await readFile(join(dir,'editor.js')))
   else if(q.url==='/with-audio.webm')r.writeHead(200,{'content-type':'video/webm'}).end(await readFile(join(dir,'with-audio.webm')))
@@ -29,7 +27,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('blob:'))external.push(r.url())})
   await page.goto(base)
   const stats=await page.evaluate(async()=>{
-    const {video}=await import('/editor.js'),inBlob=await (await fetch('/source.webm')).blob()
+    const {video,readWaveform}=await import('/editor.js'),inBlob=await (await fetch('/source.webm')).blob()
     const ok=r=>{if(!r.ok)throw new Error(r.reason+': '+r.message);return r.value}
     const frame=ok(await video.frame(inBlob,500));const png=await createImageBitmap(frame.file.blob)
     const frameSize=[png.width,png.height];png.close();await frame.file.release()
@@ -44,10 +42,12 @@ try{
       const result=ok(await task());more[k]=result.blob.size;if(k==='trim')trimmedBytes=Array.from(new Uint8Array(await result.blob.arrayBuffer()));await result.release()
     }
     const av=await(await fetch('/with-audio.webm')).blob()
+    const bars=ok(await readWaveform(await av.arrayBuffer(),{bins:64}))
+    if(bars.rms.length!==64||Math.max(...bars.rms)<.01)throw new Error('原音轨波形未正确解析')
     const aud=ok(await video.crop(av,{x:0,y:0,width:64,height:48})),mut=ok(await video.edit(av,{mute:true}))
     const avBytes=Array.from(new Uint8Array(await aud.blob.arrayBuffer())),muted=Array.from(new Uint8Array(await mut.blob.arrayBuffer()))
     await Promise.all([aud.release(),mut.release()])
-    return {original,clip,avBytes,muted,trimmedBytes,frameSize,bounds,limit,abort,more,p,mime:out.blob.type}
+    return {original,clip,avBytes,muted,trimmedBytes,decodedBars:bars.rms.length,frameSize,bounds,limit,abort,more,p,mime:out.blob.type}
   })
   const bytes=Buffer.from(stats.clip);await writeFile(join(dir,'edited.webm'),bytes)
   const {clip,original,avBytes,muted,trimmedBytes,...plain}=stats
@@ -70,5 +70,5 @@ try{
   assert.ok(Math.abs(Number(probe.format.duration)-1)<0.1);assert.deepEqual(errors,[]);assert.deepEqual(external,[])
   assert.ok(Object.values(plain.more).every(n=>n>100));assert.ok(plain.p.every((v,i)=>i===0||v>=plain.p[i-1]))
   console.log(JSON.stringify({browser:browser.version(),sourceBytes:input.length,sourceSha256:hash,exportedBytes:bytes.length,width:64,height:48,
-    durationSec:Number(probe.format.duration),frameSize:plain.frameSize,individualExports:plain.more,clipMime:plain.mime,networkOutsideLoopback:external.length,pageErrors:errors.length,audioCorrelation:Number(corr.toFixed(4)),trimDuration,sourceAudioPreserved:true,muteRemovesTrack:true}))
+    durationSec:Number(probe.format.duration),frameSize:plain.frameSize,individualExports:plain.more,clipMime:plain.mime,networkOutsideLoopback:external.length,pageErrors:errors.length,audioCorrelation:Number(corr.toFixed(4)),trimDuration,decodedWaveformBars:plain.decodedBars,sourceAudioPreserved:true,muteRemovesTrack:true}))
 }finally{await browser?.close();server.closeAllConnections();await new Promise(done=>server.close(done))}

@@ -66,3 +66,11 @@ test('原生取消原生任务并回收迟到输出，绝不删除输入',async(
   const bad=createVideoEditor(()=>nativeMedia({createExport(){return {result:async()=>({outputUri:src})}},deleteGeneratedFile:async()=>assert.fail()}))
   assert.equal((await bad.compress(src)).reason,'execution_failed')
 })
+
+test('嵌套媒体宿主按注册顺序恢复，旧卸载不会删除新绑定',async()=>{
+  const src='wxfile://tmp/a',a=()=>wechatMedia({compressVideo:o=>o.success({tempFilePath:'wxfile://tmp/first'})}),b=()=>wechatMedia({compressVideo:o=>o.success({tempFilePath:'wxfile://tmp/second'})})
+  const first=setMediaEditor(a()),second=setMediaEditor(b())
+  try{assert.equal((await video.compress(src)).value.uri,'wxfile://tmp/second');second();assert.equal((await video.compress(src)).value.uri,'wxfile://tmp/first')
+    const third=setMediaEditor(b());first();assert.equal((await video.compress(src)).value.uri,'wxfile://tmp/second');third()
+  }finally{first();second()}
+})

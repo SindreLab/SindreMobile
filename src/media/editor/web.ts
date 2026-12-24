@@ -1,3 +1,4 @@
+export {waveform, readWaveform} from './waveform.ts'
 import {Input,MP4,QTFF,MATROSKA,WEBM,BlobSource,Output,StreamTarget,Mp4OutputFormat,WebMOutputFormat,Conversion,CanvasSink,
   QUALITY_LOW,QUALITY_MEDIUM,QUALITY_HIGH,type StreamTargetChunk} from 'mediabunny'
 import {check,createVideoEditor,MediaError,outputFile,progress,type Driver,type MediaSource} from './common.ts'

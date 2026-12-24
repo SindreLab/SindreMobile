@@ -49,7 +49,7 @@ const pcmBars = waveform([leftPcm, rightPcm], 120)
 const fileBars = await readWaveform(await localAudioFile.arrayBuffer(), { bins: 120 })
 ```
 
-**证据边界**：`tests/media-editing.test.mjs` 验证参数、取消、源文件保护、临时资源回收、波形和宿主契约；`qa/media-editing-browser.mjs` 用真实 Chromium 的本地编码器和 FFprobe 对照文件尺寸、时间、轨道、裁剪输出。单元替身不是微信或 Android/iOS 真机；三端实机、设备编解码矩阵、长片内存峰值、精确 A/V 同步均留待统一验收。本页不代表完整录制、直播或通话业务已经交付。
+**证据边界**：`tests/media-editing.test.mjs` 验证参数、取消、源文件保护、临时资源回收、波形和宿主契约；`qa/media-editing-browser.mjs` 用真实 Chromium 的本地编码器和 FFprobe 对照文件尺寸、时间、轨道、裁剪输出。单元替身不是微信或 Android/iOS 真机；三端实机、设备编解码矩阵、长片内存峰值、精确 A/V 同步均留待统一验收。本页不代表直播或通话业务已经交付。实时预览、本地取帧和录制见[实时相机](MEDIA_LIVE.md)。
 
 参考：[Mediabunny 的转换方式](https://mediabunny.dev/guide/converting-media-files)、[微信视频压缩](https://developers.weixin.qq.com/miniprogram/dev/api/media/video/wx.compressVideo.html)、[微信用户编辑器](https://developers.weixin.qq.com/miniprogram/dev/api/media/video/wx.openVideoEditor.html)、[微信视频解码器](https://developers.weixin.qq.com/miniprogram/dev/api/media/video-decoder/wx.createVideoDecoder.html)、[原生 Media Kit](https://github.com/SameerAther/react-native-nitro-media-kit)。
 
