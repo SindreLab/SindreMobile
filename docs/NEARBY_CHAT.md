@@ -1,6 +1,6 @@
 # 当面单聊与双向文件
 
-**调用入口：`nearby.chat(...)`。** 两端在同一内网，各自生成一次性邀请/答复，使用应用选定的可信线下渠道交给对方，核对同一个校验码（任一端缺少 Web Crypto 时，两端改为核对完整指纹）后双方都点同意。没有云信令、公共 STUN/TURN、中继或后台接收，不打开摄像头、麦克风；也不把微信发现的名字当作身份。内容走 WebRTC 原生有序数据通道，不是 LocalSend 聊天协议。
+**调用入口：`nearby.chat(...)`。** 两端在同一内网，各自生成一次性邀请/答复，使用应用选定的可信线下渠道交给对方，核对同一个校验码（任一端缺少系统 SHA-256 时，两端改为核对完整指纹）后双方都点同意。没有云信令、公共 STUN/TURN、中继或后台接收，不打开摄像头、麦克风；也不把微信发现的名字当作身份。内容走 WebRTC 原生有序数据通道，不是 LocalSend 聊天协议。
 
 ### 邀请与加入
 
@@ -34,7 +34,7 @@ peer.close() // 页面退出：销毁连接、终止等待；不会后台重发
 ### 收发的实际含义
 
 - 文字最多 4096 字符，收到对端应用的处理确认才报成功，非“已读”。没有接收处理器、用户拒收、断开、等待超时分别返回失败；失败不静默重发。
-- 每端同时最多一发一收。文件一次一个、1 字节至 2 MiB，16 KiB 一片，仅收到上一片回执才继续；双方明确同意并用 Web Crypto 的 SHA-256 检查内容后，接收方处理成功才确认完成。大文件、保存到设备、自动重连/断点续传不属于本版本。
+- 每端同时最多一发一收。文件一次一个、1 字节至 2 MiB，16 KiB 一片，仅收到上一片回执才继续；双方明确同意并用宿主标准 SHA-256（浏览器 Web Crypto，原生 Expo Crypto） 检查内容后，接收方处理成功才确认完成。大文件、保存到设备、自动重连/断点续传不属于本版本。
 - 仅接受本服务的数据通道、局域网 host 候选。网络禁用设备直连或宿主拿不到可用候选时返回不可用，而不是尝试外部服务器。关闭/超时不保证对方已回滚已显示的文字或已收下的文件。
 - 没有默认的可信物理身份或持久设备列表。核对码用于双方通过独立可信渠道核对本次会话；显示名字、IP、二维码在不可信渠道转发都不能证明对方是谁。
 
@@ -43,8 +43,10 @@ peer.close() // 页面退出：销毁连接、终止等待；不会后台重发
 | 场景 | 提供 | 尚不能据此声称 |
 | --- | --- | --- |
 | H5 安全上下文 | 浏览器自带标准 WebRTC / Web Crypto；真实浏览器无内网候选时明确失败 | 不能保证系统网络策略、AP 隔离后仍可直连 |
-| Android / iOS App | 应用可通过 `createConnection` 提供匹配 W3C 接口、执行标准 DTLS 远端指纹校验的原生 WebRTC 宿主；默认不打包原生库 | 未做实体机、Expo Dev Client 或上架包双端验收 |
+| Android / iOS App | 仓库 Expo 模板惰性注册 `react-native-webrtc` 和 `expo-crypto`；Dev Client/原生包重新编译后，业务直接调用同一个 `nearby.chat`。不使用全局补丁，不采集音视频；自建宿主可复用 `configureNativeChat` | 标准 Expo Go 没有这组自定义原生模块；尚未做真机/上架包双端验收 |
 | 微信小程序 | Android 微信可使用[固定服务发现](LAN_PAIRING.md)；没有通用数据通道时明确不支持聊天 | 不把被发现当成已配对、已传文件 |
 | 限回环 QA | 两个独立的标准 WebRTC 端（werift 仅在 QA），双向文字、131089 / 65553 字节文件逐字节一致、拒收无文件 | 不是两个实体设备，也不是 LocalSend 客户端 |
 
-复现：`cd qa/connect && bun install --frozen-lockfile && node peer-session.mjs`。浏览器用例 `node qa/nearby-chat.mjs` 需要可用的 Chromium 和允许生成本地 ICE 候选的测试网络；没有候选时用例失败，不将失败算成通过。仍需使用不同品牌手机，在无互联网的同一无线网实测系统权限、后台、真实设备互发现和最后一跳。
+**配对版本**：新邀请前缀是 `sindre-peer/2`。两端各自明示建立同一条有序、无限重传的已协商通道（id 0）；这避免 Android 入站事件不提供真实子协议时误判、或为了兼容而接受未知通道。如果另一端只认旧邀请，请先更新再发起。浏览器仍可接收满足原检查的 `sindre-peer/1` 邀请。版本、通道和指纹不符均不会进入应用会话。实现依据：[Android 原生库的数据通道实现](https://github.com/react-native-webrtc/react-native-webrtc/blob/155.0.2/android/src/main/java/com/oney/WebRTCModule/PeerConnectionObserver.java)、[Expo Crypto](https://docs.expo.dev/versions/latest/sdk/crypto/)。
+
+复现：`cd qa/connect && bun install --frozen-lockfile && node peer-session.mjs && node peer-session.mjs --native-host`。第二种注入受控宿主（没有全局 Web Crypto）并经两个仅回环的真实 WebRTC 端点，不替代 Android/iPhone 真机互通。浏览器用例 `node qa/nearby-chat.mjs` 需要可用的 Chromium 和允许生成本地 ICE 候选的测试网络；没有候选时用例失败，不将失败算成通过。仍需使用不同品牌手机，在无互联网的同一无线网实测系统权限、后台、真实设备互发现和最后一跳。

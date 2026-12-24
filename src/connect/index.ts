@@ -292,5 +292,6 @@ export const nearby: ReturnType<typeof createNearby> = {
 export { createLocalTransfer, localTransfer } from './transfer.ts'
 export type { LocalTransferChannel, LocalTransferFile, LocalTransferOptions, LocalTransferOutcome, LocalTransferPeer } from './transfer.ts'
 
-export type { NearbyChatOptions } from './chat.ts'
+export { configureNativeChat } from './chat.ts'
+export type { NativeChatRuntime, NearbyChatOptions } from './chat.ts'
 export type { NearbyChat, ChatFileOptions, ChatSendOptions, ChatHandlers } from './messaging.ts'

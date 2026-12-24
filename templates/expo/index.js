@@ -2,7 +2,7 @@ import React from 'react'
 import { registerRootComponent } from 'expo'
 import { AppState, NativeModules, Platform } from 'react-native'
 import Zeroconf from 'react-native-zeroconf'
-import { configureNativeNearby } from 'sindremobile/connect'
+import { configureNativeNearby, configureNativeChat } from 'sindremobile/connect'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import FieldNotes from './examples/field-notes/pages/index/index'
 import sampleFeed from './sample-feed.json'
@@ -16,6 +16,13 @@ if (Platform.OS === 'android' || Platform.OS === 'ios') configureNativeNearby({
   onBackground: stop => { const listener = AppState.addEventListener('change', s => {
     if (s === 'background') stop()
   }); return () => listener.remove() },
+})
+
+// 不使用 registerGlobals 或 getUserMedia：仅建已由两端确认的数据通道；没有 ICE 云服务器。
+if (Platform.OS === 'android' || Platform.OS === 'ios') configureNativeChat({
+  available: () => !!NativeModules.WebRTCModule,
+  createConnection: config => { const { RTCPeerConnection } = require('react-native-webrtc'); return new RTCPeerConnection(config) },
+  sha256: bytes => { const { digest, CryptoDigestAlgorithm } = require('expo-crypto'); return digest(CryptoDigestAlgorithm.SHA256, bytes) },
 })
 
 // 原生与 Taro 继续使用同一个业务页和同一项非敏感配置。

@@ -75,3 +75,22 @@ test('本端确认弹窗可立即取消；未确认不发送 offer，稍后仍�
    assert.equal((await a.sendFile({name:'next.bin',bytes:Uint8Array.of(2)},{confirm:()=>true})).ok,true)
  }finally{a.close();b.close()}
 })
+
+
+test('固定双向通道拒绝错误子协议、错误 id、乱序和有限重传，未发出邀请',async()=>{
+ for(const override of [{protocol:''},{id:1},{negotiated:false},{ordered:false},{maxRetransmits:0},{maxPacketLifeTime:500}]){
+   const pc=new EventTarget(),ch=new EventTarget(); let exchanged=0,closed=0
+   Object.assign(ch,{label:'sindremobile.chat.1',protocol:'sindremobile.chat.1',ordered:true,id:0,negotiated:true,
+     maxRetransmits:null,maxPacketLifeTime:null,close:()=>{closed++}},override)
+   Object.assign(pc,{createDataChannel:(label,options)=>{assert.equal(options.negotiated,true);return ch},close:()=>{}})
+   const result=await nearby.chat({createConnection:()=>pc,exchange:()=>{exchanged++},confirm:()=>true,timeoutMs:150})
+   assert.equal(result.reason,'execution_failed');assert.equal(exchanged,0);assert.equal(closed,1)
+ }
+})
+test('宿主返回截断摘要时不发送文件元数据或内容',async()=>{
+ const ch=new EventTarget();let sends=0,closed=0
+ Object.assign(ch,{readyState:'open',send:()=>{sends++}})
+ const peer=messageSession(ch,'a',{},()=>{closed++},async()=>new ArrayBuffer(16))
+ const sent=await peer.sendFile({name:'a.bin',bytes:Uint8Array.of(42)},{confirm:()=>true})
+ assert.equal(sent.reason,'execution_failed');assert.equal(sends,0);assert.equal(closed,1)
+})

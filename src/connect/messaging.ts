@@ -21,14 +21,25 @@ const limit = 2 * 1024 * 1024, chunk = 16 * 1024
 const safeName = (s: unknown): s is string => typeof s === 'string' && s.length > 0 && s.length <= 160 &&
   s !== '.' && s !== '..' && s.trim() === s && !/[\\/\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(s)
 const validText = (s: unknown): s is string => typeof s === 'string' && s.trim().length > 0 && s.length <= 4096
-const hash = async (data: Uint8Array<ArrayBuffer>) =>
-  Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), n => n.toString(16).padStart(2,'0')).join('')
+/** 仅注入宿主标准 SHA-256 实现。SDK 不实现摘要算法，不修改全局 crypto。 */
+export type ChatDigest = (bytes: Uint8Array<ArrayBuffer>) => Promise<ArrayBuffer>
+export function webDigest(): ChatDigest | undefined {
+  const subtle=globalThis.crypto?.subtle
+  return typeof subtle?.digest === 'function' ? bytes=>subtle.digest('SHA-256',bytes) : undefined
+}
+export async function digestBytes(digest: ChatDigest, bytes: Uint8Array<ArrayBuffer>) {
+  const result=new Uint8Array(await digest(bytes))
+  if(result.byteLength!==32)throw new Error('无效的 SHA-256 摘要')
+  return result
+}
+const hash = async (digest: ChatDigest, data: Uint8Array<ArrayBuffer>) =>
+  Array.from(await digestBytes(digest,data), n => n.toString(16).padStart(2,'0')).join('')
 class ChatFault extends Error { readonly reason: Reason; constructor(reason: Reason){ super(reason);this.reason=reason } }
 const reasons: Record<Reason,string> = { unsupported:'此端未接入对应消息能力。', permission_denied:'本次接收或发送未获确认。',
   unavailable:'连接已断开、超时，或有其他操作正在进行。', execution_failed:'收发未确认完成。', cancelled:'本次传输已取消。' }
 
 /** 仅供已由双方独立确认的有序、可靠通道调用；发现出来的设备不进入这里。 */
-export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: ChatHandlers, disconnect: () => void): NearbyChat {
+export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: ChatHandlers, disconnect: () => void, digest=webDigest()): NearbyChat {
   let closed = false, txBusy = false, localChoice = false, rxBusy = false, seq = 0, lastId = 0
   let rx: { id: string; bytes: Uint8Array<ArrayBuffer>; used: number; name: string; digest: string; verifying: boolean; timer: ReturnType<typeof setTimeout> } | undefined
   let cancelChoice: ((reason:Reason)=>void) | undefined
@@ -51,7 +62,7 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
       if(current.used<current.bytes.length){ frame('next',current.id);return }
       current.verifying=true
       try {
-        if(await hash(current.bytes)!==current.digest || !handlers.onFile)throw new Error('invalid')
+        if(!digest || await hash(digest,current.bytes)!==current.digest || !handlers.onFile)throw new Error('invalid')
         if(closed||rx!==current)return
         await handlers.onFile(Object.freeze({name:current.name,bytes:current.bytes}))
         if(!closed&&rx===current)frame('done',current.id)
@@ -79,7 +90,7 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
     }
     try {
       if(!safeName(x.name)||!Number.isSafeInteger(x.size)||x.size<1||x.size>limit||typeof x.hash!=='string'||
-        !/^[0-9a-f]{64}$/.test(x.hash)||!globalThis.crypto?.subtle||!handlers.acceptFile||!handlers.onFile||
+        !/^[0-9a-f]{64}$/.test(x.hash)||!digest||!handlers.acceptFile||!handlers.onFile||
         await handlers.acceptFile(Object.freeze({name:x.name,size:x.size}))!==true) {
         if(!closed)frame('reject',x.id);rxBusy=false;return
       }
@@ -121,7 +132,7 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
     },
     async sendFile(file,options) {
       const size=file?.bytes?.byteLength??0
-      if(!globalThis.crypto?.subtle)return capabilityFailure('nearby.sendFile','peer','unsupported','本端缺少可用的文件摘要接口。')
+      if(!digest)return capabilityFailure('nearby.sendFile','peer','unsupported','本端缺少可用的文件摘要接口。')
       if(!safeName(file?.name)||!(file?.bytes instanceof Uint8Array)||size<1||size>limit)
         return capabilityFailure('nearby.sendFile','peer','execution_failed','请选择不带路径的 1 字节至 2 MiB 文件。')
       if(closed||txBusy||localChoice)return capabilityFailure('nearby.sendFile','peer','unavailable',reasons.unavailable)
@@ -141,8 +152,8 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
         return capabilityFailure('nearby.sendFile','peer',reason,reasons[reason])}
       finally{clearTimeout(timer);options.signal?.removeEventListener('abort',stop);cancelChoice=undefined;localChoice=false}
       return send('sendFile',options.signal,async(id)=>{
-        const digest=await hash(bytes)
-        await exchange(id,'ready',()=>frame('file',id,{name,size,hash:digest}))
+        const checksum=await hash(digest,bytes)
+        await exchange(id,'ready',()=>frame('file',id,{name,size,hash:checksum}))
         for(let i=0;i<size;i+=chunk){
           const end=Math.min(i+chunk,size)
           await exchange(id,end===size?'done':'next',()=>dc.send(bytes.slice(i,end).buffer))
