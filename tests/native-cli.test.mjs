@@ -68,6 +68,8 @@ test('生成独立 RN 构建目录共享真实业务源码，不复制账号配�
     const page = 'examples/field-notes/pages/index/index.tsx'
     const files = [...EXPO_HOST_FILES.map(f=>'templates/expo/'+f), 'src/theme/tokens.css', 'package.json', page]
     for (const f of files) { const p=join(source,f); mkdirSync(dirname(p),{recursive:true});copyFileSync(join(repo,f),p) }
+    mkdirSync(join(sdk,'modules','example'),{recursive:true})
+    writeFileSync(join(sdk,'modules','example','expo-module.config.json'),'{}')
     mkdirSync(join(sdk,'node_modules','expo'),{recursive:true})
     writeFileSync(join(sdk,'.env'),'EXAMPLE_PRIVATE=sentinel-not-for-artifacts')
     mkdirSync(join(source,'examples','field-notes','node_modules'))
@@ -76,6 +78,7 @@ test('生成独立 RN 构建目录共享真实业务源码，不复制账号配�
     assert.equal(prepareNativeProject(source,dest,env,{install:false}),join(sdk,'node_modules','expo'))
     assert.deepEqual(readFileSync(join(dest,page)),readFileSync(join(repo,page)))
     assert.equal(JSON.parse(readFileSync(join(dest,'sample-feed.json'),'utf8')),'https://example.com/entries')
+    assert.equal(readFileSync(join(dest,'modules','example','expo-module.config.json'),'utf8'),'{}')
     assert.equal(JSON.parse(readFileSync(join(dest,'sindre-exports.json'),'utf8')).sindremobile,'src/index')
     assert.throws(()=>readFileSync(join(dest,'.env')), {code:'ENOENT'})
     assert.throws(()=>readFileSync(join(dest,'examples','field-notes','.env.local')), {code:'ENOENT'})

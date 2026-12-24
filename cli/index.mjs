@@ -68,7 +68,7 @@ function createProject(where) {
   if (existsSync(dest)) throw Error('目录已存在，不会覆盖：' + dest)
   mkdirSync(dest)
   try {
-    for (const file of ['package.json','bun.lock','tsconfig.json','babel.config.js','config','src','cli','examples/field-notes',...starterTests,'.gitignore','project.config.json','docs/P0.md','docs/NATIVE_CLI.md',...EXPO_HOST_FILES.map(name => 'templates/expo/' + name)]) {
+    for (const file of ['package.json','bun.lock','tsconfig.json','babel.config.js','config','src','cli','examples/field-notes',...starterTests,'.gitignore','project.config.json','docs/P0.md','docs/NATIVE_CLI.md','templates/expo/modules',...EXPO_HOST_FILES.map(name => 'templates/expo/' + name)]) {
       mkdirSync(dirname(join(dest,file)), { recursive: true })
       cpSync(join(root, file), join(dest, file), { recursive: true, filter: isStarterSource })
     }

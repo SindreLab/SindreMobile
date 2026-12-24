@@ -1,10 +1,10 @@
 # 局域网文件互传：LocalSend HTTPS 收发与实测边界
 
-这是 [设备互联规划](CONNECT.md) 中的 LocalSend v2.2 HTTP 文件上传子集。库提供通用接收器，另有隔离的 Node HTTPS 宿主，支持受认证的文件流式收发；普通移动/H5 入口不加载 Node 库；均不能据此宣布官方客户端或实体手机验收完成。没有改变既有的[发现与配对契约](LAN_PAIRING.md)。没有通过扫描建立信任、自动接收或静默云中转。可选宿主只打开业务明确选中的源或应用私有临时文件，不枚举用户目录。
+这是 [设备互联规划](CONNECT.md) 中的 LocalSend v2.2 HTTP 文件上传子集。库提供通用接收器、Android 前台收件宿主及隔离的 Node HTTPS 宿主，支持受认证的文件流式收发；普通移动/H5 入口不加载 Node 库；均不能据此宣布官方客户端或实体手机验收完成。没有改变既有的[发现与配对契约](LAN_PAIRING.md)。没有通过扫描建立信任、自动接收或静默云中转。可选宿主只打开业务明确选中的源或应用私有临时文件，不枚举用户目录。
 
 ## 最简调用
 
-默认不发送。微信、H5、Android、iOS 仅导入此模块时都明确不可用：
+仅导入模块不会发送。`localTransfer` 是低层受控发送接口，不代表当前设备的全部收件能力：
 
 ```ts
 import { localTransfer } from 'sindremobile/connect'
@@ -41,6 +41,21 @@ if (result.ok) onLeaveScreen(() => result.value.close())
 
 允许同批选择部分文件、并发上传各自获准的项。内存入口每项最多 2 MiB，总计 16 MiB；显式配置 stream 后走单独的流式入口，见下节。拒收返回 403，全部不需要返回 204；错误摘要返回 422，不能得到成功回执。监听接口、TLS 身份、权限和保存位置属于宿主；默认模板并未启动一个 LocalSend 常驻接收服务。
 
+## Android：前台收件，不依赖 Node 或 GMS
+
+```ts
+import {nearby} from 'sindremobile/connect'
+const mine = await nearby.getLocalDeviceIdentity() // 用户点“我的设备凭证”后，显示公钥证书及完整指纹
+const opened = await nearby.receive({label: '工作手机', peer: verifiedContact,
+  signal: screen.signal, confirmListen: showNetworkVisibility, confirm: showIncomingFiles,
+  onStored: ({item, uri}) => showReceivedFile(item.name, uri)})
+if (opened.ok) showAddressAndStopButton(opened.value.address, opened.value.port, opened.value.stop)
+```
+
+每台 Android 的私钥由 AndroidKeyStore 生成，不出设备。`verifiedContact` 包含通过可信渠道获取并核对的对方 `{label,certificate,fingerprint}`，只传公钥证书，不能用从广播里看到的名字代替核对。选择本机接口并确认开启后，才申请 [Android 17 局域网权限](https://developer.android.com/privacy-and-security/local-network-permission) 和开启双向认证 TLS。未传地址时只选当前活动 Wi-Fi / 有线网络的一个明确私网接口，用户看到并同意后才监听。没有唯一地址时不猜、不扫描；可显式传入该接口 IP 或回环地址。切换网络即撤销。每件文件由用户确认；Java 宿主直接写入应用私有缓存并计算 SHA-256，JS 不接收文件内容，通过共享状态机验证后只获得文件 URI、元信息和完整性类别。退出页、退后台或到期即关闭。需要重新构建自有 Expo App，Expo Go 没有此模块。iOS、微信、H5 的本接口明确返回不支持，不会替换成明文服务或自动云中转。
+
+HTTP 头解析复用 [NanoHTTPD 2.3.1](https://github.com/NanoHttpd/nanohttpd/tree/nanohttpd-project-2.3.1)，TLS 和证书校验使用系统 JSSE；只接受固定长度上传。执行`SINDRE_NANOHTTPD_SOURCE=/本机/官方2.3.1/NanoHTTPD.java node qa/android-local-receive.mjs` 可用 Java 21、Node 22.18+、OpenSSL 重现以下 JVM 结果（校验上游源码版本，不自动下载）。
+
 ## 可选的真实 HTTPS 宿主与大文件
 具备 Node.js 22.18+ HTTPS 和私有文件缓存的宿主可使用专用入口；原生 Hermes、浏览器、微信不能导入此入口。不需要常驻中继，不绑定所有网卡，证书须由应用为每个设备**独立签发/保存并在可信渠道核对**，勿将测试证书、私钥或固定密码放进 App 包内。
 
@@ -64,7 +79,7 @@ stopped.abort()
 
 ## 验收与边界
 
-在 Node.js 22.18+、OpenSSL 的受控开发环境运行 `node --test qa/loopback-transfer.mjs`。两个测试端点各用独立临时证书、单独的随机监听端口；固定 127.0.0.1，无其他出站目标和重定向。使用 [Node.js 原生 TLS](https://nodejs.org/docs/latest-v22.x/api/tls.html#tlscreateserveroptions-secureconnectionlistener) 的双向证书校验。证书仅供测试、临时生成并清理，数据完全在内存中合成，没有读或写任何待传文件。测试控制两侧真人点击将接入的明确同意事件，不代表手机权限或可用性已验。
+在 Node.js 22.18+、OpenSSL 的受控开发环境运行 `node --test qa/loopback-transfer.mjs`。两个测试端点各用独立临时证书、单独的随机监听端口；固定 127.0.0.1，无其他出站目标和重定向。使用 [Node.js 原生 TLS](https://nodejs.org/docs/latest-v22.x/api/tls.html#tlscreateserveroptions-secureconnectionlistener) 的双向证书校验。证书仅供测试、临时生成并清理，测试数据为合成数据；流式用例读写测试专用临时目录，结束时清理。测试控制两侧真人点击将接入的明确同意事件，不代表手机权限或可用性已验。
 
 | 场景 | 证据 |
 |---|---|
@@ -73,7 +88,8 @@ stopped.abort()
 | SDK 新接收器与独立标准 HTTPS 客户端 | 仅回环、双向验证证书；用户 3 选 2，131089 与 65553 字节并发上传，逐字节一致，拒选项不上传；摘要与仅传输完整性区分，重复请求不二次交付。非官方手机应用。 |
 | 流式 HTTPS 宿主 | 真实 Node 双向 TLS、两种发送端：独立标准 HTTPS 客户端及 SDK 发送器。每次 13,104,273 B 逐块落到私有文件后与源 SHA-256 相同；错误摘要不发布且删除暂存，拒收或未入网不读源。仅回环。 |
 | H5 / 微信小程序 | 同一生成项目导入模块并编译；H5 浏览器默认明确降级，不发上传请求。微信设备运行未测。 |
-| Android / iOS | 没有验证真机或设备端传输；没有原生默认驱动。 |
+| Android 默认收件宿主 | 真实生产 Java TLS/HTTP/流式文件类与独立 Node 发送端，经 OpenJDK 21 固定回环传 13,104,273 B，拒收零源读取、错摘要无交付且清理。Expo 自动链接识别模块；AndroidKeyStore、系统权限、实机及真实 Wi-Fi 尚未验证。 |
+| iOS / 微信 | 没有等同的默认 HTTPS 接收驱动；不启动本地监听。 |
 | 正式 LocalSend 应用 / 路由器 | 未接触。仅验自有夹具与规范第 4 节的直传子集，不声称官方客户端互通、LocalSend 断点续传、聊天、发现、防火墙穿越或广域实测。 |
 
 本模块不自动添加互传按钮或进行隐式网络接入。后续真机验收只在已获授权的隔离 Wi‑Fi 用合成文件进行，记录浏览器/微信宿主限制、Android 无 GMS、iOS 本地网络权限和实机双向同意；文件选择可复用项目已有统一文件能力，不在这里另写选择器。

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -31,6 +31,8 @@ function bun(args, cwd) {
 function prepareConsumer() {
   mkdirSync(template, { recursive: true })
   for (const file of EXPO_HOST_FILES) cpSync(join(base, 'templates', 'expo', file), join(template, file))
+  const localModules=join(base,'templates','expo','modules')
+  if(existsSync(localModules))cpSync(localModules,join(template,'modules'),{recursive:true})
   for (const dir of ['src', 'config']) cpSync(join(base, dir), join(sdk, dir), { recursive: true })
   cpSync(join(root, 'src', 'graphics'), join(sdk, 'src', 'graphics'), { recursive: true })
   // CLI #4 的 最初 版本仍使用显式原生子路径；只在隔离测试工程补测试入口。

@@ -101,6 +101,8 @@ export function prepareNativeProject(root, host, env, { install = true } = {}) {
   const modules = realpathSync(join(template, 'node_modules'))
   mkdirSync(host)
   for (const file of EXPO_HOST_FILES) cpSync(join(template, file), join(host, file))
+  const localModules=join(template,'modules')
+  if(existsSync(localModules))cpSync(localModules,join(host,'modules'),{recursive:true,filter:isStarterSource})
   cpSync(source, join(host, 'src'), { recursive: true, filter: isStarterSource })
   mkdirSync(join(host, 'examples'))
   cpSync(join(root, 'examples', 'field-notes'), join(host, 'examples', 'field-notes'), { recursive: true, filter: isStarterSource })

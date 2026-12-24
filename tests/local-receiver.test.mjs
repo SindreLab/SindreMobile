@@ -97,3 +97,27 @@ test('流式接收只在逐文件批准后打开；核对总数和真实增量�
  }finally{p.ep.close()}
  const buffered=receiver();try{assert.equal((await buffered.ep.handle(request('prepare-upload',manifest()))).status,400)}finally{buffered.ep.close()}
 })
+
+test('原生文件必须是获准的同一件，单次认领；独立核对长度/摘要，取消后临时文件不能交付',async()=>{
+  const bytes=Uint8Array.from([5,7,9]),manifest=prepared([item('sample',bytes)])
+  const p=receiver({platformStorage:{}}),out={stored:0,discarded:0}
+  const handle=()=>({size:bytes.length,sha256:hash(bytes),commit(){out.stored++},discard(){out.discarded++}})
+  try{
+    for(const [mode,status] of [['size',422],['hash',422],['cancelled',409],['correct',200]]){
+      const pre=(await p.ep.handle(request('prepare-upload',manifest))).json,uri=url(pre,'sample')
+      const ctl=new AbortController()
+      assert.equal((await p.ep.uploadToStorage(request(uri+'&fileId=sample'),async()=>{throw Error('not reachable')})).status,403)
+      const actual=await p.ep.uploadToStorage({...request(uri),signal:ctl.signal},async(item,signal,progress)=>{
+        assert.equal(item.id,'sample');assert.equal(signal.aborted,false)
+        assert.equal((await p.ep.uploadToStorage(request(uri),async()=>{throw Error('not reachable')})).status,409)
+        progress(3);const file=handle()
+        if(mode==='size')file.size=2
+        if(mode==='hash')file.sha256='1'.repeat(64)
+        if(mode==='cancelled')ctl.abort()
+        return file
+      })
+      assert.equal(actual.status,status)
+    }
+    assert.deepEqual(out,{stored:1,discarded:3})
+  }finally{p.ep.close()}
+})

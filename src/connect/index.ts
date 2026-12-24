@@ -1,3 +1,4 @@
+import {receiveFiles, getLocalDeviceIdentity} from './native-https.ts'
 import { sendText, sendFile, sendFiles, shareClipboard } from './sending.ts'
 import { getContactCard, scanSend, touchSend } from './contact.ts'
 import { createReceiveCache } from './resume.ts'
@@ -200,7 +201,7 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
   }
   return {
     /** 例：const paired = await nearby.chat({ exchange, confirm, onText })；无公网信令。 */
-    chat, getSignalCodes, createSignalScanner, createRoom:createChatRoom, createReceiveCache, getContactCard, scanSend, touchSend, sendText, sendFile, sendFiles, shareClipboard,
+    receive:receiveFiles, getLocalDeviceIdentity, chat, getSignalCodes, createSignalScanner, createRoom:createChatRoom, createReceiveCache, getContactCard, scanSend, touchSend, sendText, sendFile, sendFiles, shareClipboard,
     /** 例：nearby.getCapabilities()；只读配置，不探测网络。 */
     getCapabilities() {
       return { platform: host, mode: activeMode, discover: !!discover, pair: !!pair, manualAddress: !!pair, advertise: !!mdns }
@@ -285,7 +286,7 @@ function current() {
 }
 /** 业务使用的共享入口。只有用户点击查找或公开服务时才启动系统操作。 */
 export const nearby: ReturnType<typeof createNearby> = {
-  chat, getSignalCodes, createSignalScanner, createRoom:createChatRoom, createReceiveCache, getContactCard, scanSend, touchSend, sendText, sendFile, sendFiles, shareClipboard,
+  receive:receiveFiles, getLocalDeviceIdentity, chat, getSignalCodes, createSignalScanner, createRoom:createChatRoom, createReceiveCache, getContactCard, scanSend, touchSend, sendText, sendFile, sendFiles, shareClipboard,
   getCapabilities: () => current().getCapabilities(),
   scan: (options) => current().scan(options),
   advertise: (port, options) => current().advertise(port, options),
@@ -308,3 +309,6 @@ export type { NearbyContact, ContactCard, ContactPrompt, ScanSendOptions, TouchS
 export type { FileBatch, BatchDelivery, ClipboardShareOptions, FileSendOptions } from './sending.ts'
 export { createLocalReceiver } from './receiver.ts'
 export type { LocalReceiveOptions, LocalReceiveItem, LocalReceiveReview, LocalReceiveRequest, LocalReceiveResponse, LocalStreamSink, LocalStreamOptions } from './receiver.ts'
+
+export { configureNativeHttps } from './native-https.ts'
+export type { NativeHttpsBridge, LocalReceipt, LocalReceiptOptions } from './native-https.ts'
