@@ -61,7 +61,13 @@ async function verify(){
     try{buffer=await native.readDefaultModel()}catch{throw Error('model-resource')}
     if(!(buffer instanceof Uint8Array)||buffer.length!==5434517)throw Error('model-bytes:'+Object.prototype.toString.call(buffer))
     if(await native.sha256(buffer)!=='bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16')throw Error('native-model-digest')
-    let probe;try{probe=await native.open(buffer,3)}catch{throw Error('native-interpreter-open')}finally{if(probe)await native.close(probe)}
+    let probe
+    try{probe=await native.open(buffer,3)}
+    catch(e){
+      // CI only: model and all inputs are public pinned fixtures. Preserve the real SDK exception.
+      const detail=String(e?.message??e).replace(/[\\r\\n]+/g,' ').slice(0,1200)
+      throw Error('native-interpreter-open: '+detail)
+    }finally{if(probe)await native.close(probe)}
     const [ready,again]=await Promise.all([ai.models.preload(),ai.models.preload()])
     if(!ready.ok||!again.ok)throw Error('warmup:'+(ready.reason??again.reason??'unknown'))
     const a=await ai.vision.classify(imageA),b=await ai.vision.classify(imageB),a2=await ai.vision.classify(imageA)

@@ -8,8 +8,10 @@ adb shell am force-stop "$id"
 adb logcat -c
 adb shell am start -W -n "$id/.MainActivity"
 diagnostics() {
-  echo 'Native AI test app PID:'
-  adb shell pidof "$id" || true
+  pid=$(adb shell pidof -s "$id" 2>/dev/null | tr -d '\r' || true)
+  echo "Native AI test app PID: $pid"
+  # Capture this synthetic test process's SDK/JNI diagnostics, not arbitrary emulator apps.
+  if [[ "$pid" =~ ^[0-9]+$ ]]; then adb logcat -d --pid="$pid" -t 250 || true; fi
   echo 'Native AI test app JS/runtime diagnostics:'
   adb logcat -d -s ReactNativeJS:V AndroidRuntime:E | tail -180 || true
   adb logcat -b crash -d -t 80 || true

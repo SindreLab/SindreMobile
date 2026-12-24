@@ -96,3 +96,10 @@
 - 同一 Chromium158 对旧 QA 实际复现 404 的两条路由为 /connect/native-send.ts、/graphics/qrcode.ts，报同一动态 import 失败；新QA两个真实独立context均成功导入并进入 paired()；本云机 NETLINK/mDNS 不可用后被 SIGKILL，正向双端断言留真实 runner，不算模拟通过。
 - [第三轮 P2 Android 新诊断](https://github.com/SindreLab/SindreMobile/actions/runs/51499584877/job/159154657334) 真实 opt-in APK 构建/模拟器启动，但实际进程启动期崩溃（03:29:57 UTC Main/AndroidRuntime）：androidx.startup.InitializationProvider → WorkManagerInitializer → Room WorkDatabase 实例创建失败，R8 堆栈；未执行模型算法。按实际官方依赖保持规则修正，不能通过关闭全部混淆、跳过初始化或提高超时伪装成功。
 - 按 [AndroidX Room 官方修复 e4765e38](https://android.googlesource.com/platform/frameworks/support/+/e4765e38e27a3f4d86188b996df97a52403dff46%5E!/) 已只在明确选装原生AI的生成Android宿主加入官方RoomDatabase无参构造器保留规则，未禁用R8缩减/混淆或WorkManager启动，无依赖更改。实际安装的 Expo58.1.4 官方模板确认 release 配置引用 app/proguard-rules.pro；Node/Bun1.3.14 定向各10/10，保留已有规则、缺少文件/模板不引用规则时明确失败、普通宿主不变。真实新APK启动和推理仍以集中 CI 为准。
+
+### 第四次集中验收（候选 5733b93a）
+
+- [P0 完整正式门槛](https://github.com/SindreLab/SindreMobile/actions/runs/51502282606/job/159163543218) 已整体成功：严格 TypeScript、Node **455/455**、Bun **455/455**（0失败/跳过）、H5/微信构建、LocalSend8/8、两独立 werift真实 WebRTC 双方向131,089/65,553字节、两个独立 Chromium真实数据通道相同核对码/双向文字及98,311/65,537字节逐字节比对、本端取消/对方拒绝/关闭/拒绝配对、H5与微信存储消费者构建及交互。独立裸 TS QA 加载阻断真实消除；不是实体机跨网互通。
+- [iOS 实际原生 AI](https://github.com/SindreLab/SindreMobile/actions/runs/51502282607/job/159163544149) 正式 **success**。真实 Xcode 26.6 构建 opt-in binary，04:03:10 UTC 原生日志确认两种合成图像离线推理、重复/错误输入/释放通过；实际 verify() 成功出口位于语音入口、8视觉任务、2帧21点手跟踪、文本分类和512维嵌入、合成音频分类之后。原生 bundle 1,791,817 bytes；非物理iPhone、非真实语音录制。
+- [Android 本轮真实原生 AI](https://github.com/SindreLab/SindreMobile/actions/runs/51502282607/job/159163543681) 新规则真实消除 Room/WorkManager 启动期崩溃：app存活、ReactNativeJS 正常进入 speech 与 classification，官方白名单模型长度/SHA256读取通过。03:49:25 UTC 实际 open 解释器失败（AI FAILED: native-interpreter-open）；仍无底层SDK异常详情，故下一轮增加仅针对公开合成数据的有界异常/JNI日志，而不是盲改算法/R8或跳过执行。
+- 本头其他 Mac 默认App、STL、TLS 等任务多次未获得runner被取消；前次同一生产模块真实成功的证据保留但不替代本头全部通过。Android STL仍因缺少KVM runner只验证APK。真实实体三端、用户主观审美与实际外部服务门槛均保持未验。
