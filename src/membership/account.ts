@@ -7,6 +7,8 @@ export interface AccountService<Credential> {
   revoke(token: string, signal?: AbortSignal): Promise<void>
   register?(form: Credential, signal?: AbortSignal): Promise<void>
   requestReset?(identifier: string, signal?: AbortSignal): Promise<void>
+  /** 此接口只允许昵称；角色、权益、凭据不能以资料更新方式写入。 */
+  updateInfo?(token: string, update: {displayName:string}, signal?:AbortSignal): Promise<void>
 }
 const signedOut: AccountView = Object.freeze({ state: 'anonymous' })
 const validToken = (s: unknown): s is string =>
@@ -94,6 +96,23 @@ export function createAccount<Credential>(service: AccountService<Credential>) {
       return { localCleared: true, serverRevoked: false }
     }
   }
+  /** 调用提供方的找回流程，不代表密码已经被更改。 */
+  function resetPassword(identifier:string, signal?:AbortSignal) {
+    if(!service.requestReset) throw Error('本应用未开放找回账号。')
+    if(typeof identifier!=='string'||!identifier.trim()||identifier.length>240) throw Error('请重新输入账号。')
+    return service.requestReset(identifier,signal)
+  }
+  async function updateInfo(update: {displayName:string},signal?:AbortSignal) {
+    if(!service.updateInfo) throw Error('本应用未开放资料更新。')
+    const t=token, rev=generation
+    if(!t || current.state!=='authenticated') throw Error('请先登录。')
+    const name=typeof update?.displayName==='string'?update.displayName.trim():''
+    if(typeof name!=='string'||!name||name.length>120||/[\u0000-\u001f\u007f]/.test(name)) throw Error('请输入有效显示名。')
+    if(signal?.aborted)throw Error('操作已取消。')
+    await service.updateInfo(t,{displayName:name},signal)
+    if(signal?.aborted||generation!==rev||t!==token) throw Error('账号已切换或操作已取消。')
+    return refresh(signal)
+  }
   return {
     get: () => current,
     subscribe(l: () => void) {
@@ -112,11 +131,10 @@ export function createAccount<Credential>(service: AccountService<Credential>) {
       if (!service.register) throw Error('本应用未开放注册。')
       return service.register(credential, signal)
     },
-    requestReset(identifier: string, signal?: AbortSignal) {
-      if (!service.requestReset) throw Error('本应用未开放找回账号。')
-      if (typeof identifier !== 'string' || !identifier.trim() || identifier.length > 240)
-        throw Error('请重新输入账号。')
-      return service.requestReset(identifier, signal)
-    },
+    // resetPassword 表示用户请求提供方找回；requestReset 保留同一语义。
+    requestReset: resetPassword,
+    resetPassword,
+    getInfo: refresh,
+    updateInfo,
   }
 }

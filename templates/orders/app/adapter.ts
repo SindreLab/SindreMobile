@@ -1,5 +1,5 @@
 import {createMapData} from 'sindremobile/map/data'
-import {createMembership,type MembershipStatus} from 'sindremobile/membership'
+import {createMemberCenter,createMembership,type MembershipStatus} from 'sindremobile/membership'
 import { http } from 'sindremobile/network'
 import type { MobileFile } from 'sindremobile/storage/file'
 import { businessOrigin } from './endpoint'
@@ -35,8 +35,14 @@ export function createDesk(origin:string) {
     return {data,status}
   }
   const rights=createMembership({status:async()=>(await readMembership()).status})
+  const center=createMemberCenter(async(signal)=>{
+    const started=token;if(!started)throw Error('请先登录。')
+    const response=await http.request<unknown>(url.origin+'/api/member-center',{method:'GET',headers:{Authorization:'Bearer '+started},signal,timeout:12000})
+    if(started!==token)throw Error('账号已切换。')
+    return response.data
+  })
   return {
-    rights,
+    rights,center,
     mapData:createMapData(async(query,signal)=>{
       if(!token)throw Error('请先登录自己的地图服务。')
       const started=token
@@ -47,9 +53,9 @@ export function createDesk(origin:string) {
     async login(code:string) {
       const session=await call<{token:string}>('/session','POST',{code})
       if(!session?.token || typeof session.token!=='string' || session.token.length>512) throw Error('登录响应无效。')
-      token=session.token;rights.invalidate()
+      token=session.token;rights.invalidate();center.invalidate()
     },
-    async logout() {try {if(token) await call('/session','DELETE')} finally {token='';rights.invalidate()}},
+    async logout() {try {if(token) await call('/session','DELETE')} finally {token='';rights.invalidate();center.invalidate()}},
     async fieldWorkspace() {
       const data=await call<{workspace:string}>('/field')
       if(!data || typeof data.workspace!=='string' || !/^[a-zA-Z0-9_-]{16,96}$/.test(data.workspace)) throw Error('工作区标识无效。')

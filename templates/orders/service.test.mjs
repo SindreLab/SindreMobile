@@ -74,6 +74,15 @@ test('真实回环 HTTPS：工作室与访客、订单归属、显式交付、�
         await call('PUT','/field/inspection',{session:other,json:{value:'需复核',revision:0}})
         assert.deepEqual((await call('GET','/field/inspection',{session:again})).value,{revision:1,value:'正常'})
         assert.equal((await call('GET','/orders',{session:again})).value.orders[0].model,true)
+        const portal=async session=>(await call('GET','/member-center',{session})).value
+        assert.equal((await call('GET','/member-center')).status,401)
+        const primary=await portal(alice),second=await portal(other)
+        assert.equal(primary.usage[0].used,1);assert.equal(second.usage[0].used,0)
+        assert.equal(primary.sessions.length,2);assert.equal(second.sessions.length,1)
+        assert.equal(primary.sessions.filter(v=>v.current).length,1)
+        assert.equal(primary.sessions.some(v=>v.id===alice||v.id===again),false)
+        assert.equal(primary.sessions.some(v=>v.id===second.sessions[0].id),false)
+        assert.equal(primary.orders,null);assert.equal(primary.plans,null);assert.equal(primary.points,null)
       }
       // 退出撤销未用票据，过期会话要求重新登录
       {

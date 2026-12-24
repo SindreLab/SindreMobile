@@ -48,3 +48,15 @@ if (await m.hasAccess('file.upload')) showUpload()
 `import {createWechatPaymentPresenter} from 'sindremobile/membership/wechat'`。把宿主已鉴权的 `getTicket(reference)` 交给该适配，再提供给 `createMembership`。它只把服务端为本笔订单签发的参数白名单交给 `wx.requestPayment`；不会向商户代签或接触私钥，不支持时不改跳其他供应商。收银台成功回调仍须查询服务端核过的订单。此 PR 只做了合成参数的桥接测试，**不是商户小程序在线支付验收**。其他渠道需由应用注入自己的官方适配。见[微信支付官方小程序说明](https://pay.wechatpay.cn/doc/v3/merchant/4012791898)。
 
 **账号变化期间的收银台。** 收到新登录或退出时调用 `invalidate()`：旧账号仍在等待确认的报价不再打开渠道；已向系统提交的交易不能由客户端撤销，但迟到的回执和待核对编号不会显示到新账号。原账号再次登录后从自己的服务端订单列表恢复，不能用界面状态推断已付款。
+
+### 一次请求的账户中心
+
+`const center=createMemberCenter(signal=>myApi.readOwnOverview(signal)); const profile=await center.getOverview()`。一屏只发一次请求，返回本人可见的方案、用量、账单、积分及访问会话。需要单项时可 `getPlans()`、`getUsage()`、`getOrders()`、`getBalance()`、`getSessions()`；支持宿主的 AbortSignal，切换账号调用 `invalidate()`。对未接入的栏目服务端返回 `null`，不会伪报为零积分或无账单；已接入且确实没有项目才返回空列表。会话的公开 ID 不能是访问令牌，界面需要显示的是访问情况，不是设备指纹。
+
+`member`/`shop` 的会员页默认仍可离线预览；点击「连接账户中心」后才启用自己部署的 HTTPS 服务。受控联调服务只展示本人的实际文件计量和活跃会话，不提供付费方案、交易账单和积分。业务要展示这些栏目须接真实后台，不可采用本机样例代替。合同数据不等同商户或身份平台验收。
+
+### 改显示名、找回账号与订阅维护
+
+`account.getInfo()` 向账号服务重新读取；`await account.updateInfo({displayName:'我的工作室'})` 仅发送显示名，然后重新取回本人资料。角色和权益不可借此修改。`account.resetPassword(identifier)` 是由宿主发起的正式找回请求，SMS、邮件、凭据校验仍属于认证提供方；返回不表示密码已经更改。
+
+`const sub=createSubscription(mySubscriptionService)`；`await sub.cancel(intent=>showConsent(intent.explanation))` 停**未来自动续费**，而不是即刻收回已付权益；`await sub.restore(intent=>showConsent(intent.explanation))` 向宿主核对已有购买，不发起新购买。服务端的 `prepare/apply/receipt/status` 必须属于同一账号和官方渠道，动作按一次性 ticket 幂等。取消、恢复均需用户确认；断网保留 `sub.getPending()`，用 `sub.getReceipt(ticket)` 核对。状态 applied 只来自服务端核过的操作回执；没有提供方时不要启用按钮。本次路径使用合成服务验证，没有操作真实订阅。

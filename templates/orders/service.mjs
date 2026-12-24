@@ -59,7 +59,7 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,g
         let parsed;try{parsed=JSON.parse((await readBody(req,2048)).toString())}catch(e){throw e.status?e:status(400)}
         const owner=principals.get(parsed?.code);if(!owner)throw status(401)
         if(sessions.size>=100)throw status(429)
-        const id=token();sessions.set(id,{owner,until:now()+15*60000});audit.sessions++;return send(200,{token:id})
+        const id=token();sessions.set(id,{owner,publicId:token().slice(0,20),created:now(),until:now()+15*60000});audit.sessions++;return send(200,{token:id})
       }
       const match=/^\/api\/orders\/([A-Za-z0-9_-]+)\/(attachment|ticket|model)$/.exec(path)
       if(match?.[2]==='attachment'&&method==='POST'){
@@ -112,6 +112,16 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,g
         }catch(e){throw e.status?e:status(502)}finally{generating.delete(auth.owner);clearTimeout(timer);res.off('close',close)}
       }
       if(path==='/api/membership'&&method==='GET'){audit.memberships++;return send(200,membership(auth.owner))}
+      // 仅查询自己的计量和可显示会话 ID；公开 ID 与 bearer/上游密钥无关。示例没有商户、账单或积分提供方。
+      if(path==='/api/member-center' && method==='GET'){
+        const owned=orderSeeds.filter(o=>o.role===auth.owner.role)
+        return send(200,{serverTime:new Date(now()).toISOString(),plans:null,points:null,orders:null,
+          usage:[{id:'order.models',title:'已交付模型',used:owned.filter(o=>files.has(accountRecord(auth.owner,o.id))).length,limit:owned.length,unit:'份'}],
+          sessions:[...sessions.entries()].filter(([,v])=>v.owner===auth.owner).map(([t,v])=>({
+            id:v.publicId,title:t===session?'当前访问':'其他访问',current:t===session,
+            createdAt:new Date(v.created).toISOString(),expiresAt:new Date(v.until).toISOString()
+          }))})
+      }
       if(path==='/api/field'&&method==='GET')return send(200,{workspace:auth.owner.workspace})
       const field=/^\/api\/field\/(inspection|booking)$/.exec(path)
       if(field){

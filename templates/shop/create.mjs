@@ -47,6 +47,11 @@ try {
       cpSync(join(source,'LocalVideo.tsx'),join(entry,'LocalVideo.tsx'))
     }else{cpSync(join(source,mode+'.tsx'),join(entry,'index.tsx'));if(mode==='tools')cpSync(join(source,'length.ts'),join(entry,'length.ts'))}
   }else cpSync(join(source,'app'),entry,{recursive:true})
+  if(mode==='shop'||mode==='member'){
+    // 选填的真实会员中心与原商城 UI 的 parts 分开放；未点击时不联系任何服务器。
+    const biz=join(entry,'workspace');mkdirSync(biz)
+    for(const n of ['adapter.ts','endpoint.ts','parts.tsx','parts.native.tsx','style.css'])cpSync(join(deskSource,'app',n),join(biz,n))
+  }
   if (fieldMode) {
     for(const file of ['adapter.ts','endpoint.ts','parts.native.tsx','parts.tsx','style.css']) cpSync(join(deskSource,'app',file),join(entry,file))
     const tab=mode==='form'?'inspection':mode
@@ -78,8 +83,11 @@ try {
     const suite=mode==='tools'?join(source,'length.contract.mjs'):join(root,'tests',checks[mode]+'.test.mjs')
     cpSync(suite,join(app,'tests/core.test.mjs'))
   } else {
+    mkdirSync(join(app,'demo'))
+    for(const n of ['service.mjs','assistant.mjs','service.test.mjs'])cpSync(join(deskSource,n),join(app,'demo',n))
+    cpSync(join(root,'tests/member-center.test.mjs'),join(app,'tests/member-center.test.mjs'))
     const suite = readFileSync(join(template,'contracts.mjs'),'utf8')
-    writeFileSync(join(app,'tests/core.test.mjs'),suite + "\nimport * as model from '../examples/field-notes/pages/index/model.ts'\ncontracts(model)\n")
+    writeFileSync(join(app,'tests/core.test.mjs'),suite + "\nimport * as model from '../examples/field-notes/pages/index/model.ts'\ncontracts(model)\nimport './member-center.test.mjs'\n")
   }
   cpSync(join(source,'README.md'),join(app,'README.md'))
   for (const name of readdirSync(app)) cpSync(join(app,name),join(dest,name),{recursive:true,force:false,errorOnExist:true}); owned=false

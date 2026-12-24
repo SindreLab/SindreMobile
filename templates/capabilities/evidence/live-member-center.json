@@ -1,0 +1,13 @@
+{
+  "browser": "158.0.8127.0",
+  "viewport": "390×844",
+  "requestsBeforeExplicitLogin": 0,
+  "authenticatedReads": 2,
+  "localAccountService": true,
+  "merchantPayments": 0,
+  "externalCalls": 0,
+  "errors": 0,
+  "realDevice": false,
+  "appAssembly": "Generated member TSX and the official Taro H5 components",
+  "productionBuild": false
+}
