@@ -11,7 +11,7 @@ security.lock(), security.authenticate(), security.preventScreenshot(), security
 采用成熟加密实现（如 AES-GCM），随机 nonce、认证标签、密钥版本及安全随机数；密钥由 Android Keystore / iOS Keychain 等平台安全机制管理，不硬编码密钥；跨设备解密需显式密钥交换或密码派生方案。小程序安全存储能力不足时明确提示，不静默降级为明文。应用发布签名、混淆与资源保护由构建工具按需提供，不承诺源码不可逆向。Root/越狱检测仅风险信号，不作绝对安全保证。Android 防截屏按窗口能力实现；iOS 普通应用不能保证阻止截图，支持可行的录屏检测及后台遮挡；小程序按平台能力。应用锁仅保护自身，不承诺锁定或加密其他应用。
 
 ## 结构与验收
-复用 src/app、src/system、src/storage；安全公共入口按需建立 src/security，避免重复实现。P1 应用跳转、分享、安全存储、生物识别与自身应用锁；P2 文件加密、完整性、隐私保护、应用查询与受限安装流程。验证无 GMS Android、iOS、小程序构建、授权拒绝、未知应用状态、密钥丢失、篡改数据、后台恢复及不支持能力。以上为设计目标，尚未实现。
+复用 src/app、src/system、src/storage；安全公共入口按需建立 src/security，避免重复实现。P1 应用跳转、分享、安全存储、生物识别与自身应用锁；P2 文件加密、完整性、隐私保护、应用查询与受限安装流程。验证无 GMS Android、iOS、小程序构建、授权拒绝、未知应用状态、密钥丢失、篡改数据、后台恢复及不支持能力。以上为设计和集中验收目标；下面按能力列出已交付范围，未列为已验的不作通过处理。
 
 ## 已提供：保护自己的应用视图
 
@@ -59,3 +59,9 @@ Android 委托系统窗口保护，iOS 只请求最近任务的专用遮挡；iO
 **在 H5 跨重开保存自己的密钥**：显式 `openLocalFileVault(本账户不透明作用域)`，再 `await handle.provision('v1')`，调用同一 handle 的 `encryptFile / decryptFile`。同源 IndexedDB 保存不可导出 CryptoKey，不把密钥序列化进 localStorage；无权限、隐身存储/数据清理、其他浏览器/账号、密钥丢失均不会回退成明文。调用 `forget('v1', confirmIrreversible)` 将令已有加密文件可能永久无法打开；默认不会删除或覆盖密钥。宿主退出时 `close()`。这不是硬件保险箱：同源脚本仍可能在用户会话内请求用钥，不提供跨设备密钥恢复。
 
 [真实 Chromium 记录](../templates/capabilities/evidence/browser-security.json)：同源重载后仍可用原密钥读回合成文件，另账户不可读，取消删除保持原件可读，明确删除后不再能读。React 渲染错误可通过页面重试恢复，诊断结果不含原异常文本；不等于 Android/iOS 窗口防截图实测。
+
+## 安装包资源与应用实例：不要混淆两种检查
+
+- `const r=await checkIntegrity(appAssetBytes, expectedSha256)`：从 `sindremobile/security` 导入，使用系统 Web Crypto SHA-256，比对自己应用资源与**已经通过可信渠道获得**的清单；成功读取结果仍需判断 `r.value.matches`。可选注入 Expo Crypto 官方 `digest` 以适配原生。只校验指定字节，不证明 APK 签名、开发者身份或整部手机无风险。
+- 原生业务需官方应用实例证明时才配置 `createDeviceCheck({platform,native,server,...})`；其中 `native` 可为 SDK 58 的 [Expo AppIntegrity](https://docs.expo.dev/versions/v58.0.0/sdk/app-integrity/)。在用户主动操作时 `await device.checkDevice('model.download',()=>requestConsent())`，调用前会说明并确认。Android 需开发者自己的 Cloud Project、已开通 Play Integrity 及合规流程；iOS 需已由本人后台验证注册的 App Attest key ID，模拟器不能冒充真实实例。先取与账号/请求绑定的一次性 challenge，拿到官方证明后送回该应用自己的后端独立核验；客户端不记录 challenge、证明、密钥或指纹，查询结果仅包含范围、服务端核验时间及其策略结论。Android 无 GMS、iOS 未注册或其他平台不得降级为“可信”。
+- 证据边界：资源摘要在本机标准库上跑过，Android/iOS **协议调用及回执取自明确标注的合成宿主**。没有在真实 Google/Apple 账户上发起证明，也不提供通用越狱/Root 探测。具体后台挑战绑定、重放防护、Google 服务端验票、Apple 一次注册和断言核对由应用自己的服务实施；SDK 不销售或签发证明。iOS App Attest 针对应用实例，不是对整台设备安全的背书。
