@@ -11,6 +11,7 @@ export type Driver = {
   torch?(signal:AbortSignal):Promise<Release>
   list?():Promise<Peripheral[]>
   request?(filters:readonly UsbFilter[]):Promise<Peripheral>
+  prepareUsb?(id:string,signal:AbortSignal):Promise<void>
   open?(id:string,signal:AbortSignal):Promise<Release>
   ir?():Promise<{send:boolean;receive:boolean}>
   transmit?(signal:IrSignal):Promise<void>
@@ -39,7 +40,7 @@ function pendingTimeout(ms:number|undefined): number {
 }
 /** 仅持有由此入口新获取的外设。迟到的系统授权不会创建一条无人管理的连接。 */
 export function peripherals(driver:()=>Driver){
-  const active=new Map<string,Acquisition>()
+  const active=new Map<string,Acquisition>(), preparing=new Set<string>()
   async function obtain(name:string,key:string,d:Driver,start:(signal:AbortSignal)=>Promise<Release>,options:NativeWait={}){
     checkActive(d)
     if(active.has(key))throw new NativeIssue('unavailable','这个外设正被此 SDK 占用。')
@@ -94,7 +95,25 @@ export function peripherals(driver:()=>Driver){
     connect(id:string,options:NativeWait={}){const d=driver();return optional('usb.connect',d,async()=>{
       if(!named(id))throw new NativeIssue('execution_failed','请选择本次列出的 USB 设备。')
       if(!d.open)return missing()
-      const lease=await obtain('usb', 'usb:'+id,d,signal=>d.open!(id,signal),options)
+      const key='usb:'+id, budget=pendingTimeout(options.timeoutMs), end=Date.now()+budget
+      if(preparing.has(key)||active.has(key))throw new NativeIssue('unavailable','这个外设已在连接或使用中。')
+      checkActive(d)
+      if(options.signal?.aborted)throw new NativeIssue('cancelled')
+      if(d.prepareUsb){
+        // 授权对话框可能让 Android 临时暂停应用。此阶段尚未打开外设，恢复前台后才建立连接。
+        preparing.add(key)
+        const pending=new AbortController()
+        let expired=false, interrupt!:(e:Error)=>void
+        const cancelled=new Promise<never>((_,reject)=>{interrupt=reject})
+        const abort=()=>{pending.abort();interrupt(new NativeIssue(expired?'unavailable':'cancelled'))}
+        const timer=setTimeout(()=>{expired=true;abort()},budget)
+        options.signal?.addEventListener('abort',abort,{once:true})
+        try{await Promise.race([d.prepareUsb(id,pending.signal),cancelled])}
+        finally{clearTimeout(timer);options.signal?.removeEventListener('abort',abort);preparing.delete(key)}
+      }
+      const remaining=end-Date.now()
+      if(remaining<1)throw new NativeIssue('unavailable','设备授权超时。')
+      const lease=await obtain('usb',key,d,signal=>d.open!(id,signal),{signal:options.signal,timeoutMs:remaining})
       return {id,close:()=>optional('usb.close',d,lease.stop)}
     })},
   }
@@ -131,6 +150,7 @@ export function peripherals(driver:()=>Driver){
 /** 默认不加载原生代码。示例附带的可选 Expo 模块提供 Android USB Host、Consumer IR 和两端的手电筒。 */
 export type NativePeripheralHost={
   listUsb?():Promise<Peripheral[]>
+  authorizeUsb?(id:string,attempt:string):Promise<boolean>; cancelUsbAuthorization?(attempt:string):Promise<void>
   openUsb?(id:string):Promise<boolean>; closeUsb?(id:string):Promise<void>
   setTorch?(on:boolean):Promise<boolean>
   hasInfraredEmitter?():Promise<boolean>; transmitInfrared?(carrierHz:number, patternUs:number[]):Promise<void>

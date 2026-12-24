@@ -7,6 +7,7 @@ export type { NativePeripheralHost, InfraredReceiver } from './core.ts'
 let bindings:NativePeripheralHost|undefined, receiver:InfraredReceiver|undefined
 /** 在原生应用启动时绑定一次，宿主不含的功能独立降级。只读真实外设可挂接单次红外接收。 */
 export function setNativePeripheralHost(host?:NativePeripheralHost,externalReceiver?:InfraredReceiver){bindings=host;receiver=externalReceiver;return {ok:true as const,value:undefined}}
+let authorizationAttempt=0
 function driver():Driver{
   const native=bindings, ext=receiver, android=Platform.OS==='android'
   const d:Driver={platform:Platform.OS,active:()=>AppState.currentState==='active',
@@ -26,6 +27,26 @@ function driver():Driver{
   }
   if(android&&native?.listUsb&&native.openUsb&&native.closeUsb){
     d.list=()=>checked(()=>native.listUsb!())
+    if(native.authorizeUsb&&native.cancelUsbAuthorization){
+      d.prepareUsb=async(id,signal)=>{
+        if(signal.aborted)throw new NativeIssue('cancelled')
+        const attempt='usb-consent-'+(++authorizationAttempt)
+        const abandon=()=>{void native.cancelUsbAuthorization!(attempt).catch(()=>{})}
+        signal.addEventListener('abort',abandon,{once:true})
+        try{
+          if(!await checked(()=>native.authorizeUsb!(id,attempt)))throw new NativeIssue('permission_denied')
+          if(signal.aborted)throw new NativeIssue('cancelled')
+          if(AppState.currentState!=='active')await new Promise<void>((resolve,reject)=>{
+            const onAbort=()=>{end();reject(new NativeIssue('cancelled'))}
+            const end=()=>{obs.remove();signal.removeEventListener('abort',onAbort)}
+            const obs=AppState.addEventListener('change',state=>{if(state==='active'){end();resolve()}})
+            signal.addEventListener('abort',onAbort,{once:true})
+            if(signal.aborted)onAbort()
+            else if(AppState.currentState==='active'){end();resolve()}
+          })
+        }finally{signal.removeEventListener('abort',abandon)}
+      }
+    }
     d.open=async(id,signal)=>{
       if(signal.aborted)throw new NativeIssue('cancelled')
       if(!await checked(()=>native.openUsb!(id)))throw new NativeIssue('unavailable','未打开所选 USB 设备。')

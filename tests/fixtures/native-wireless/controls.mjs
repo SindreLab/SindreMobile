@@ -29,6 +29,20 @@ if(android){
   bridge.openUsb=()=>new Promise(r=>{ready=r})
   const ctrl=new AbortController(),pending=usb.connect('demo',{signal:ctrl.signal});await Promise.resolve();ctrl.abort()
   assert.equal((await pending).reason,'cancelled');ready(true);await new Promise(r=>setTimeout(r,0));assert.equal(closed,2)
+  const state=v=>{AppState.currentState=v;for(const fn of [...listeners])fn(v)}
+  const wait=()=>new Promise(r=>setImmediate(r))
+  let opens=0,consent,attempt,withdrawn=[]
+  bridge.authorizeUsb=(id,mark)=>{assert.equal(id,'demo');attempt=mark;return new Promise(r=>{consent=r})}
+  bridge.cancelUsbAuthorization=async mark=>{withdrawn.push(mark)}
+  bridge.openUsb=async()=>{assert.equal(AppState.currentState,'active');opens++;return true}
+  const approved=usb.connect('demo',{timeoutMs:5000});await wait()
+  assert.equal((await usb.connect('demo')).reason,'unavailable')
+  state('background');consent(true);await wait();assert.equal(opens,0)
+  state('active');const active=await approved;assert.equal(active.ok,true);assert.equal(opens,1)
+  state('background');await wait();assert.equal((await active.value.close()).value,false);state('active')
+  const token=new AbortController(),denied=usb.connect('demo',{signal:token.signal});await wait()
+  const old=attempt;token.abort();assert.equal((await denied).reason,'cancelled');assert.deepEqual(withdrawn,[old])
+  consent(true);await wait();assert.equal(opens,1);assert.equal(listeners.size,0)
   assert.deepEqual((await infrared.isSupported()).value,{send:true,receive:false})
   assert.equal((await infrared.send({carrierHz:38000,patternUs:[500,500]})).ok,true);assert.equal(emitted,1)
   assert.equal((await infrared.send({carrierHz:38000,patternUs:[2_000_000]})).ok,false);assert.equal(emitted,1)

@@ -48,7 +48,7 @@ if (battery.ok) showPercent(Math.round(battery.value.level * 100))
 
 1. 在已有 Expo 开发构建里，按所需功能选择安装 `expo-battery`、`expo-haptics`、`expo-brightness`、`expo-keep-awake`、`expo-device`。用 `bunx expo install 包名` 选择匹配宿主 SDK 的版本。不用的项不要导入或安装。
 2. 如需原生接近传感器、手电筒、Android USB 或消费级红外，把仓库的 `native/peripherals` 作为本地 Expo 模块加入你的原生应用依赖。示例：`bun add /path/to/SindreMobile/native/peripherals`。只用 H5/微信不用这一步；Expo Go 不含该自定义模块。
-3. iOS 手电筒需要在应用中提供 `NSCameraUsageDescription`，描述用途；Android USB 按设备弹出系统授权。未读授权决定前不打开 USB。原生模块不采集图像、音频或任何标识。加入模块后按标准 Expo 流程重新生成/构建开发安装包。
+3. iOS 手电筒需要在应用中提供 `NSCameraUsageDescription`，描述用途；Android USB 会为选中的设备弹系统授权；答复前不持有 USB 句柄。系统弹窗导致 Activity 暂停时仍可完成授权，应用回到前台后才建立连接；取消或超时不会打开外设。拔下设备或退后台后关闭已建立的连接。原生模块不采集图像、音频或任何标识。加入模块后按标准 Expo 流程重新生成/构建开发安装包。
 
 ```ts
 // 原生 App 入口，配置一次。按功能删去无需的 import 和字段。
