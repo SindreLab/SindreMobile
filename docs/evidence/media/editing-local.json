@@ -1,0 +1,60 @@
+{
+  "scope": "开发分支定向自检；不是集中验收，不含物理手机或真实微信",
+  "node": "24.24.0",
+  "browser": "Chromium 158.0.8127.0 (software, headless)",
+  "source": {
+    "kind": "本地合成无声 VP9，另用仓库示例音轨对照",
+    "dimensions": [
+      128,
+      84
+    ],
+    "duration_s": 2
+  },
+  "combined": {
+    "range_ms": [
+      500,
+      1500
+    ],
+    "crop_px": [
+      16,
+      8,
+      64,
+      48
+    ],
+    "readback_dimensions": [
+      64,
+      48
+    ],
+    "readback_seconds": 1,
+    "output_bytes": 3252
+  },
+  "standalone": {
+    "trim_readback_seconds": 1.25,
+    "trim_bytes": 16974,
+    "crop_bytes": 2165,
+    "compress_bytes": 13703,
+    "frame_dimensions": [
+      128,
+      84
+    ]
+  },
+  "audio": {
+    "default_preserves_track": true,
+    "source": "examples/media/check.mp4 原有自检音轨",
+    "measured_waveform_correlation_rounded_4dp": 1,
+    "explicit_mute_removes_track": true,
+    "bit_identical_audio_not_claimed": true
+  },
+  "external_http_requests": 0,
+  "browser_errors": 0,
+  "tests": {
+    "media_suites": "24/24，0跳过",
+    "typescript": "SDK 通过",
+    "native_types": "react-native-nitro-media-kit@0.7.0 原厂声明契约通过；未运行实体机",
+    "bun_frozen_lock": true
+  },
+  "reproduce": [
+    "node --test tests/media-editing.test.mjs tests/media.test.mjs tests/expo-media.test.mjs",
+    "PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chromium> node qa/media-editing-browser.mjs"
+  ]
+}

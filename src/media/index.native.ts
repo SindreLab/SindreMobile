@@ -10,3 +10,5 @@ export const audio = createAudio(unsupportedAudio('NATIVE'))
 export function VideoPlayer({ src }: Parameters<typeof PortableVideoPlayer>[0]) {
   return createElement(Text, null, !src ? '没有可播放的视频。' : '请先接入原生媒体适配器。')
 }
+
+export {video, waveform, readWaveform, setMediaEditor} from './editor/index.ts'

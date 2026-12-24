@@ -64,7 +64,10 @@
     "./hardware/camera/expo": {
       "react-native": "./src/hardware/camera/expo.native.tsx",
       "default": "./src/hardware/camera/expo.ts"
-    }
+    },
+    "./media/editor": "./src/media/editor/index.ts",
+    "./media/editor/web": "./src/media/editor/web.ts",
+    "./media/editor/native": "./src/media/editor/native.ts"
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",
@@ -99,13 +102,18 @@
     "@vitejs/plugin-react": "4.3.4",
     "@babel/preset-react": "7.27.1",
     "@types/three": "0.185.1",
-    "three": "0.185.1"
+    "three": "0.185.1",
+    "mediabunny": "1.66.8"
   },
   "peerDependencies": {
-    "three": "~0.185.1"
+    "three": "~0.185.1",
+    "mediabunny": "~1.66.8"
   },
   "peerDependenciesMeta": {
     "three": {
+      "optional": true
+    },
+    "mediabunny": {
       "optional": true
     }
   }
