@@ -94,3 +94,5 @@ setExpoSensorHost({ Accelerometer, Gyroscope, Barometer, LightSensor, Pedometer,
 ```
 
 官方说明：[Expo 加速度](https://docs.expo.dev/versions/latest/sdk/accelerometer/)、[角速度](https://docs.expo.dev/versions/latest/sdk/gyroscope/)、[气压](https://docs.expo.dev/versions/latest/sdk/barometer/)、[光照](https://docs.expo.dev/versions/latest/sdk/light-sensor/)、[计步](https://docs.expo.dev/versions/latest/sdk/pedometer/)、[磁航向](https://docs.expo.dev/versions/latest/sdk/location/)。
+
+触觉反馈、电量、亮度、可见手电筒、USB Host 和红外参见[设备控制与外设](DEVICE_CONTROLS.md)。

@@ -24,7 +24,9 @@ Android、iOS、微信小程序分别验证。iOS 和小程序可能限制 SSID 
 ## 验收
 P0 优先验证扫码、Wi-Fi 检测、BLE 搜索连接及权限拒绝/不支持路径；P1 提供单行调用、默认精致交互、三端兼容矩阵和真实设备测试。其他高级功能按需求推进。
 
-## 扩展硬件与录音场景（拟议 API）
+## 扩展硬件与录音场景
+[触觉、电量、亮度、手电筒、USB 和红外的平台支持与调用示例](DEVICE_CONTROLS.md)。已接入不等于真机验收；没有通用红外接收器时不返回模拟信号。
+
 - audio.record()/stopRecording()/play(path)/getVolumeLevel()：录音默认提供精致录音界面、时长、波形、暂停、继续、取消及保存；支持可选无界面模式。环境音量为相对电平，未经校准不得声称为准确声压级。
 - infrared.isSupported()/send(signal)/receive()：分别检测红外发射和接收能力；消费级手机通常不具备通用红外接收接口，iOS/小程序不得假设支持。外部红外设备可通过 BLE/USB 等适配。红外遥控、热成像和深度感知是不同能力。
 - flashlight.on()/off()；[sensor.getAcceleration()/getGyroscope()/getCompass()/getLight()/getProximity()/getPressure()/getSteps()](HARDWARE_ACTIONS.md#传感器读一次或持续订阅)；device.getBattery()；screen.setBrightness(value)；usb.scan()/connect(deviceId)。持续传感器采样提供可取消订阅，自动释放资源。

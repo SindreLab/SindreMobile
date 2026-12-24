@@ -1,14 +1,26 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "baseUrl":"..",
-    "paths":{"react-native":["templates/expo/node_modules/react-native/types_generated/index.d.ts"]},
-    "types":["node"]
+    "baseUrl": "..",
+    "paths": {
+      "react-native": [
+        "templates/expo/node_modules/react-native/types_generated/index.d.ts"
+      ]
+    },
+    "types": [
+      "node"
+    ]
   },
-  "include":[
-    "../src/hardware/wireless/*.ts","../src/hardware/wifi/index.native.ts",
-    "../src/hardware/bluetooth/index.native.ts","../src/system/permission/index.native.ts",
-    "../src/hardware/sensor/*.ts","../src/hardware/biometric/index.native.ts","../src/hardware/nfc/index.native.ts"
+  "include": [
+    "../src/hardware/wireless/*.ts",
+    "../src/hardware/wifi/index.native.ts",
+    "../src/hardware/bluetooth/index.native.ts",
+    "../src/system/permission/index.native.ts",
+    "../src/hardware/sensor/*.ts",
+    "../src/hardware/biometric/index.native.ts",
+    "../src/hardware/nfc/index.native.ts",
+    "../src/hardware/controls/*.ts",
+    "../src/hardware/peripherals/*.ts"
   ],
-  "exclude":[]
+  "exclude": []
 }

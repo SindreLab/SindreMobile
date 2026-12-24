@@ -23,7 +23,7 @@ if (notification.ok) await notification.value.unsubscribe()
 |---|---|
 | 微信小程序 | 官方已建连接的 GATT 接口；假宿主契约与小程序消费构建。仍须测试真实授权设备。 |
 | 浏览器 H5 | 当前没有 Web Bluetooth GATT 适配，明确 `unsupported`，无操作/无探针。 |
-| 独立 Android/iOS | 暂不接入原生 GATT，按类型降级，不能据此声称支持真机。 |
+| 独立 Android/iOS | 通过宿主注册的 `react-native-ble-plx` 连接，支持服务与特征发现、读、写和通知订阅。已连接的设备仍需授权；没有配置桥接时返回 `unsupported`。这不是 Android/iPhone 实物验证。 |
 
 平台依据：[服务发现](https://docs.taro.zone/docs/apis/device/bluetooth-ble/getBLEDeviceServices)、[特征读取](https://docs.taro.zone/docs/apis/device/bluetooth-ble/readBLECharacteristicValue)、[写入](https://docs.taro.zone/en/docs/3.x/apis/device/bluetooth-ble/writeBLECharacteristicValue)，以及项目锁定的 Taro 4.3.3 `bluetooth-ble.d.ts`。本分支正式测试入口 `bun run typecheck`、`bun run test`、`bun test`；`qa/wireless-consumer.mjs --browser` 编译微信并通过真正 H5 交互确认降级。
 

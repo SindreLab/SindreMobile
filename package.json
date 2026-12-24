@@ -76,6 +76,14 @@
     "./hardware/biometric": {
       "react-native": "./src/hardware/biometric/index.native.ts",
       "default": "./src/hardware/biometric/index.ts"
+    },
+    "./hardware/controls": {
+      "react-native": "./src/hardware/controls/index.native.ts",
+      "default": "./src/hardware/controls/index.ts"
+    },
+    "./hardware/peripherals": {
+      "react-native": "./src/hardware/peripherals/index.native.ts",
+      "default": "./src/hardware/peripherals/index.ts"
     }
   },
   "scripts": {
