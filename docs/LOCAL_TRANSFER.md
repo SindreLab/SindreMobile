@@ -1,6 +1,6 @@
 # 局域网文件互传：LocalSend HTTPS 收发与实测边界
 
-这是 [设备互联规划](CONNECT.md) 中的 LocalSend v2.2 HTTP 文件上传子集。库提供通用接收器、Android 前台收件宿主及隔离的 Node HTTPS 宿主，支持受认证的文件流式收发；普通移动/H5 入口不加载 Node 库；均不能据此宣布官方客户端或实体手机验收完成。没有改变既有的[发现与配对契约](LAN_PAIRING.md)。没有通过扫描建立信任、自动接收或静默云中转。可选宿主只打开业务明确选中的源或应用私有临时文件，不枚举用户目录。
+这是 [设备互联规划](CONNECT.md) 中的 LocalSend v2.2 HTTP 文件上传子集。库提供通用接收器、Android / iOS 前台收件宿主及隔离的 Node HTTPS 宿主，支持受认证的文件流式收发；普通移动/H5 入口不加载 Node 库；均不能据此宣布官方客户端或实体手机验收完成。没有改变既有的[发现与配对契约](LAN_PAIRING.md)。没有通过扫描建立信任、自动接收或静默云中转。可选宿主只打开业务明确选中的源或应用私有临时文件，不枚举用户目录。
 
 ## 最简调用
 
@@ -41,7 +41,7 @@ if (result.ok) onLeaveScreen(() => result.value.close())
 
 允许同批选择部分文件、并发上传各自获准的项。内存入口每项最多 2 MiB，总计 16 MiB；显式配置 stream 后走单独的流式入口，见下节。拒收返回 403，全部不需要返回 204；错误摘要返回 422，不能得到成功回执。监听接口、TLS 身份、权限和保存位置属于宿主；默认模板并未启动一个 LocalSend 常驻接收服务。
 
-## Android：前台收件，不依赖 Node 或 GMS
+## Android / iOS：前台收件，不依赖 Node 或 GMS
 
 ```ts
 import {nearby} from 'sindremobile/connect'
@@ -52,9 +52,17 @@ const opened = await nearby.receive({label: '工作手机', peer: verifiedContac
 if (opened.ok) showAddressAndStopButton(opened.value.address, opened.value.port, opened.value.stop)
 ```
 
-每台 Android 的私钥由 AndroidKeyStore 生成，不出设备。`verifiedContact` 包含通过可信渠道获取并核对的对方 `{label,certificate,fingerprint}`，只传公钥证书，不能用从广播里看到的名字代替核对。选择本机接口并确认开启后，才申请 [Android 17 局域网权限](https://developer.android.com/privacy-and-security/local-network-permission) 和开启双向认证 TLS。未传地址时只选当前活动 Wi-Fi / 有线网络的一个明确私网接口，用户看到并同意后才监听。没有唯一地址时不猜、不扫描；可显式传入该接口 IP 或回环地址。切换网络即撤销。每件文件由用户确认；Java 宿主直接写入应用私有缓存并计算 SHA-256，JS 不接收文件内容，通过共享状态机验证后只获得文件 URI、元信息和完整性类别。退出页、退后台或到期即关闭。需要重新构建自有 Expo App，Expo Go 没有此模块。iOS、微信、H5 的本接口明确返回不支持，不会替换成明文服务或自动云中转。
+每台 Android 的私钥由 AndroidKeyStore 生成，不出设备。`verifiedContact` 包含通过可信渠道获取并核对的对方 `{label,certificate,fingerprint}`，只传公钥证书，不能用从广播里看到的名字代替核对。选择本机接口并确认开启后，才申请 [Android 17 局域网权限](https://developer.android.com/privacy-and-security/local-network-permission) 和开启双向认证 TLS。未传地址时只选当前活动 Wi-Fi / 有线网络的一个明确私网接口，用户看到并同意后才监听。没有唯一地址时不猜、不扫描；可显式传入该接口 IP 或回环地址。切换网络即撤销。每件文件由用户确认；Java 宿主直接写入应用私有缓存并计算 SHA-256，JS 不接收文件内容，通过共享状态机验证后只获得文件 URI、元信息和完整性类别。退出页、退后台或到期即关闭。需要重新构建自有 Expo App，Expo Go 没有此模块。微信、H5 的本接口明确返回不支持，不会替换成明文服务或自动云中转。
 
 HTTP 头解析复用 [NanoHTTPD 2.3.1](https://github.com/NanoHttpd/nanohttpd/tree/nanohttpd-project-2.3.1)，TLS 和证书校验使用系统 JSSE；只接受固定长度上传。执行`SINDRE_NANOHTTPD_SOURCE=/本机/官方2.3.1/NanoHTTPD.java node qa/android-local-receive.mjs` 可用 Java 21、Node 22.18+、OpenSSL 重现以下 JVM 结果（校验上游源码版本，不自动下载）。
+
+### iOS 的实现和验收条件
+
+同一个 `nearby.receive` 与 `nearby.getLocalDeviceIdentity`。默认 Expo 模板自动链接 Apple 模块：用 Network.framework 的 NWListener 绑定用户同意的本机私网接口，通过系统 Security 做双向 TLS 与所选证书匹配，CFNetwork 解析标准 HTTP，按 64 KiB 写应用私有临时文件；双方确认、核验和回执继续走同一份 TypeScript 状态机。设备密钥由 Keychain 保管，支持 Secure Enclave 的设备由安全隔区签名；只公开证书，绝不打包或共享固定身份。证书签发采用 Apple [Swift Certificates 1.23.1](https://github.com/apple/swift-certificates/tree/1.23.1)，不自写证书算法。离开前台、换网、超时或取消会停止收件并清理未完成文件。
+
+按 Apple [TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)，单纯监听/接受入站 TCP 本身不会触发本地网络授权，不能把“没有弹窗”作为已同意的证据。Bonjour 浏览/发现另按系统提示及 Info.plist 声明处理；设置证书并不安装系统信任根。参考 [在本地网络使用 TLS](https://developer.apple.com/documentation/Network/creating-an-identity-for-local-network-tls)。
+
+在装有 Xcode 26.6（Swift 6.2 及以上）、Node 22.18+ 和 OpenSSL 3 的 macOS 上运行 `node qa/android-local-receive.mjs apple`：仅使用临时软件证书与回环地址，实际编译本模块的 Apple 网络、证书和 HTTP 代码；需要可获取或已缓存官方 SwiftPM 依赖。此命令不安装钥匙串证书，也不代替 iPhone Secure Enclave/系统权限验证。当前开发机只完成源码/Expo 自动链接核对，未取得 macOS 编译或实机结果。请在最终合包阶段按顺序做 macOS 回环、Expo 模拟器构建和真实双机验收。
 
 ## 可选的真实 HTTPS 宿主与大文件
 具备 Node.js 22.18+ HTTPS 和私有文件缓存的宿主可使用专用入口；原生 Hermes、浏览器、微信不能导入此入口。不需要常驻中继，不绑定所有网卡，证书须由应用为每个设备**独立签发/保存并在可信渠道核对**，勿将测试证书、私钥或固定密码放进 App 包内。
@@ -89,7 +97,8 @@ stopped.abort()
 | 流式 HTTPS 宿主 | 真实 Node 双向 TLS、两种发送端：独立标准 HTTPS 客户端及 SDK 发送器。每次 13,104,273 B 逐块落到私有文件后与源 SHA-256 相同；错误摘要不发布且删除暂存，拒收或未入网不读源。仅回环。 |
 | H5 / 微信小程序 | 同一生成项目导入模块并编译；H5 浏览器默认明确降级，不发上传请求。微信设备运行未测。 |
 | Android 默认收件宿主 | 真实生产 Java TLS/HTTP/流式文件类与独立 Node 发送端，经 OpenJDK 21 固定回环传 13,104,273 B，拒收零源读取、错摘要无交付且清理。Expo 自动链接识别模块；AndroidKeyStore、系统权限、实机及真实 Wi-Fi 尚未验证。 |
-| iOS / 微信 | 没有等同的默认 HTTPS 接收驱动；不启动本地监听。 |
+| iOS 默认收件宿主 | 已接官方 Network、Security、CFNetwork、Keychain 与 Expo 默认模板，已核原生模块解析；未在 Mac/Xcode 上编译，未做移动设备收发。 |
+| 微信 / H5 | 本接口不启动入站 HTTPS 监听；支持的其他传输不受影响。 |
 | 正式 LocalSend 应用 / 路由器 | 未接触。仅验自有夹具与规范第 4 节的直传子集，不声称官方客户端互通、LocalSend 断点续传、聊天、发现、防火墙穿越或广域实测。 |
 
 本模块不自动添加互传按钮或进行隐式网络接入。后续真机验收只在已获授权的隔离 Wi‑Fi 用合成文件进行，记录浏览器/微信宿主限制、Android 无 GMS、iOS 本地网络权限和实机双向同意；文件选择可复用项目已有统一文件能力，不在这里另写选择器。

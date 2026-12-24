@@ -134,7 +134,7 @@ class SindreLocalHttpsModule : Module() {
             manager.registerDefaultNetworkCallback(watch);subscription=watch
             require(manager.activeNetwork==original)
           }
-          expiry=Executors.newSingleThreadScheduledExecutor().also { timer->timer.schedule({close()},windowMs.toLong(),TimeUnit.MILLISECONDS) }
+          expiry=Executors.newSingleThreadScheduledExecutor().also { timer->timer.schedule(Runnable { close() },windowMs.toLong(),TimeUnit.MILLISECONDS) }
           mapOf("port" to next.listeningPort, "fingerprint" to LocalHttpsServer.fingerprint(local))
         } catch(e:Exception){if(server===next)close() else next.stop();throw e}
       }

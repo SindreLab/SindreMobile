@@ -12,12 +12,14 @@ import {fileURLToPath} from 'node:url'
 import {configureNativeHttps,nearby} from '../src/connect/index.ts'
 import {sendLocalHttpsFile} from '../src/connect/https-host.mjs'
 
+const apple=process.argv[2]==='apple'
+if(apple && process.platform!=='darwin')throw Error('iOS 原生核对需要 Apple Network、Security 和 Xcode；本机不能代测。')
 const source=process.env.SINDRE_NANOHTTPD_SOURCE
-if(!source)throw Error('请使用 README 指定的 NanoHTTPD 2.3.1 源码设置 SINDRE_NANOHTTPD_SOURCE。不会自动下载依赖。')
+if(!apple&&!source)throw Error('请使用 README 指定的 NanoHTTPD 2.3.1 源码设置 SINDRE_NANOHTTPD_SOURCE。不会自动下载依赖。')
 const sha=b=>createHash('sha256').update(b).digest('hex')
 // 上游原文件某些下载器额外附加空行；仅折叠末尾换行，不改变源码。
-const normalized=(await readFile(source,'utf8')).trimEnd()+'\n'
-if(sha(normalized)!=='d326e45ee0ed1e465af59510fbffc044413a9c05bede470d83d8ba2b0b37c923')throw Error('NanoHTTPD 源码与规定的官方版本不一致。')
+const normalized=apple?'':(await readFile(source,'utf8')).trimEnd()+'\n'
+if(!apple&&sha(normalized)!=='d326e45ee0ed1e465af59510fbffc044413a9c05bede470d83d8ba2b0b37c923')throw Error('NanoHTTPD 源码与规定的官方版本不一致。')
 const cwd=fileURLToPath(new URL('../',import.meta.url)),tmp=await mkdtemp(join(tmpdir(),'sindre-java-https-'))
 const disk=join(tmp,'incoming'),cls=join(tmp,'classes')
 await Promise.all([mkdir(disk),mkdir(cls)])
@@ -30,10 +32,11 @@ async function make(label){
 }
 let proc,end,off=()=>{},send=()=>{},callbacks=0,opens=0,accept=true
 try{
-  execFileSync('java',['-Xmx64m','-m','jdk.compiler/com.sun.tools.javac.Main','-d',cls,resolve(source),
+  if(!apple)execFileSync('java',['-Xmx64m','-m','jdk.compiler/com.sun.tools.javac.Main','-d',cls,resolve(source),
     join(cwd,'templates/expo/modules/sindre-local-https/android/src/main/java/expo/modules/sindrelocal/LocalHttpsServer.java'),join(cwd,'qa/connect/LocalHttpsFixture.java')],{stdio:'inherit'})
   const [a,b]=await Promise.all([make('source'),make('receiver')])
-  openssl('pkcs12','-export','-in',join(tmp,'receiver.pem'),'-inkey',join(tmp,'receiver.key'),'-out',join(tmp,'test.p12'),'-passout','pass:sindre-jvm-fixture')
+  if(!apple)openssl('pkcs12','-export','-in',join(tmp,'receiver.pem'),'-inkey',join(tmp,'receiver.key'),'-out',join(tmp,'test.p12'),'-passout','pass:sindre-jvm-fixture')
+  const native=apple?await (await import('./connect/apple-https-build.mjs')).buildAppleLocalFixture({tmp,root:cwd,sender:a,receiver:b}):{bin:'java',args:['-Xmx40m','-cp',cls,'LocalHttpsFixture',join(tmp,'test.p12'),join(tmp,'source.pem'),disk]}
   let event=()=>{},started=false,confirmCount=0,seen
   const bridge={available:()=>true,foreground:()=>true,permission:async()=>{throw Error('loopback must not ask')},
     onBackground:()=>()=>{},randomBytes:n=>new Uint8Array(randomBytes(n)),getIdentity:async()=>({fingerprint:b.fingerprint,certificate:b.cert}),
@@ -41,7 +44,7 @@ try{
     async start(address,port,cert,fingerprint){
       assert.equal(address,'127.0.0.1');assert.equal(port,0);assert.equal(cert,a.cert);assert.equal(fingerprint,a.fingerprint.replaceAll(':','').toLowerCase())
       return new Promise((ok,no)=>{
-        proc=spawn('java',['-Xmx40m','-cp',cls,'LocalHttpsFixture',join(tmp,'test.p12'),join(tmp,'source.pem'),disk],{stdio:['pipe','pipe','pipe']})
+        proc=spawn(native.bin,native.args,{stdio:['pipe','pipe','pipe']})
         end=once(proc,'exit');proc.once('error',no);end.then(()=>{if(!started)no(Error('fixture did not open'))})
         send=(...args)=>{if(proc.stdin.writable)proc.stdin.write(args.map(x=>Buffer.from(String(x)).toString('base64')).join('\t')+'\n')}
         createInterface({input:proc.stdout}).on('line',line=>{
@@ -75,5 +78,5 @@ try{
   const before=await readdir(disk);assert.equal(before.length,1)
   await assert.rejects(sendFile({...file,sha256:'0'.repeat(64)}));assert.deepEqual(await readdir(disk),before);assert.equal(callbacks,1)
   await off();assert.equal(await end.then(x=>x[0]),0)
-  console.log('Android 生产 Java 宿主 / OpenJDK 回环：用户双侧确认；13,104,273 字节，私有文件 SHA-256 一致；拒收不读源、错摘要不交付并清理。AndroidKeyStore/Expo/真机和官方客户端未验。')
+  console.log((apple?'Apple Network.framework / macOS 回环':'Android 生产 Java 宿主 / OpenJDK 回环')+'：用户双侧确认；13,104,273 字节，私有文件 SHA-256 一致；拒收不读源、错摘要不交付并清理。移动端 Keychain/Keystore、Expo、真机和官方客户端未验。')
 }finally{try{await off()}catch{}if(proc?.exitCode===null)proc.kill();await rm(tmp,{recursive:true,force:true})}

@@ -32,12 +32,12 @@ if (Platform.OS === 'android' || Platform.OS === 'ios') configureNativeChat({
   sha256: bytes => { const { digest, CryptoDigestAlgorithm } = require('expo-crypto'); return digest(CryptoDigestAlgorithm.SHA256, bytes) },
 })
 
-// Android 前台收件桥：只登记工厂。不在首屏生成证书、请求网络权限或开启端口。
-if (Platform.OS === 'android') {
+// Android / iOS 前台收件桥：只登记工厂。不在首屏生成证书、请求网络权限或开启端口。
+if (Platform.OS === 'android' || Platform.OS === 'ios') {
   const native = () => require('expo-modules-core').requireOptionalNativeModule('SindreLocalHttps')
   configureNativeHttps({
     available: () => !!native(), foreground: () => AppState.currentState === 'active',
-    permission: async () => !native().needsLocalPermission() || await PermissionsAndroid.request('android.permission.ACCESS_LOCAL_NETWORK') === 'granted',
+    permission: async () => Platform.OS === 'ios' || !native().needsLocalPermission() || await PermissionsAndroid.request('android.permission.ACCESS_LOCAL_NETWORK') === 'granted',
     onBackground: stop => { const sub = AppState.addEventListener('change', state => { if(state === 'background') stop() }); return () => sub.remove() },
     getIdentity: () => native().getIdentity(), getLocalAddress: () => native().getLocalAddress(), randomBytes: n => require('expo-crypto').getRandomBytes(n),
     events: fn => { const sub = native().addListener('localRequest', fn); return () => sub.remove() },
