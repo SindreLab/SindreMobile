@@ -34,6 +34,7 @@ test('真实回环 HTTPS：工作室与访客、订单归属、显式交付、�
         alice=await enter(writer);bob=await enter(guest);assert.notEqual(alice,bob)
         const a=await call('GET','/orders',{session:alice}),b=await call('GET','/orders',{session:bob})
         assert.equal(a.value.profile.canUpload,true);assert.deepEqual(a.value.orders.map(o=>o.id),['FW-021','FW-022']);assert.equal(b.value.profile.canUpload,false)
+        assert.equal((await call('POST','/assistant',{session:alice,json:{prompt:'测试'}})).status,503)
         const member=await call('GET','/membership',{session:alice}),visitor=await call('GET','/membership',{session:bob})
         assert.equal(member.value.state,'active');assert.equal(member.value.uploadModel,true);assert.equal(visitor.value.state,'guest')
         assert.equal((await call('POST','/orders/FW-101/ticket',{session:bob,json:{}})).status,403)
@@ -77,4 +78,16 @@ test('真实回环 HTTPS：工作室与访客、订单归属、显式交付、�
       }
     }finally{await s.close()}
   } finally{rmSync(temp,{recursive:true,force:true})}
+})
+
+test('本机模型适配的请求与响应契约（不加载/不声称验过真实权重）',async()=>{
+ const {localGenerator}=await import('./assistant.mjs')
+ assert.throws(()=>localGenerator('x:cloud'))
+ let request
+ const fixture=localGenerator('local-test',async(target,init)=>{request={target,init};return Response.json({done:true,response:'contract sample'})})
+ assert.equal(await fixture('synthetic prompt',new AbortController().signal),'contract sample')
+ assert.equal(request.target,'http://127.0.0.1:11434/api/generate');assert.equal(request.init.redirect,'error')
+ const body=JSON.parse(request.init.body);assert.equal(body.prompt,'synthetic prompt');assert.equal(body.stream,false);assert.ok(!Object.hasOwn(body,'messages'))
+ const incomplete=localGenerator('local-test',async()=>Response.json({done:false,response:'incomplete'}))
+ await assert.rejects(incomplete('synthetic prompt'))
 })

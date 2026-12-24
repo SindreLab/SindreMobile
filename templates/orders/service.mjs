@@ -1,5 +1,6 @@
 /** 受控 HTTPS 联调服务：只监听回环，只用内存样件及合成账户。不是生产身份、文件或订单服务。 */
 import {createServer} from 'node:https'
+import {localGenerator} from './assistant.mjs'
 import {once} from 'node:events'
 import {createReadStream} from 'node:fs'
 import {readFile,realpath,stat} from 'node:fs/promises'
@@ -28,7 +29,7 @@ function live(map,key,now){
 }
 
 /** accountCodes 的键是开发者生成的随机访问码，值为 atelier 或 visitor。无第三方账号、支付或订单写入。 */
-export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,membershipUntil=now()+30*86400000}){
+export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,generate,membershipUntil=now()+30*86400000}){
   if(!accountCodes?.size||[...accountCodes].some(([code,role])=>typeof code!=='string'||code.length<20||code.length>128||!['atelier','visitor'].includes(role)))throw Error('请提供随机合成访问码。')
   const assets=dist?await realpath(dist):null,sessions=new Map(),grants=new Map(),files=new Map()
   // 这些是独立合成工作区，不是令牌。演示重启后工作区不复用；生产应持久化。
@@ -39,6 +40,7 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,m
     return {tier:held?'协作席位':'访客',state:held?(active?'active':'expired'):'guest',
       until:held?new Date(membershipUntil).toISOString():null,readOrders:true,uploadModel:active}
   }
+  const generating=new Set()
   const audit={sessions:0,lists:0,memberships:0,uploads:0,models:0}
   const server=createServer({key,cert,requestTimeout:30000,headersTimeout:15000},async(req,res)=>{
     const send=(n,value)=>{res.writeHead(n,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(value===undefined?undefined:JSON.stringify(value))}
@@ -81,6 +83,22 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,m
         sessions.delete(session);for(const [k,g] of grants)if(g.session===session)grants.delete(k)
         return send(204)
       }
+      if(path==='/api/assistant' && method==='POST'){
+        if(typeof generate!=='function')throw status(503)
+        if(req.headers['content-type']?.split(';')[0]!=='application/json')throw status(415)
+        let data;try{data=JSON.parse((await readBody(req,9*1024)).toString())}catch(e){throw e.status?e:status(400)}
+        if(typeof data?.prompt!=='string'||!data.prompt.trim()||data.prompt.length>2000)throw status(422)
+        if(!live(sessions,session,now))throw status(401)
+        if(generating.has(auth.owner))throw status(429)
+        const stop=new AbortController(),close=()=>stop.abort(),timer=setTimeout(close,55000)
+        res.once('close',close);generating.add(auth.owner)
+        try{
+          const answer=await generate(data.prompt.trim(),stop.signal)
+          if(!live(sessions,session,now))throw status(401)
+          if(typeof answer!=='string'||!answer.trim()||answer.length>12000)throw status(502)
+          return send(200,{answer})
+        }catch(e){throw e.status?e:status(502)}finally{generating.delete(auth.owner);clearTimeout(timer);res.off('close',close)}
+      }
       if(path==='/api/membership'&&method==='GET'){audit.memberships++;return send(200,membership(auth.owner))}
       if(path==='/api/field'&&method==='GET')return send(200,{workspace:spaces.get(auth.owner)})
       const field=/^\/api\/field\/(inspection|booking)$/.exec(path)
@@ -121,6 +139,7 @@ if(process.argv[1]&&fileURLToPath(import.meta.url)===resolve(process.argv[1])){
   const [dist,certPath,keyPath,codePath]=process.argv.slice(2)
   if(!codePath)throw Error('node service.mjs <dist/h5> <cert.pem> <key.pem> <访问码文件>')
   const code=(await readFile(codePath,'utf8')).trim()
-  const s=await openDesk({dist,cert:await readFile(certPath),key:await readFile(keyPath),accountCodes:new Map([[code,'atelier']])})
+  const generate=process.env.SINDRE_LOCAL_MODEL?localGenerator(process.env.SINDRE_LOCAL_MODEL):undefined
+  const s=await openDesk({dist,generate,cert:await readFile(certPath),key:await readFile(keyPath),accountCodes:new Map([[code,'atelier']])})
   console.log('本机联调服务：'+s.origin+'；访问码在你指定的文件中。仅合成数据。')
 }

@@ -6,15 +6,17 @@ import { fileURLToPath } from 'node:url'
 const template = dirname(fileURLToPath(import.meta.url))
 const root = resolve(template,'../..')
 const [target, mode='shop', ...extra] = process.argv.slice(2)
-const usage = 'node templates/shop/create.mjs <新目录> [shop|member|orders|form|booking|dashboard]'
-if (!target || !['shop','member','orders','form','booking','dashboard'].includes(mode) || extra.length) { console.error(usage);process.exit(2) }
+const spokes={chat:'当面聊天',transfer:'当面传文件',assistant:'工作区助手',camera:'相机识别',device:'附近设备',map:'地图路线',media:'音视频工作台',tools:'长度换算'}
+const usage='node cli/index.mjs create <新目录> --template <shop|member|orders|form|booking|dashboard|chat|transfer|assistant|camera|device|map|media|tools>'
+if (!target || !['shop','member','orders','form','booking','dashboard',...Object.keys(spokes)].includes(mode) || extra.length) { console.error(usage);process.exit(2) }
 const fieldNames = { form:'现场记录', booking:'预约意向', dashboard:'现场看板' }
 const fieldMode = Object.hasOwn(fieldNames, mode)
 const orderMode = mode === 'orders'
 const deskSource = resolve(template,'../orders')
-const source = fieldMode ? resolve(template,'../field') : orderMode ? deskSource : template
-const name = fieldMode ? fieldNames[mode] : orderMode ? '样件交付台' : '山野制纸'
-const slug = fieldMode ? 'field'+mode : orderMode ? 'orderdesk' : 'fieldpress'
+const spoke = Object.hasOwn(spokes,mode)
+const source = spoke ? resolve(template,'../capabilities') : fieldMode ? resolve(template,'../field') : orderMode ? deskSource : template
+const name = spoke ? spokes[mode] : fieldMode ? fieldNames[mode] : orderMode ? '样件交付台' : '山野制纸'
+const slug = spoke ? 'tool'+mode : fieldMode ? 'field'+mode : orderMode ? 'orderdesk' : 'fieldpress'
 const dest = resolve(target)
 let owned = false, stage
 try {
@@ -26,18 +28,32 @@ try {
   if (created.error || created.status !== 0) throw Error('基础模板创建失败：' + (created.error?.message ?? created.stderr.trim()))
   const sample = join(app,'examples/field-notes')
   const entry = join(sample,'pages/index')
-  cpSync(join(source,'app'),entry,{recursive:true})
+  if(spoke){
+    if(mode==='chat'||mode==='transfer'){
+      cpSync(join(source,'nearby.tsx'),join(entry,'index.tsx'))
+      for(const name of ['LongText.tsx','LongText.native.tsx','selected.ts','selected.native.ts'])cpSync(join(source,name),join(entry,name))
+      writeFileSync(join(entry,'view.ts'),'export const initialFiles: boolean = '+(mode==='transfer')+'\n')
+    }else if(mode==='assistant'){for(const n of ['adapter.ts','endpoint.ts','parts.tsx','parts.native.tsx','style.css'])cpSync(join(deskSource,'app',n),join(entry,n));cpSync(join(source,'assistant.tsx'),join(entry,'index.tsx'))}
+    else if(mode==='camera')cpSync(join(root,'examples/camera/index.tsx'),join(entry,'index.tsx'))
+    else if(mode==='media'){
+      const file=readFileSync(join(root,'examples/media/MediaCheck.tsx'),'utf8')
+      const from='<Group title="视频"><VideoPlayer src="/fixtures/check.mp4" title="合成测试片" /></Group>'
+      if(!file.includes(from))throw Error('媒体示例入口变更，请先更新模板。')
+      writeFileSync(join(entry,'index.tsx'),"import {LocalVideo} from './LocalVideo'\n"+file.replace(from,'<LocalVideo/>').replace('audio, VideoPlayer, type Clip','audio, type Clip'))
+      cpSync(join(source,'LocalVideo.tsx'),join(entry,'LocalVideo.tsx'))
+    }else{cpSync(join(source,mode+'.tsx'),join(entry,'index.tsx'));if(mode==='tools')cpSync(join(source,'length.ts'),join(entry,'length.ts'))}
+  }else cpSync(join(source,'app'),entry,{recursive:true})
   if (fieldMode) {
     for(const file of ['adapter.ts','endpoint.ts','parts.native.tsx','parts.tsx','style.css']) cpSync(join(deskSource,'app',file),join(entry,file))
     const tab=mode==='form'?'inspection':mode
     writeFileSync(join(entry,'start.ts'),"export const initialView: 'dashboard'|'inspection'|'booking' = '"+tab+"'\n")
-  } else if (!orderMode) writeFileSync(join(entry,'start.ts'),'export const startAtMember: boolean = ' + (mode === 'member') + '\n')
+  } else if (!orderMode && !spoke) writeFileSync(join(entry,'start.ts'),'export const startAtMember: boolean = ' + (mode === 'member') + '\n')
   const html = readFileSync(join(sample,'index.html'),'utf8').replace('项目手记 · SindreMobile',name+' · SindreMobile')
   writeFileSync(join(sample,'index.html'),html)
   writeFileSync(join(sample,'app.config.ts'),"export default defineAppConfig({ pages:['pages/index/index'], window:{ navigationBarTitleText:'"+name+"', navigationBarBackgroundColor:'#fbfaf6', navigationBarTextStyle:'black' } })\n")
   // 原生渲染采用独立 Expo 工具链；Taro 无需加载 React Native 类型。
   const config = join(app,'tsconfig.json'), ts = JSON.parse(readFileSync(config,'utf8'))
-  ts.exclude = [...new Set([...(ts.exclude ?? []),'examples/**/*.native.tsx'])]
+  ts.exclude = [...new Set([...(ts.exclude ?? []),'examples/**/*.native.tsx','examples/**/*.native.ts'])]
   writeFileSync(config, JSON.stringify(ts,null,2)+'\n')
   const manifest = join(app,'templates/expo/app.json')
   const expo = JSON.parse(readFileSync(manifest,'utf8'))
@@ -45,10 +61,15 @@ try {
   expo.expo.android.package='dev.sindremobile.'+slug; expo.expo.ios.bundleIdentifier='dev.sindremobile.'+slug
   writeFileSync(manifest,JSON.stringify(expo,null,2)+'\n')
   // 生成的是应用工程：用实际业务合同替换只适用于 50 行空白 starter 的示例测试。
-  if(orderMode||fieldMode){
+  if(orderMode||fieldMode||mode==='assistant'){
     mkdirSync(join(app,'demo'))
-    for(const file of ['service.mjs','service.test.mjs']) cpSync(join(deskSource,file),join(app,'demo',file))
+    for(const file of ['service.mjs','assistant.mjs','service.test.mjs']) cpSync(join(deskSource,file),join(app,'demo',file))
     writeFileSync(join(app,'tests/core.test.mjs'),"import '../demo/service.test.mjs'\n")
+  } else if(spoke){
+    // 任何模板都保留同一基础组件/SDK，不把商城合同移植到无关示例。
+    const checks={chat:'nearby',transfer:'nearby',device:'ble-gatt',camera:'camera-media',media:'media',map:'map-template'}
+    const suite=mode==='tools'?join(source,'length.contract.mjs'):join(root,'tests',checks[mode]+'.test.mjs')
+    cpSync(suite,join(app,'tests/core.test.mjs'))
   } else {
     const suite = readFileSync(join(template,'contracts.mjs'),'utf8')
     writeFileSync(join(app,'tests/core.test.mjs'),suite + "\nimport * as model from '../examples/field-notes/pages/index/model.ts'\ncontracts(model)\n")

@@ -66,7 +66,11 @@
       "default": "./src/hardware/camera/expo.ts"
     },
     "./storage/draft": "./src/storage/draft.ts",
-    "./app/lock": "./src/app/lock.ts"
+    "./app/lock": "./src/app/lock.ts",
+    "./map": {
+      "react-native": "./src/map/index.native.ts",
+      "default": "./src/map/index.ts"
+    }
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",

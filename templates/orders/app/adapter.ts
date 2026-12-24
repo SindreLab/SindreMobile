@@ -49,6 +49,12 @@ export function createDesk(origin:string) {
         catch(e){if(e && typeof e==='object' && 'status' in e && e.status===409)return {status:'conflict' as const,snapshot:await read()};throw e}
       }}
     },
+    async ask(prompt:string,signal?:AbortSignal){
+      if(typeof prompt!=='string'||!prompt.trim()||prompt.length>2000)throw Error('请输入 1 到 2000 字的文字。')
+      const response=await http.request<{answer:string}>(url.origin+'/api/assistant',{method:'POST',headers:{Authorization:'Bearer '+token},json:{prompt:prompt.trim()},signal,timeout:60000})
+      if(typeof response.data?.answer!=='string'||!response.data.answer.trim()||response.data.answer.length>12000)throw Error('服务没有返回可用文本。')
+      return response.data.answer
+    },
     async membership(){
       const data=await call<Membership>('/membership')
       if(!data || typeof data.tier!=='string' || !['active','expired','guest'].includes(data.state) ||
