@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { ThemeProvider,useTheme } from './controls'
+import { ThemeProvider,useTheme } from './controls.native'
 import { DesignContext } from './design-context'
 import { utcDay, type ActionProps, type EntryProps, type GroupProps, type ManualInputProps, type ScreenProps } from './common'
 
@@ -114,4 +114,4 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, paddingHorizontal: 12, borderWidth: 1, borderRadius: 10, fontSize: 16 },
 })
 
-export * from "./controls"
+export * from "./controls.native"

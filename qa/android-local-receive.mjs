@@ -81,6 +81,7 @@ try{
   for(let n=0;n<80&&(await readdir(disk)).length!==before.length;n++)await new Promise(r=>setTimeout(r,25))
   assert.deepEqual(await readdir(disk),before);assert.equal(callbacks,1)
   await off();assert.equal(await end.then(x=>x[0]),0)
+  console.log((apple?'Apple Network.framework / macOS':'Android 生产 Java / OpenJDK')+' 收件方向已通过：13,104,273 字节、摘要一致、拒收不读源、错摘要清理。')
   await (await import('./connect/native-send-outgoing.mjs')).exerciseOutgoing({native,identity:b,recipient:a,dir:tmp,disk,chunks,size:total,digest})
   console.log((apple?'Apple Network.framework / macOS 回环':'Android 生产 Java 宿主 / OpenJDK 回环')+'：用户双侧确认；13,104,273 字节，私有文件 SHA-256 一致；拒收不读源、错摘要不交付并清理。移动端 Keychain/Keystore、Expo、真机和官方客户端未验。')
 }finally{try{await off()}catch{}if(proc?.exitCode===null)proc.kill();await rm(tmp,{recursive:true,force:true})}

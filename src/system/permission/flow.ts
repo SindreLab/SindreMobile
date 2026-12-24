@@ -1,5 +1,12 @@
 import { NativeIssue } from '../../platform/wechat.ts'
-import type { PermissionName, PermissionStatus } from './index.ts'
+export type PermissionName = 'camera' | 'microphone' | 'location' | 'bluetooth'
+export type PermissionStatus = {
+  state: 'granted' | 'denied' | 'not_requested' | 'unknown'
+  source: 'mini_program' | 'system'
+  /** 只有原生宿主已明确区分时才提供；不能从 unknown 推断永久拒绝。 */
+  restriction?: 'refused' | 'blocked'
+  next: 'none' | 'request' | 'open_settings' | 'native_prompt' | 'manual'
+}
 
 export type PermissionOptions = {
   /** 只取消后续步骤；系统当前授权弹窗仍由用户关闭。 */
@@ -83,7 +90,7 @@ export async function requestPermissionList(
   if (!Array.isArray(names)) throw new NativeIssue('execution_failed', 'names 应为权限名称数组。')
   for (const name of names) validatePermission(name)
   const granted: Partial<Record<PermissionName, PermissionStatus>> = {}
-  for (const name of new Set(names)) {
+  for (const name of new Set<PermissionName>(names)) {
     checkPermissionCancellation(options.signal)
     granted[name] = await ensurePermission(port, name, options)
   }

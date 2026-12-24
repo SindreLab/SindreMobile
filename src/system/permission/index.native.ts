@@ -8,16 +8,16 @@ import {
   nativeCall,
 } from '../../hardware/wireless/runtime.native.ts'
 import { NativeIssue } from '../../platform/wechat.ts'
-import type { PermissionName, PermissionStatus } from './index.ts'
-export type { PermissionName, PermissionStatus } from './index.ts'
 import {
   ensurePermission,
   requestPermissionList,
   permissionLabel,
+  type PermissionName,
+  type PermissionStatus,
   type PermissionOptions,
   type PermissionSettingsOptions,
 } from './flow.ts'
-export type { PermissionOptions, PermissionSettingsOptions } from './flow.ts'
+export type { PermissionName, PermissionStatus, PermissionOptions, PermissionSettingsOptions } from './flow.ts'
 
 const iosNames = {
   camera: 'ios.permission.CAMERA',

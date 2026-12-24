@@ -119,9 +119,13 @@ export const Preview = () => <NativeGraphicsProvider svg={Svg} path={Path} three
   <ImageAnnotator src="file:///temporary/fixture.png" pixelSpacing={[.1,.12]} />
 </NativeGraphicsProvider>
 `)
-  const typecheck = spawnSync(process.execPath, [join(host, 'node_modules/typescript/bin/tsc'),
-    '--types', 'react', '--noEmit', '--strict', '--skipLibCheck', '--jsx', 'react-jsx',
-    '--target', 'ES2022', '--module', 'ESNext', '--moduleResolution', 'bundler', '--resolveJsonModule', '--allowImportingTsExtensions', 'native-consumer.tsx'],
+  writeJson(join(host, 'tsconfig.consumer.json'), {
+    compilerOptions: { types: ['react'], noEmit: true, strict: true, skipLibCheck: true,
+      jsx: 'react-jsx', target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler',
+      moduleSuffixes: ['.native', ''], resolveJsonModule: true, allowImportingTsExtensions: true },
+    files: ['native-consumer.tsx'],
+  })
+  const typecheck = spawnSync(process.execPath, [join(host, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.consumer.json'],
   { cwd: host, env, stdio: 'inherit', windowsHide: true })
   assert.equal(typecheck.status, 0, typecheck.error?.message || 'Expo 公开接口类型验收未通过')
   console.log('Expo React 19、SVG、GLView 与 ImageManipulator 可选真实类型接入通过')
@@ -130,7 +134,7 @@ function verifyStlTypes(host) {
   writeJson(join(host, 'tsconfig.stl.json'), {
     compilerOptions: {
       types: ['react'], noEmit: true, strict: true, skipLibCheck: true, jsx: 'react-jsx',
-      target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', resolveJsonModule: true,
+      target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', moduleSuffixes: ['.native',''], resolveJsonModule: true,
       baseUrl: '.', paths: { sindremobile: ['./src/ui/index.native.tsx'],
         'sindremobile/graphics': ['./src/graphics/index.native.tsx'] },
     },

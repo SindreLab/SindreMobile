@@ -12,19 +12,13 @@ import {
   ensurePermission,
   requestPermissionList,
   permissionLabel,
+  type PermissionName,
+  type PermissionStatus,
   type PermissionOptions,
   type PermissionSettingsOptions,
 } from './flow.ts'
-export type { PermissionOptions, PermissionSettingsOptions } from './flow.ts'
+export type { PermissionName, PermissionStatus, PermissionOptions, PermissionSettingsOptions } from './flow.ts'
 
-export type PermissionName = 'camera' | 'microphone' | 'location' | 'bluetooth'
-export type PermissionStatus = {
-  state: 'granted' | 'denied' | 'not_requested' | 'unknown'
-  source: 'mini_program' | 'system'
-  /** 只有原生宿主已明确区分时才提供；不能从 unknown 推断永久拒绝。 */
-  restriction?: 'refused' | 'blocked'
-  next: 'none' | 'request' | 'open_settings' | 'native_prompt' | 'manual'
-}
 const scopes = { camera: 'scope.camera', microphone: 'scope.record', location: 'scope.userLocation' } as const
 const systemKeys = {
   camera: 'cameraAuthorized',

@@ -21,7 +21,7 @@ if args.count == 8 {
   guard args[5]=="send",let port=UInt16(args[6]) else {exit(6)}
   let file=URL(fileURLWithPath:args[7])
   let client=try AppleLocalSend(queue:queue,address:"127.0.0.1",port:port,local:local,peer:source,timeout:90000,
-    sourceRoot:file.deletingLastPathComponent(),onOpen:{say(["open"])},progress:{n in say(["progress",String(n)])})
+    sourceRoot:file.deletingLastPathComponent(),onOpen:{say(["open"])},diagnostic:{stage in FileHandle.standardError.write(Data(("Apple send: "+stage+"\n").utf8))},progress:{n in say(["progress",String(n)])})
   queue.async {client.ready{ok in say([ok ? "ready" : "error"])}}
   while let line=readLine(){
     let parts=line.components(separatedBy:"\t").map{String(decoding:Data(base64Encoded:$0) ?? Data(),as:UTF8.self)}

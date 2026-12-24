@@ -120,3 +120,12 @@ jobs:
           sleep 8
           kill -0 "$pid"
           echo 'iPhone Simulator installed, launched, and process alive after 8 s. UI, camera and physical device still unverified.'
+          mkdir -p dist/native-evidence
+          xcrun simctl io "$udid" screenshot dist/native-evidence/default-ios.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-native-ios-launch-evidence
+          path: dist/native-evidence/
+          if-no-files-found: warn
+          retention-days: 7

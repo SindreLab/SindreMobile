@@ -62,3 +62,14 @@
 ### 本次合包前开发证据
 
 本地候选归并前各分支已固定提交，开发单测、浏览器和本地回环通过不代表正式集中回归。合并重叠后的 Bun 1.3.14 锁已统一生成，根冻结依赖安装成功；根公开出口文件存在性及共享 TS 语法检查成功，旧 CLI 合同与新 QR、相机宿主、图片工具、可见视频播放定向回归 18 / 18 通过。当前云端共享资源不足令全量严格 TypeScript 进程返回 137，必须在独立 runner 完成正式严格类型构建。实际产品级视觉审核、三端（Android、iPhone、微信 AppID）真实照片/扫码/硬件/局域网文件以及原始病例性能仍需实测。
+
+### 首次集中验收（候选 fcc9e3b）
+
+- [实际 H5/微信构建、视觉与本地媒体](https://github.com/SindreLab/SindreMobile/actions/runs/51494852162/job/159139215386) 通过，保存 [原始证据](https://github.com/SindreLab/SindreMobile/actions/runs/51494852162/artifacts/17730089260)。Chromium 159：390×844、320×740；按钮实际按压缩放 0.9784 / 下沉 1.07993 px，按钮高度48px；PNG 裁剪64×48、JPEG 压缩100×50、二维码132×132、原图不变；真实非关键帧视频截取1.25s、保留音轨、静音去除音轨、虚拟相机640×480。WebGL1 合成768三角面旋转差17,467像素，复位差0，测距标记两点。均不是物理手机或真实AppID运行。人工检查原图发现确认弹窗偏至左上角，修订后加入实际中心坐标与安全间距验收。
+- [Android 默认原生 APK](https://github.com/SindreLab/SindreMobile/actions/runs/51494851955/job/159139213125) 构建成功，实际编译同协议 HTTPS Kotlin/Java 模块；[JVM↔Node](https://github.com/SindreLab/SindreMobile/actions/runs/51494852162/job/159139215512) 双方向各13,104,273字节、同意后读取及错误摘要清理通过，不代表跨设备实测。
+- [共享严格 TypeScript 首次门槛](https://github.com/SindreLab/SindreMobile/actions/runs/51494851956/job/159139213678) 未通过：Native STL 文件进入 Web 编译、共享权限类型解析冲突；[旧原生图形消费者](https://github.com/SindreLab/SindreMobile/actions/runs/51494851921/job/159139212898) 读取历史 CLI 和实际 Expo ImageManipulator 类型契约不一致。集中修复保留真实原生编译门槛，并继续使用官方SDK类型。
+- 合包本地全量 Node 首次452/453：唯一失败为14模板连续生成的子进程中断；独立复现有 SIGKILL。现在基础生成入口在同一进程共享，业务模板代理复测18/18，合包 CLI 复测10/10；权限独立Web/Expo真实类型及35/35回归通过，图片/图形/相机集成定向10/10通过；整包最终验收仍取后续同一提交的全部结果。
+- [Apple Network/Security 合同](https://github.com/SindreLab/SindreMobile/actions/runs/51494852162/job/159139215015) 实际编译 Swift 应用代码成功（111.60s），但发送人收到拒绝时状态为 execution_failed 而非 declined，回环合同未通过；不得标记 iOS 局域网发件已验。
+- [可选 Android 原生 STL](https://github.com/SindreLab/SindreMobile/actions/runs/51494851976/job/159139214091) APK 真实构建成功（8m23s）；运行机没有已配置的读写 KVM，未运行模拟器，未更改系统权限。
+- Web/微信公开子路径别名实际 Vite 消费复现并修正：统一从 package.exports 选择真实平台源码；根包 TypeScript 自引用解析保留，Node-only 路径不加入 Web/微信。
+- Apple 发件修正采用原接收端真实验收过的系统 Network TLS 管道，保留明确身份校验、双方同意后流式读取、不代理重定向及取消，不把本地语法检查称为真 Apple 通过；下一轮原合同重复验收并保留双方向细分日志。

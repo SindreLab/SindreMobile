@@ -10,9 +10,6 @@ on:
       - .github/workflows/p0-native-graphics.yml
 permissions:
   contents: read
-env:
-  # 独立使用 #4 的已审原生工具链，不抄写构建器或将 #4 的代码混进这个 PR。
-  NATIVE_CLI_REF: '3585041c3750958ab3d3439d9d886226e11ec96d'
 jobs:
   hermes:
     if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -21,11 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: ${{ env.NATIVE_CLI_REF }}
-          path: .ci-native-cli
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -36,7 +28,7 @@ jobs:
       - name: Shared outline and Android/iOS Hermes with and without SVG
         run: |
           node --test tests/graphics.test.mjs
-          node qa/native-graphics.mjs .ci-native-cli bundle dist/native-graphics-hermes
+          node qa/native-graphics.mjs . bundle dist/native-graphics-hermes
       - uses: actions/upload-artifact@v4
         with:
           name: native-graphics-hermes
@@ -52,11 +44,6 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: ${{ env.NATIVE_CLI_REF }}
-          path: .ci-native-cli
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -85,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           out=dist/native-graphics-android
-          node qa/native-graphics.mjs .ci-native-cli android "$out"
+          node qa/native-graphics.mjs . android "$out"
           python3 -c 'import sys, zipfile; z=zipfile.ZipFile(sys.argv[1]); ds=[x for x in z.namelist() if x.startswith("classes") and x.endswith(".dex")]; assert ds and any(b"com/horcrux/svg" in z.read(d) for d in ds), "APK lacks native SVG code"' "$out/app-preview.apk"
           echo 'Android debug-signed APK includes native SVG and embedded Hermes. Runtime and hardware not verified.'
       - uses: actions/upload-artifact@v4
@@ -105,11 +92,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: ${{ env.NATIVE_CLI_REF }}
-          path: .ci-native-cli
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22.18.0'
@@ -122,7 +104,7 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = arm64
           out=dist/native-graphics-ios
-          node qa/native-graphics.mjs .ci-native-cli ios "$out"
+          node qa/native-graphics.mjs . ios "$out"
       - name: Launch Simulator, capture true SVG, unsupported 3D, no backend, and restored outline
         timeout-minutes: 8
         run: |

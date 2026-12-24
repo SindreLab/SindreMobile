@@ -3,7 +3,7 @@ type NativeRef<F extends string>={width:number;height:number;saveAsync(options:{
 type Context<F extends string>={crop(rect:{originX:number;originY:number;width:number;height:number}):Context<F>;resize(size:{width:number|null;height:number|null}):Context<F>;renderAsync():Promise<NativeRef<F>>;release():void}
 type NativeFormats<F extends string>={JPEG:F;PNG:F;WEBP?:F}
 /** 原生仅绑定 Expo 官方 ImageManipulator 对象，不将原生依赖打包到 H5/微信。 */
-export function createNativeImageEditor<F extends string>(sdk:{ImageManipulator:{manipulate(uri:string):Context<F>};SaveFormat:NativeFormats<F>},host:{info(uri:string):Promise<{width:number;height:number}>;releaseOwned?(uri:string):Promise<void>|void}):ImageEditorDriver{
+export function createNativeImageEditor<F extends string>(sdk:{ImageManipulator:{manipulate(uri:string):Context<NoInfer<F>>};SaveFormat:NativeFormats<F>},host:{info(uri:string):Promise<{width:number;height:number}>;releaseOwned?(uri:string):Promise<void>|void}):ImageEditorDriver{
   const local=(s:string)=>/^(?:file|content|ph|assets-library):\/\//.test(s)||/^\/(?!\/)/.test(s)
   async function run(source:string,format:ImageFormat,quality:number,operation:(c:Context<F>,w:number,h:number)=>void):Promise<ImageOutput>{
     const {width,height}=await host.info(source)

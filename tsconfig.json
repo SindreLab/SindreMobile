@@ -29,5 +29,5 @@
     "src",
     "examples"
   ],
-  "exclude": ["src/**/*.native.ts", "src/**/*.native.tsx"]
+  "exclude": ["src/**/*.native.ts", "src/**/*.native.tsx", "src/graphics/native-stl-viewer.tsx"]
 }

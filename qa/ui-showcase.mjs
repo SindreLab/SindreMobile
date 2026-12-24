@@ -56,6 +56,8 @@ try {
   await page.mouse.up()
   const dialog=page.getByRole('dialog',{name:'确认预览'})
   await dialog.waitFor()
+  const modalBox=await dialog.boundingBox()
+  assert.ok(modalBox&&modalBox.x>=16&&modalBox.y>=16&&Math.abs(modalBox.x+modalBox.width/2-195)<=2&&Math.abs(modalBox.y+modalBox.height/2-422)<=2,'弹窗必须居中且保留两侧安全间距')
   await page.screenshot({path:join(output,'dialog-light.png')})
   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'})
   await action.click()
@@ -88,6 +90,6 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.locator('.sm-ui-scope.sm-ui-no-motion').waitFor()
   assert.deepEqual(errors,[])
-  writeFileSync(join(output,'result.json'),JSON.stringify({project,transform,buttonHeight:box.height,deviceVerified:false,viewports:[[390,844],[320,740]],cases:'layout, press, dialog escape, toast, select, validation, switch, theme, slider, gestures, reduced motion'},null,2))
+  writeFileSync(join(output,'result.json'),JSON.stringify({project,transform,buttonHeight:box.height,deviceVerified:false,viewports:[[390,844],[320,740]],cases:'layout, press, centered dialog escape, toast, select, validation, switch, theme, slider, gestures, reduced motion'},null,2))
   console.log('截图和实际交互结果：'+output)
 } finally {await browser?.close();server.close()}

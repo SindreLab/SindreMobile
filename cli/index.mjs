@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
 import { inspectToolchains } from './doctor.mjs'
-import { buildNative, EXPO_HOST_FILES, isStarterSource } from './native.mjs'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { buildNative } from './native.mjs'
+import { createProject } from './create-project.mjs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { basename, dirname, join, relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(import.meta.url)
 const [action, arg, ...rest] = process.argv.slice(2)
 const allowed = ['weapp', 'h5', 'android', 'ios']
-const starterTests = ['browser-http','cli','core','doctor','native-cli'].map(name => 'tests/' + name + '.test.mjs')
 const message = e => e instanceof Error ? e.message : String(e)
 const hostNote = {
   android: 'P0 Android：build 生成可脱离 Metro 的调试签名 APK；本 CLI 不安装或启动设备。',
@@ -62,27 +62,15 @@ function build(platform) {
     return { output: relative(root, dest), ...native }
   } finally { if (existsSync(stage)) rmSync(stage, { recursive: true, force: true }) }
 }
-function createProject(where) {
-  if (!where) throw Error('用法：node cli/index.mjs create MyApp')
-  const dest = resolve(where)
-  if (existsSync(dest)) throw Error('目录已存在，不会覆盖：' + dest)
-  mkdirSync(dest)
-  try {
-    for (const file of ['package.json','bun.lock','tsconfig.json','babel.config.js','config','src','cli','examples/field-notes',...starterTests,'.gitignore','project.config.json','docs/P0.md','docs/NATIVE_CLI.md','docs/AI_NATIVE.md','templates/mediapipe','templates/mediapipe-language','templates/speech','templates/expo/modules',...EXPO_HOST_FILES.map(name => 'templates/expo/' + name)]) {
-      mkdirSync(dirname(join(dest,file)), { recursive: true })
-      cpSync(join(root, file), join(dest, file), { recursive: true, filter: isStarterSource })
-    }
-  } catch (e) { rmSync(dest, { recursive: true, force: true }); throw e }
-  console.log('已创建 ' + basename(dest) + '。进入目录后 bun install --frozen-lockfile，再 bun run dev。')
-}
+
 try {
   const named=action==='create' && rest.length===2 && rest[0]==='--template'
   if ((!named && rest.length) || !['create','doctor','dev','build'].includes(action)) throw Error('用法：create <新目录> [--template 名称] | doctor | dev [h5|weapp] | build <weapp|h5|android|ios|all>')
   if(named){
     const entry=join(root,'templates/shop/create.mjs')
     if(!arg || !existsSync(entry))throw Error('请在含有可编辑模板目录的 SindreMobile 仓库运行 create <新目录> --template <名称>。')
-    const result=spawnSync(process.execPath,[entry,arg,rest[1]],{stdio:'inherit'})
-    if(result.error || result.status!==0)throw Error('没有生成模板。请检查模板名称及目标路径。')
+    const { createTemplate } = await import(pathToFileURL(entry).href)
+    createTemplate(arg, rest[1])
   }else if (action === 'create') createProject(arg)
   else if (action === 'doctor') {
     if (arg && arg !== '--json') throw Error('用法：doctor [--json]')
