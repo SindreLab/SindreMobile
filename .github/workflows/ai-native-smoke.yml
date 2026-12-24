@@ -58,7 +58,11 @@ jobs:
           node qa/ai/install-task-fixtures.mjs "$RUNNER_TEMP/sindre-vision-models"
           echo "SINDRE_MEDIAPIPE_MODELS=$RUNNER_TEMP/sindre-vision-models" >> "$GITHUB_ENV"
           echo "SINDRE_MEDIAPIPE_LANGUAGE_MODELS=$RUNNER_TEMP/sindre-vision-models" >> "$GITHUB_ENV"
-          node qa/ai/native-smoke.mjs templates/expo/index.js "$RUNNER_TEMP/sindre-vision-models"
+          if [[ "${{ matrix.platform }}" == "android" ]]; then
+            node qa/ai/native-smoke.mjs templates/expo/index.js "$RUNNER_TEMP/sindre-vision-models" --android-diagnostics
+          else
+            node qa/ai/native-smoke.mjs templates/expo/index.js "$RUNNER_TEMP/sindre-vision-models"
+          fi
       - name: Android toolchain for existing public build entry
         if: matrix.platform == 'android'
         shell: bash

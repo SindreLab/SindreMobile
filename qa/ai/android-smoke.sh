@@ -7,14 +7,58 @@ adb install -r "$apk"
 adb shell am force-stop "$id"
 adb logcat -c
 adb shell am start -W -n "$id/.MainActivity"
+# Only public third-party R8 declarations, read from the exact Gradle-resolved AAR/JAR files.
+# Never dump an application's other configuration or Gradle credentials.
+r8_evidence() {
+  config=dist/android/qa-r8-configuration.txt
+  if [[ -f "$config" ]]; then
+    echo 'Merged release R8 rules (official SDK classes):'
+    grep -Ei -A 2 'com\.google\.(mediapipe|protobuf|common\.flogger)|androidx\.(room|work)' "$config" | head -200 || true
+  else echo 'Merged R8 configuration unavailable'; fi
+  python3 - <<'PY' || true
+from pathlib import Path
+import os
+from zipfile import ZipFile
+from io import BytesIO
+root = Path(os.environ.get('GRADLE_USER_HOME', Path.home() / '.gradle')) / 'caches/modules-2/files-2.1'
+groups = ['com.google.mediapipe','com.google.protobuf','com.google.flogger','androidx.room','androidx.work']
+def rules(z):
+    for name in z.namelist():
+        leaf = name.lower()
+        if leaf.endswith(('proguard.txt','proguard-rules.pro','consumer-rules.pro')) or ('meta-inf/' in leaf and 'proguard' in leaf and leaf.endswith(('.pro','.txt','.pgcfg'))):
+            print('RULES:', name)
+            print(z.read(name).decode('utf-8','replace')[:6000])
+for group in groups:
+    for path in sorted((root / group).glob('*/*/*/*')):
+        if path.suffix not in ('.aar','.jar') or path.name.endswith(('-sources.jar','-javadoc.jar')):
+            continue
+        print('PUBLIC SDK ARTIFACT:', '/'.join(path.relative_to(root).parts[:3]), path.name)
+        with ZipFile(path) as z:
+            rules(z)
+            if 'classes.jar' in z.namelist():
+                with ZipFile(BytesIO(z.read('classes.jar'))) as j:
+                    rules(j)
+PY
+}
 diagnostics() {
   pid=$(adb shell pidof -s "$id" 2>/dev/null | tr -d '\r' || true)
   echo "Native AI test app PID: $pid"
   # Capture this synthetic test process's SDK/JNI diagnostics, not arbitrary emulator apps.
   if [[ "$pid" =~ ^[0-9]+$ ]]; then adb logcat -d --pid="$pid" -t 250 || true; fi
   echo 'Native AI test app JS/runtime diagnostics:'
-  adb logcat -d -s ReactNativeJS:V AndroidRuntime:E | tail -180 || true
+  trace=$(mktemp)
+  adb logcat -d -s SindreAIQANative:V ReactNativeJS:V AndroidRuntime:E > "$trace" || true
+  tail -260 "$trace"
+  mapping=dist/android/qa-r8-mapping.txt
+  jar=$(find "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/com.android.tools/r8" -name 'r8-*.jar' -print -quit 2>/dev/null || true)
+  if [[ -f "$mapping" && -n "$jar" ]]; then
+    echo 'Retraced native SDK exceptions:'
+    sed -E 's/^.* (SindreAIQANative|AndroidRuntime): //' "$trace" |
+      java -cp "$jar" com.android.tools.r8.retrace.Retrace "$mapping" | tail -180 || true
+  else echo 'R8 Retrace or mapping unavailable'; fi
+  rm -f "$trace"
   adb logcat -b crash -d -t 80 || true
+  r8_evidence
 }
 for i in $(seq 1 55); do
   if adb shell uiautomator dump /sdcard/sindre-ai-smoke.xml >/dev/null 2>&1; then

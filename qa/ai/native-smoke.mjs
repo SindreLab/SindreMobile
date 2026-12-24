@@ -1,7 +1,7 @@
 // CI-only demo source generator: tests the real Expo JS entry without adding UI to the product.
 import { deflateSync } from 'node:zlib'
 import { writeFileSync,readFileSync } from 'node:fs'
-import { resolve,join } from 'node:path'
+import { resolve,join,dirname } from 'node:path'
 
 // Independent synthetic images. No camera, personal file, network input or new PNG dependency.
 const pack = n => {const b=Buffer.alloc(4);b.writeUInt32BE(n>>>0);return b}
@@ -120,3 +120,39 @@ function App(){const [message,set]=useState('AI WAITING');useEffect(()=>{let liv
 return React.createElement(View,{style:{flex:1,justifyContent:'center'}},React.createElement(Text,{accessible:true,accessibilityLabel:message},message))}
 registerRootComponent(App)`
 writeFileSync(resolve(host),demo)
+
+// Android-only CI instrumentation. The product bridge and CLI are not changed in the committed tree.
+// A synthetic test build still uses the identical classifier invocation and propagates its exception.
+if(process.argv[4]==='--android-diagnostics'){
+  const root=resolve(dirname(host),'../..')
+  const bridge=join(root,'templates','mediapipe','android','src','main','java','app','sindre','mediapipe','SindreMediaPipeModule.kt')
+  const cli=join(root,'cli','native.mjs')
+  function replaceOnce(source,needle,replacement){
+    if(source.split(needle).length!==2)throw Error('Android AI QA instrumentation target changed: '+needle.slice(0,150))
+    return source.replace(needle,replacement)
+  }
+  const begin='    AsyncFunction("open") { bytes: ByteArray, maxResults: Int ->\n'
+  const end='    }\n    AsyncFunction("classify")'
+  const caught=`      } catch (failure: Throwable) {
+        android.util.Log.e("SindreAIQANative", "Native AI open failed", failure)
+        if (failure is ExceptionInInitializerError) {
+          failure.exception?.let { android.util.Log.e("SindreAIQANative", "Initializer cause", it) }
+        }
+        throw failure
+      }
+`
+  let source=readFileSync(bridge,'utf8')
+  source=replaceOnce(source,begin,begin+'      try {\n')
+  source=replaceOnce(source,end,caught+end)
+  const anchor="  const apk = requireFile(join(project, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk'))"
+  const evidence=`  // QA only: preserve the actual release R8 evidence before the native temp project is removed.
+  for(const file of ['configuration.txt','mapping.txt']){
+    const input=join(project,'app','build','outputs','mapping','release',file)
+    if(existsSync(input))cpSync(input,join(out,'qa-r8-'+file))
+    else console.log('QA R8 evidence unavailable: '+file)
+  }
+`
+  const command=replaceOnce(readFileSync(cli,'utf8'),anchor,evidence+anchor)
+  writeFileSync(bridge,source)
+  writeFileSync(cli,command)
+}
