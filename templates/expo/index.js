@@ -2,6 +2,7 @@ import React from 'react'
 import { registerRootComponent } from 'expo'
 import { AppState, NativeModules, Platform } from 'react-native'
 import Zeroconf from 'react-native-zeroconf'
+import { setNativeActionHosts } from 'sindremobile/system/actions'
 import { configureNativeNearby, configureNativeChat } from 'sindremobile/connect'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import FieldNotes from './examples/field-notes/pages/index/index'
@@ -17,6 +18,12 @@ if (Platform.OS === 'android' || Platform.OS === 'ios') configureNativeNearby({
     if (s === 'background') stop()
   }); return () => listener.remove() },
 })
+
+// 注册剪贴板方法不读取任何内容；只会在前台用户点击复制 / 读取预览时加载官方 Expo 模块。
+if (Platform.OS === 'android' || Platform.OS === 'ios') setNativeActionHosts({clipboard:{
+  setStringAsync: text => require('expo-clipboard').setStringAsync(text),
+  getStringAsync: () => require('expo-clipboard').getStringAsync(),
+}})
 
 // 不使用 registerGlobals 或 getUserMedia：仅建已由两端确认的数据通道；没有 ICE 云服务器。
 if (Platform.OS === 'android' || Platform.OS === 'ios') configureNativeChat({

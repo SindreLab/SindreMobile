@@ -66,9 +66,20 @@ try {
     assert.equal((await b.sendFile({name:'two.bin',bytes:ba},{confirm:()=>true})).ok,true)
   }
   assert.deepEqual(receivedA[0].bytes,ba);assert.deepEqual(receivedB[0].bytes,ab);assert.equal(p.at(-1),ab.length)
-  accepts=false
+  if(process.argv.includes('--sharing')){
+    const to={name:'测试乙',peer:a},before=receivedB.length
+    const list=[0,1,2].map(n=>({name:'batch-'+n+'.bin',bytes:bytes(32001+n,n)}))
+    const sent=await nearby.sendFiles(list,{to,confirm:m=>m.to==='测试乙'&&m.value.length===3})
+    assert.equal(sent.value?.state,'delivered');assert.deepEqual(receivedB.slice(before),list)
+    let readCount=0
+    const shared=await nearby.shareClipboard({to,read:async()=>{readCount++;return {ok:true,value:'合成剪贴板文本'}},
+      confirm:m=>m.to==='测试乙'&&m.value==='合成剪贴板文本'})
+    assert.ok(shared.ok);assert.equal(readCount,1);assert.equal(textsB.at(-1),'合成剪贴板文本')
+    console.log('同一份确认清单的 32001/32002/32003 字节已逐件回执、逐字节一致；合成剪贴板单次预览后送达。未读取系统真实剪贴板。')
+  }
+  const previousFileCount=receivedB.length;accepts=false
   assert.equal((await a.sendFile({name:'declined.bin',bytes:ab},{confirm:()=>true})).reason,'permission_denied')
-  assert.equal(receivedB.length,1)
+  assert.equal(receivedB.length,previousFileCount)
   if(nativeHost){assert.equal(localChannels,2);assert.ok(digests>=6);console.log('原生宿主注册路径：无浏览器全局 crypto、两端均以本地可靠通道 id=0 配对，调用系统摘要 '+digests+' 次；并非真实手机。')}
   console.log('两个独立 werift 0.29.4 WebRTC 对端仅绑定 127.0.0.1，经过公开 nearby.chat：一致核对码、双向文字回执、131089 和 65553 字节双向完整比对、对端拒绝零文件。未使用 STUN/TURN，不是两台设备。')
 }finally{for(const peer of active)peer.close();await Promise.allSettled(connections.map(pc=>pc.close()));if(nativeHost&&previousCrypto)Object.defineProperty(globalThis,'crypto',previousCrypto)}

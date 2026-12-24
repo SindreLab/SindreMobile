@@ -23,7 +23,7 @@ const reasons:Record<Reason,string>={unsupported:'本机没有可用读取器或
 const ok=<T>(value:T):Result<T>=>({ok:true,value})
 const fail=<T>(reason:Reason)=>capabilityFailure<T>('nearby.contactSend','peer',reason,reasons[reason])
 const validId=(x:unknown):x is string=>typeof x==='string'&&idPattern.test(x)
-const validName=(x:unknown):x is string=>typeof x==='string'&&x.trim()===x&&x.length>0&&x.length<=64&&
+export const validContactName=(x:unknown):x is string=>typeof x==='string'&&x.trim()===x&&x.length>0&&x.length<=64&&
   !/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(x)
 function cardId(text:unknown){
   if(typeof text!=='string'||text.length>prefix.length+64||!text.startsWith(prefix))return undefined
@@ -73,7 +73,7 @@ async function selectAndSend(file:ChatFile,opts:SendOptions,select:(s:ReadOption
   if(!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>120000)return fail('execution_failed')
   const contacts=new Map<string,NearbyContact>(),sessions=new Set<NearbyChat>()
   for(const c of opts.contacts){
-    if(!c||!validId(c.id)||!validName(c.name)||contacts.has(c.id)||sessions.has(c.peer))return fail('execution_failed')
+    if(!c||!validId(c.id)||!validContactName(c.name)||contacts.has(c.id)||sessions.has(c.peer))return fail('execution_failed')
     if(!isVerifiedChat(c.peer))return fail('unsupported')
     contacts.set(c.id,Object.freeze({id:c.id,name:c.name,peer:c.peer}));sessions.add(c.peer)
   }

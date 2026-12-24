@@ -2,13 +2,14 @@ import { checkedText, NativeIssue, optional } from '../../platform/wechat.ts'
 import type { MobileFile } from '../../storage/file/picker.ts'
 export type SharedFile = MobileFile | string
 export type NativeActionHosts = {
-  clipboard?: { setStringAsync(text: string): Promise<boolean> }
+  clipboard?: { setStringAsync(text: string): Promise<boolean>; getStringAsync?():Promise<string> }
   sharing?: { isAvailableAsync(): Promise<boolean>; shareAsync(uri: string): Promise<void> }
 }
 export type ActionHost = {
   platform: string
   dial?(number: string): Promise<void>
   copy?(text: string): Promise<void>
+  readClipboard?(): Promise<string>
   shareText?(text: string): Promise<void>
   shareFile?(file: SharedFile): Promise<void>
 }
@@ -42,6 +43,16 @@ export function makeActions(current: () => ActionHost) {
       },
     },
     clipboard: {
+      /** 只在用户主动点击「读取剪贴板」时调用一次；不监控变化、不写回、不自动共享。 */
+      read() {
+        const host=current()
+        return optional('clipboard.read',host,async()=>{
+          if(!host.readClipboard)throw new NativeIssue('unsupported')
+          const value=await host.readClipboard()
+          if(typeof value!=='string')throw new NativeIssue('execution_failed')
+          return value
+        })
+      },
       /** 用户点击后复制文本，只写不读；允许显式复制空文本。 */
       copy(text: string) {
         const host = current()
@@ -78,6 +89,7 @@ export function makeActions(current: () => ActionHost) {
 }
 
 export type NativeSystem = {
+  AppState?: { currentState: string | null }
   Linking: { openURL(url: string): Promise<unknown> }
   Share: { share(content: { message: string }): Promise<{ action: string }>; sharedAction: string; dismissedAction: string }
 }
@@ -94,6 +106,10 @@ export function nativeActions(system: () => NativeSystem, optionalHosts: () => N
         if (response?.action === api.dismissedAction) throw new NativeIssue('cancelled')
         if (response?.action !== api.sharedAction) throw new NativeIssue('unavailable')
       },
+      readClipboard: typeof clipboard?.getStringAsync==='function' ? async()=>{
+        if(system().AppState?.currentState!=='active')throw new NativeIssue('unavailable','请在前台点击读取剪贴板。')
+        return clipboard.getStringAsync!()
+      }:undefined,
       copy: clipboard ? async text => {
         if (!(await clipboard.setStringAsync(text))) throw new NativeIssue('execution_failed')
       } : undefined,

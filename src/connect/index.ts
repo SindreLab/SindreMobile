@@ -1,3 +1,4 @@
+import { sendText, sendFile, sendFiles, shareClipboard } from './sending.ts'
 import { getContactCard, scanSend, touchSend } from './contact.ts'
 import { createReceiveCache } from './resume.ts'
 import { createChatRoom } from './room.ts'
@@ -199,7 +200,7 @@ export function createNearby({ platform = platformOf(), driver, peerTtlMs = 30_0
   }
   return {
     /** 例：const paired = await nearby.chat({ exchange, confirm, onText })；无公网信令。 */
-    chat, getSignalCodes, createSignalScanner, createRoom:createChatRoom, createReceiveCache, getContactCard, scanSend, touchSend,
+    chat, getSignalCodes, createSignalScanner, createRoom:createChatRoom, createReceiveCache, getContactCard, scanSend, touchSend, sendText, sendFile, sendFiles, shareClipboard,
     /** 例：nearby.getCapabilities()；只读配置，不探测网络。 */
     getCapabilities() {
       return { platform: host, mode: activeMode, discover: !!discover, pair: !!pair, manualAddress: !!pair, advertise: !!mdns }
@@ -284,7 +285,7 @@ function current() {
 }
 /** 业务使用的共享入口。只有用户点击查找或公开服务时才启动系统操作。 */
 export const nearby: ReturnType<typeof createNearby> = {
-  chat, getSignalCodes, createSignalScanner, createRoom:createChatRoom, createReceiveCache, getContactCard, scanSend, touchSend,
+  chat, getSignalCodes, createSignalScanner, createRoom:createChatRoom, createReceiveCache, getContactCard, scanSend, touchSend, sendText, sendFile, sendFiles, shareClipboard,
   getCapabilities: () => current().getCapabilities(),
   scan: (options) => current().scan(options),
   advertise: (port, options) => current().advertise(port, options),
@@ -304,3 +305,4 @@ export type { SignalImage, SignalPages, ScanProgress } from './signal-qr.ts'
 export type { ChatRoom, CreateRoomOptions, RoomDelivery, RoomMember, RoomRoster, RoomText } from './room.ts'
 export type { ReceiveCache } from './resume.ts'
 export type { NearbyContact, ContactCard, ContactPrompt, ScanSendOptions, TouchSendOptions } from './contact.ts'
+export type { FileBatch, BatchDelivery, ClipboardShareOptions, FileSendOptions } from './sending.ts'

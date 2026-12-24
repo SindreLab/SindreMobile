@@ -207,3 +207,23 @@ test('RN 内置系统 UI：标准 tel 交接，不调用电话权限；分享拒
   await assertFail(api.share.text('sample'),'cancelled');action='sharedAction';await ok(api.share.text('sample'))
   action='unknown';await assertFail(api.share.text('sample'),'unavailable')
 })
+
+test('剪贴板仅在明确调用 read 时单次读取，不支持或 H5 后台/无手势不读系统，不泄露原始报错',async()=>{
+ let calls=0
+ await fixture('weapp',{wx:{getClipboardData(o){calls++;o.success({data:'仅此合成项'})}}},async()=>{
+   assert.equal(calls,0);assert.equal(await ok(clipboard.read()),'仅此合成项');assert.equal(calls,1)
+ })
+ await fixture('h5',browser({clipboard:{readText:async()=>{calls++;return '合成浏览器项'}}}),async()=>{
+   document.visibilityState='hidden';await assertFail(clipboard.read(),'unavailable')
+   document.visibilityState='visible';navigator.userActivation.isActive=false;await assertFail(clipboard.read(),'unavailable')
+   navigator.userActivation.isActive=true;assert.equal(await ok(clipboard.read()),'合成浏览器项');assert.equal(calls,2)
+   window.isSecureContext=false;await unsupported(clipboard.read());assert.equal(calls,2)
+ })
+ await fixture('weapp',{wx:{getClipboardData(o){o.fail({errMsg:'getClipboardData:fail auth deny PRIVATE-TEST'})}}},async()=>{
+   const denied=await clipboard.read();assert.equal(denied.reason,'permission_denied');assert.ok(!denied.message.includes('PRIVATE-TEST'))
+ })
+ const native=nativeActions(()=>({AppState:{currentState:'active'}}),()=>({clipboard:{getStringAsync:async()=>{calls++;return '系统样本'}}}))
+ assert.equal(await ok(native.clipboard.read()),'系统样本')
+ const background=nativeActions(()=>({AppState:{currentState:'background'}}),()=>({clipboard:{getStringAsync:async()=>{calls++;return '不应读取'}}}))
+ await assertFail(background.clipboard.read(),'unavailable');assert.equal(calls,3)
+})

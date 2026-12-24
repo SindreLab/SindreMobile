@@ -126,6 +126,23 @@ NFC 只从被用户轻触的 NFC Forum Text 标签选择目标，**不是两部�
 
 `node qa/connect/peer-session.mjs --native-host --qr --contact` 用 ZXing-C++ 独立解出联系人二维码实际像素，以标准 NDEF Text 数据替代实体读头，在两个仅回环的 WebRTC 对端双向逐字节核对 131089 和 65553 字节。未用物理标签、相机或两台手机验收。原生 NFC/摄像头由各自硬件宿主提供；没有已验证的读头不要显示「轻触成功」。
 
+### 只发给当前所选的人：文字、批量、剪贴板
+
+```ts
+const to = { name: '接收工作台', peer: verifiedChat }
+await nearby.sendText('下一组已准备好', { to })
+await nearby.sendFile(file, { to, confirm: ({ to, value }) => askToSend(to, [value]) })
+const sent = await nearby.sendFiles(files, { to, confirm: ({ to, value }) => askToSend(to, value) })
+if (sent.ok) showFileResults(sent.value.files)  // delivered / declined / failed / not_attempted
+await nearby.shareClipboard({ to, confirm: ({ to, value }) => showFullTextAndAsk(to, value) })
+```
+
+批次锁定已核对的目标及最多 16 个文件（每个不超过 2 MiB、总计不超过 16 MiB），发送者一次看到完整清单，接收者逐件决定。拒收一项不妨碍下一个；连接断开或用户取消后不继续发，已收到的不会重复发送。传文件只提供给接收者的应用回调，自行选择保存位置。
+
+剪贴板必须由用户点击「读取并预览」；确认提示接收者及**完整文本**后才会传到普通单聊，不读取历史、不监视变化、不向收件人的系统剪贴板写入。最多 4096 个字符，不截断。H5 需要前台 HTTPS/localhost 与浏览器手势及权限；微信使用系统 [getClipboardData](https://developers.weixin.qq.com/miniprogram/dev/api/device/clipboard/wx.getClipboardData.html)；仓库 Expo 模板默认惰性绑定 [Expo Clipboard](https://docs.expo.dev/versions/latest/sdk/clipboard/) 并要求前台。若系统不允许，用户可自行粘贴，再传 `{ to, text: pastedText, confirm }`，不会再次读系统。SDK 缺少宿主时明确返回不可用，不自动读取任何剪贴板。
+
+在同一台机器的两个真实 WebRTC 端点上可运行 `node qa/connect/peer-session.mjs --native-host --sharing`：三个文件 32001、32002、32003 字节逐件比对，合成剪贴板仅在一次预览后发出；不代表已读取真实手机或个人剪贴板。
+
 ### 平台与实测边界
 
 | 场景 | 提供 | 尚不能据此声称 |
