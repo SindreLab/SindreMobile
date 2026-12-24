@@ -6,6 +6,6 @@ export function getGraphicsCapabilities():GraphicsCapabilities {
     const canGL=typeof WebGL2RenderingContext!=='undefined'
     return {imageAnnotation:'available',outline:'available',modelPreview:canGL?'conditional':'unsupported',surfaceMeasure:canGL?'conditional':'unsupported',stlEdit:'conditional'}
   }
-  if(process.env.TARO_ENV==='weapp')return {imageAnnotation:'available',outline:'conditional',modelPreview:'unsupported',surfaceMeasure:'unsupported',stlEdit:'unsupported'}
+  if(process.env.TARO_ENV==='weapp')return {imageAnnotation:'available',outline:'conditional',modelPreview:'unsupported',surfaceMeasure:'unsupported',stlEdit:'conditional'}
   return {imageAnnotation:'unsupported',outline:'unsupported',modelPreview:'unsupported',surfaceMeasure:'unsupported',stlEdit:'unsupported'}
 }

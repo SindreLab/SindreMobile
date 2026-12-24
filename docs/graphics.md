@@ -76,8 +76,8 @@ if(getGraphicsCapabilities().stlEdit!=='unsupported') {
 ```
 
 - 图像输入为 `{width,height,data}`（RGBA，不预乘 alpha）。编辑顺序为裁剪、翻转、90° 整角度旋转，可选灰度。图层从下至上合成，支持负偏移、透明度、隐藏；默认单次输出上限 16,777,216 像素，可通过 `maxPixels` 调整。纯数值能力不负责平台相册授权/解码。
-- 数值网格输入为一维 `positions` 和 `indices`（每 3 个一组），仅支持已列出的仿射变换和按面编号删除；镜像时修正三角面绕序。未实现雕刻、布尔等完整 CAD 功能。H5 的文件级编辑按需调用 Three.js 官方 STLLoader/STLExporter，原生/微信可使用数值网格接口，不会假装已打开 STL。
-- `getGraphicsCapabilities()` 只给能力入口状态，**不创建场景，不证明当前设备已经加载**。例如 H5 有 WebGL2 时 `modelPreview` 仍为 `conditional`。微信/原生 STL 仍由真实适配决定；图片远程权限、格式及设备可用性仍要处理。
+- 数值网格输入为一维 `positions` 和 `indices`（每 3 个一组），仅支持已列出的仿射变换和按面编号删除；镜像时修正三角面绕序。未实现雕刻、布尔等完整 CAD 功能。Android、iOS、微信和 H5 的同一条 `await editSTL(bytes, options)` 可以直接编辑**二进制 STL**。无需 WebGL、SVG、网络、文件系统或可选图形库；传入宿主已读取的 ArrayBuffer。输出是新副本，保留文件头和留下三角面的两字节属性，不写原文件。按变换后的顶点重新计算法向，默认 64 MiB 上限，可显式传 `maxBytes`。H5 的文本 STL 仍按需使用 Three.js 官方 STLLoader/STLExporter；原生/微信遇到文本格式明确返回 `unsupported_format`，损坏或预算超限单独报错。可编辑字节不代表能渲染或已在实体设备验过。
+- `getGraphicsCapabilities()` 只给能力入口状态，**不创建场景，不证明当前设备已经加载**。例如 H5 有 WebGL2 时 `modelPreview` 仍为 `conditional`。支持二进制编辑的平台将 `stlEdit` 标作 `conditional`（取决于格式和预算）；微信/原生三维预览仍由渲染适配决定；图片远程权限、格式及设备可用性仍要处理。
 - 模型量的是两个最前方可见表面点之间的**直线**，不是沿曲面距离，不是屏幕像素，也不是临床精度认证。默认不启用。在 H5 用 `<ThreeViewer src={file} measure modelUnit="mm" onMeasure={save}/>`。STL 本身没有单位；未知时不要指定 mm，默认显示“模型单位”。回调给原 STL 坐标 `{from:[x,y,z],to:[x,y,z],distance}`。点击空白不会造出测量点；测距和旋转互不抢手势。
 
 ## 真实模型性能基线复测

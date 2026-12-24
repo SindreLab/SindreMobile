@@ -1,9 +1,12 @@
-import type { MeshEdit } from './mesh-edit'
+import { binaryFacetCount, checkSTLBudget, copyBinaryFacets, type STLEdit } from './portable-stl.ts'
 import { editTriangleMesh } from './mesh-edit'
 import { inspectSTL } from './stl-source'
 
-/** 使用官方 STLLoader/STLExporter。返回独立的二进制副本，不写原文件、不下载或上传模型。 */
-export async function editSTL(bytes:ArrayBuffer,options:MeshEdit={}):Promise<ArrayBuffer> {
+/** 二进制与移动端共享定长处理，文本使用官方 STLLoader/STLExporter。返回独立的二进制副本，不写原文件、不下载或上传模型。 */
+export async function editSTL(bytes:ArrayBuffer,options:STLEdit={}):Promise<ArrayBuffer> {
+  checkSTLBudget(bytes,options.maxBytes)
+  const count=binaryFacetCount(bytes)
+  if(count!==null)return copyBinaryFacets(bytes,count,options)
   inspectSTL(bytes)
   const [{STLLoader},{STLExporter},{BufferGeometry,BufferAttribute,Mesh,MeshBasicMaterial}]=await Promise.all([
     import('three/addons/loaders/STLLoader.js'),import('three/addons/exporters/STLExporter.js'),import('three')])
