@@ -49,8 +49,22 @@ try {
   assert.equal((await a.sendText('离线单聊')).ok,true);assert.equal((await b.sendText('收到')).ok,true)
   assert.deepEqual(textsA,['收到']);assert.deepEqual(textsB,['离线单聊'])
   const ab=bytes(131089,3),ba=bytes(65553,9),p=[]
-  assert.equal((await a.sendFile({name:'one.bin',bytes:ab},{confirm:()=>true,onProgress:x=>p.push(x)})).ok,true)
-  assert.equal((await b.sendFile({name:'two.bin',bytes:ba},{confirm:()=>true})).ok,true)
+  if(process.argv.includes('--contact')){
+    const cardB=await nearby.getContactCard('receiver-b'),cardA=await nearby.getContactCard('receiver-a')
+    assert.ok(cardB.ok&&cardA.ok)
+    const {decodeImages}=await import('./qr-roundtrip.mjs'),[actualQR]=decodeImages([cardB.value.imageUri])
+    const approved=[]
+    assert.equal((await nearby.scanSend({name:'one.bin',bytes:ab},{contacts:[{id:'receiver-b',name:'乙',peer:a}],
+      read:async()=>({ok:true,value:actualQR}),confirm:m=>{approved.push(m);return true},onProgress:x=>p.push(x)})).ok,true)
+    // 标准 NDEF Text 记录通过注入读头送入公开接口；没有使用实体 NFC 读写器。
+    assert.equal((await nearby.touchSend({name:'two.bin',bytes:ba},{contacts:[{id:'receiver-a',name:'甲',peer:b}],
+      read:async()=>({ok:true,value:[cardA.value.ndef]}),confirm:m=>{approved.push(m);return true}})).ok,true)
+    assert.deepEqual(approved.map(x=>[x.name,x.file.name,x.file.size]),[['乙','one.bin',131089],['甲','two.bin',65553]])
+    console.log('联系人：一方独立解码二维码像素，另一方读取注入的标准 NFC Text 记录，均提示真实目标/文件，走已配对的离线通道。')
+  }else{
+    assert.equal((await a.sendFile({name:'one.bin',bytes:ab},{confirm:()=>true,onProgress:x=>p.push(x)})).ok,true)
+    assert.equal((await b.sendFile({name:'two.bin',bytes:ba},{confirm:()=>true})).ok,true)
+  }
   assert.deepEqual(receivedA[0].bytes,ba);assert.deepEqual(receivedB[0].bytes,ab);assert.equal(p.at(-1),ab.length)
   accepts=false
   assert.equal((await a.sendFile({name:'declined.bin',bytes:ab},{confirm:()=>true})).reason,'permission_denied')

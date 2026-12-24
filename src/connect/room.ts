@@ -7,6 +7,9 @@ type RoomPort = {
   send: (key:string,text:string,options:ChatSendOptions)=>Promise<Result<void>>
 }
 const verified=new WeakMap<NearbyChat,RoomPort>()
+/** 只接受本 SDK 已双向确认的通道；卡片、别名和地址都不能替代此检查。 */
+export const isVerifiedChat=(peer:NearbyChat)=>verified.has(peer)
+export const detachRoomPort=(peer:NearbyChat)=>{verified.delete(peer)}
 /** 内部连接到普通消息层；公开入口不接收任意地址、驱动标记或自称可信的会话。 */
 export function attachRoomPort(peer:NearbyChat,port:RoomPort){verified.set(peer,port)}
 

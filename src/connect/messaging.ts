@@ -1,15 +1,15 @@
 import { receiveStore, type ReceiveCache, type ResumeLease } from './resume.ts'
-import { attachRoomPort } from './room.ts'
+import { attachRoomPort, detachRoomPort } from './room.ts'
 import { capabilityFailure, type Reason, type Result } from '../platform/capability.ts'
 
 type FileMeta = Readonly<{ name: string; size: number; resumeBytes?:number; previouslyReceived?:boolean }>
-type FileReceived = Readonly<{ name: string; bytes: Uint8Array }>
+export type ChatFile = Readonly<{ name: string; bytes: Uint8Array }>
 export type ChatHandlers = {
   /** 不提供即不接收；本函数返回成功后才向对端确认送达。 */
   onText?: (text: string) => void | Promise<void>
   /** 需要真实的本次接收确认；不提供不会接收文件。 */
   acceptFile?: (file: FileMeta) => boolean | Promise<boolean>
-  onFile?: (file: FileReceived) => void | Promise<void>
+  onFile?: (file: ChatFile) => void | Promise<void>
   /** 只给已通过独立渠道确认是同一个联系人的会话复用。默认不缓存文件。 */
   receiveCache?:ReceiveCache
   onClose?: () => void
@@ -18,12 +18,14 @@ export type ChatSendOptions = { signal?: AbortSignal }
 export type ChatFileOptions = ChatSendOptions & { confirm: (file: FileMeta) => boolean | Promise<boolean>; onProgress?: (sent: number, total: number) => void; resume?:boolean; onResume?:(info:Readonly<{offset:number;total:number;alreadyReceived:boolean}>)=>void }
 export type NearbyChat = {
   sendText(text: string, options?: ChatSendOptions): Promise<Result<void>>
-  sendFile(file: FileReceived, options: ChatFileOptions): Promise<Result<void>>
+  sendFile(file: ChatFile, options: ChatFileOptions): Promise<Result<void>>
   close(): void
 }
 const limit = 2 * 1024 * 1024, chunk = 16 * 1024
 const safeName = (s: unknown): s is string => typeof s === 'string' && s.length > 0 && s.length <= 160 &&
   s !== '.' && s !== '..' && s.trim() === s && !/[\\/\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(s)
+export const validChatFile = (file:ChatFile) => safeName(file?.name) && file?.bytes instanceof Uint8Array &&
+  file.bytes.byteLength>0 && file.bytes.byteLength<=limit
 const validText = (s: unknown): s is string => typeof s === 'string' && s.trim().length > 0 && s.length <= 4096
 /** 仅注入宿主标准 SHA-256 实现。SDK 不实现摘要算法，不修改全局 crypto。 */
 export type ChatDigest = (bytes: Uint8Array<ArrayBuffer>) => Promise<ArrayBuffer>
@@ -60,7 +62,7 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
   }
   function close() {
     if(closed)return
-    closed=true;rooms.clear();dropRx(true);cancelChoice?.('unavailable');pending?.reject(new ChatFault('unavailable'));pending=undefined
+    closed=true;detachRoomPort(peer);rooms.clear();dropRx(true);cancelChoice?.('unavailable');pending?.reject(new ChatFault('unavailable'));pending=undefined
     dc.removeEventListener('message', got);dc.removeEventListener('close', close);dc.removeEventListener('error', close)
     try {disconnect()} finally {try { handlers.onClose?.() } catch { /* 应用回调不阻塞清理 */ }}
   }
@@ -157,7 +159,7 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
     async sendFile(file,options) {
       const size=file?.bytes?.byteLength??0
       if(!digest)return capabilityFailure('nearby.sendFile','peer','unsupported','本端缺少可用的文件摘要接口。')
-      if(!safeName(file?.name)||!(file?.bytes instanceof Uint8Array)||size<1||size>limit)
+      if(!validChatFile(file))
         return capabilityFailure('nearby.sendFile','peer','execution_failed','请选择不带路径的 1 字节至 2 MiB 文件。')
       if(closed||txBusy||localChoice)return capabilityFailure('nearby.sendFile','peer','unavailable',reasons.unavailable)
       if(!options?.confirm||options.signal?.aborted)return capabilityFailure('nearby.sendFile','peer','cancelled',reasons.cancelled)

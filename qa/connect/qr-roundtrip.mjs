@@ -7,6 +7,15 @@ export async function qrRoundTrip(nearby,signal,role) {
  const {total}=source.value,images=[]
  try{for(let i=1;i<=total;i++){const page=source.value.page(i);assert.ok(page.ok);images.push(page.value.imageUri)}}
  finally{source.value.close()}
+ const frames=decodeImages(images)
+ const scanner=nearby.createSignalScanner(role);let got=''
+ try{for(const frame of frames.reverse()){const checked=await scanner.add(frame);assert.ok(checked.ok);if(checked.value.signal)got=checked.value.signal}}
+ finally{scanner.close()}
+ assert.equal(got,signal);console.log(role+'：独立读码 '+total+' 页（倒序）并还原一致')
+ return got
+}
+
+export function decodeImages(images){
  const python=process.env.SINDRE_TEST_PYTHON||'python3'
  const decoded=spawnSync(python,['-c',`
 import base64, io, json, sys
@@ -21,10 +30,5 @@ for uri in json.load(sys.stdin):
 json.dump(rows,sys.stdout)
 `],{input:JSON.stringify(images),encoding:'utf8',maxBuffer:2*1024*1024})
  assert.equal(decoded.status,0,'独立二维码读取失败；需 Pillow 及 zxing-cpp。')
- const frames=JSON.parse(decoded.stdout);assert.equal(frames.length,total)
- const scanner=nearby.createSignalScanner(role);let got=''
- try{for(const frame of frames.reverse()){const checked=await scanner.add(frame);assert.ok(checked.ok);if(checked.value.signal)got=checked.value.signal}}
- finally{scanner.close()}
- assert.equal(got,signal);console.log(role+'：独立读码 '+total+' 页（倒序）并还原一致')
- return got
+ const frames=JSON.parse(decoded.stdout);assert.equal(frames.length,images.length);return frames
 }

@@ -1,3 +1,4 @@
+import type qrGenerator from 'qrcode-generator'
 import { capabilityFailure, type Reason, type Result } from '../platform/capability.ts'
 import { chatDigest, inspectChatSignal } from './chat.ts'
 import { digestBytes } from './messaging.ts'
@@ -18,6 +19,12 @@ async function signature(source:string,digest:NonNullable<ReturnType<typeof chat
   return Array.from(await digestBytes(digest,Uint8Array.from(source,x=>x.charCodeAt(0))),n=>n.toString(16).padStart(2,'0')).join('')
 }
 
+export function renderQrImage(qr:typeof qrGenerator,text:string){
+  const code=qr(0,'M');code.addData(text,'Byte');code.make()
+  // 四模块静区且每模块四像素；业务应保持正方形、黑白对比，不裁边。
+  return {width:(code.getModuleCount()+8)*4,imageUri:code.createDataURL(4,16)}
+}
+
 /** 在本机把 nearby.chat 交出的信令制成分页二维码；按需画当前页，不上传地址或自动调用相机。页码从 1 开始。 */
 export async function getSignalCodes(source:string,role:SignalRole):Promise<Result<SignalPages>> {
   if(!checkRole(role)||typeof source!=='string'||source.length>width*max||!/^[\x20-\x7e]+$/.test(source))return fail('execution_failed')
@@ -33,10 +40,8 @@ export async function getSignalCodes(source:string,role:SignalRole):Promise<Resu
       if(!signal||Date.now()>=expires){close();return fail('unavailable')}
       if(!Number.isInteger(index)||index<1||index>total)return fail('execution_failed')
       try{
-        const code=qr(0,'M'),part=signal.slice((index-1)*width,index*width)
-        code.addData(prefix+tag+'/'+index+'/'+total+'/'+part,'Byte');code.make()
-        // 四模块静区且每模块 4 像素，GIF 为单帧；业务应保持正方形、黑白对比而不裁边。
-        return ok(Object.freeze({index,total,width:(code.getModuleCount()+8)*4,imageUri:code.createDataURL(4,16)}))
+        const part=signal.slice((index-1)*width,index*width)
+        return ok(Object.freeze({index,total,...renderQrImage(qr,prefix+tag+'/'+index+'/'+total+'/'+part)}))
       }catch{return fail('execution_failed')}
     }}))
   }catch{return fail('execution_failed')}

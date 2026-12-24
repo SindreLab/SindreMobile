@@ -108,6 +108,24 @@ if (joined.ok) {
 
 `cd qa/connect && node room-session.mjs` 使用 3 个应用身份、3 对仅回环的真实 WebRTC 会话：各自发言并取得 6 个接收回执；一人退出后明确报告部分送达。这不是三台实体设备，也不是微信原生群聊。
 
+### 扫码 / 轻触联系人卡片发文件
+
+第一次先用上面的当面配对建立会话。之后可用固定的短 ID 挑选已经确认的收件人，减少临发文件时选错同名人员的机会。卡片不包含姓名、地址、身份凭证、文件或连接邀请；复制一张卡不能冒充那个人。
+
+```ts
+const contacts = [{ id: 'desk-west-04', name: '西侧工位', peer: verifiedChat }]
+const card = await nearby.getContactCard('desk-west-04')
+if (card.ok) showImage(card.value.imageUri) // 也可用支持 NDEF 的工具把 card.value.ndef 写入自己的空白标签
+const confirm = ({ name, file }) => askUser(`把 ${file.name}（${file.size} 字节）发给「${name}」？`)
+await nearby.scanSend(file, { contacts, confirm }) // 一次点击只读一个码
+// 已接入 sindremobile/hardware/nfc 的构建：import { nfc } from 'sindremobile/hardware/nfc'
+await nearby.touchSend(file, { contacts, confirm, read: nfc.read })
+```
+
+NFC 只从被用户轻触的 NFC Forum Text 标签选择目标，**不是两部手机相碰就能配对**，也不会把文件写到标签上；数据仍走已核对的加密单聊，收件人还须单独确认。ID 取 8–64 个 ASCII 字母、数字、下划线或连字符，列表仅含本机已配对且未关闭的联系人。设备没有读头、未知或多个不一致卡片、无权限或取消都不会改发给别人；可回到现有的手动选择发送。只支持与普通单聊相同的 1 字节到 2 MiB 单个文件。
+
+`node qa/connect/peer-session.mjs --native-host --qr --contact` 用 ZXing-C++ 独立解出联系人二维码实际像素，以标准 NDEF Text 数据替代实体读头，在两个仅回环的 WebRTC 对端双向逐字节核对 131089 和 65553 字节。未用物理标签、相机或两台手机验收。原生 NFC/摄像头由各自硬件宿主提供；没有已验证的读头不要显示「轻触成功」。
+
 ### 平台与实测边界
 
 | 场景 | 提供 | 尚不能据此声称 |
