@@ -45,7 +45,7 @@ export function matchMediaPipeAndroidSdk(gradle) {
   return gradle.replace(property,(_m,indent,v)=>indent+'minSdkVersion Math.max(('+v+') as int, 28)')
 }
 
-/** 仅为选装原生 Tasks 的生产宿主补齐官方 Room / Protobuf Lite 反射规则，不关闭 R8。 */
+/** 仅为选装原生 Tasks 的生产宿主保护 Room、Protobuf Lite 与 Flogger 必要的反射/栈帧。 */
 export function configureMediaPipeAndroidSdk(project) {
   const gradleFile=join(project,'app','build.gradle')
   const rulesFile=join(project,'app','proguard-rules.pro')
@@ -60,9 +60,16 @@ export function configureMediaPipeAndroidSdk(project) {
   // protobuf 官方 java/lite/proguard.pgcfg：MessageSchema 需要按原名读取生成消息字段。
   // 只保留 GeneratedMessageLite 的字段，不冻结消息方法或整个 MediaPipe/Protobuf SDK。
   const proto='-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }'
+  // Flogger 0.6: FluentLogger.forEnclosingClass() 必须留在栈中，且
+  // StackBasedCallerFinder.findLoggingClass() 明确跳过一个自身栈帧。R8 内联任一方法会使查找失败。
+  // 只保留这两个方法对应的类与方法体，不冻结其他日志实现或 MediaPipe 包。
+  const caller='-keep class com.google.common.flogger.FluentLogger { public static com.google.common.flogger.FluentLogger forEnclosingClass(); }'
+  const finder='-keep class com.google.common.flogger.backend.system.StackBasedCallerFinder { public java.lang.String findLoggingClass(java.lang.Class); }'
   const missing=[
     ['# AndroidX Room / WorkManager reflective constructors (R8 full mode)',room],
     ['# Protobuf Java Lite reflective message fields (R8 full mode)',proto],
+    ['# Flogger 0.6 enclosing logger factory stack frame',caller],
+    ['# Flogger 0.6 fixed caller-finder stack frame',finder],
   ].filter(([,rule])=>!current.includes(rule))
   const rules=missing.length?current.trimEnd()+'\n\n'+missing.map(entry=>entry.join('\n')).join('\n\n')+'\n':current
   writeFileSync(gradleFile,next)

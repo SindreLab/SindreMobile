@@ -59,7 +59,7 @@ test('optional official Android SDK raises only the ephemeral host minimum', asy
   assert.throws(()=>matchMediaPipeAndroidSdk('minSdk = hostSdk'),/Expo/)
 })
 
-test('optional Android host preserves shrinking and the official Room/Protobuf Lite reflection members', async()=>{
+test('optional Android host preserves shrinking and necessary Room/Protobuf Lite/Flogger members', async()=>{
   const {configureMediaPipeAndroidSdk}=await import('../cli/mediapipe.mjs')
   const {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync}=await import('node:fs')
   const {join}=await import('node:path')
@@ -84,7 +84,11 @@ test('optional Android host preserves shrinking and the official Room/Protobuf L
     assert.equal(keep.split(official).length,2)
     const proto='-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }'
     assert.equal(keep.split(proto).length,2)
-    assert.doesNotMatch(keep,/-dontobfuscate|-dontoptimize|-dontshrink|\b-keep class com\.google\.mediapipe/)
+    const caller='-keep class com.google.common.flogger.FluentLogger { public static com.google.common.flogger.FluentLogger forEnclosingClass(); }'
+    const finder='-keep class com.google.common.flogger.backend.system.StackBasedCallerFinder { public java.lang.String findLoggingClass(java.lang.Class); }'
+    assert.equal(keep.split(caller).length,2)
+    assert.equal(keep.split(finder).length,2)
+    assert.doesNotMatch(keep,/-dontobfuscate|-dontoptimize|-dontshrink|\b-keep class com\.google\.mediapipe|\b-keep class com\.google\.common\.flogger\.\*\*/)
     // Existing Room workaround from a prior host must not prevent adding the field rule,
     // nor should either rule be duplicated when the generated project is prepared again.
     writeFileSync(gradle,template)
@@ -93,6 +97,8 @@ test('optional Android host preserves shrinking and the official Room/Protobuf L
     const updated=readFileSync(rules,'utf8')
     assert.equal(updated.split(official).length,2)
     assert.equal(updated.split(proto).length,2)
+    assert.equal(updated.split(caller).length,2)
+    assert.equal(updated.split(finder).length,2)
     writeFileSync(gradle,template)
     configureMediaPipeAndroidSdk(dir)
     assert.equal(readFileSync(rules,'utf8'),updated)
