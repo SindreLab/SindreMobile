@@ -64,7 +64,9 @@
     "./hardware/camera/expo": {
       "react-native": "./src/hardware/camera/expo.native.tsx",
       "default": "./src/hardware/camera/expo.ts"
-    }
+    },
+    "./storage/draft": "./src/storage/draft.ts",
+    "./app/lock": "./src/app/lock.ts"
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",

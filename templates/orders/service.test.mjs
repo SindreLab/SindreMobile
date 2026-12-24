@@ -39,6 +39,19 @@ test('真实回环 HTTPS：工作室与访客、订单归属、显式交付、�
         assert.equal((await call('POST','/orders/FW-101/ticket',{session:bob,json:{}})).status,403)
         assert.equal((await call('GET','/orders/FW-021/model',{session:bob})).status,404)
       }
+      // 同一授权工作区的表单跨会话可见；另一账户不能读其内容。错误 revision 不覆盖。
+      {
+        assert.equal((await call('GET','/field')).status,401)
+        assert.notEqual((await call('GET','/field',{session:alice})).value.workspace,(await call('GET','/field',{session:bob})).value.workspace)
+        assert.equal((await call('GET','/field/inspection',{session:alice})).value.revision,0)
+        const put=(value,revision,session=alice)=>call('PUT','/field/inspection',{session,json:{value,revision}})
+        assert.equal((await put('正常',0)).value.revision,1)
+        assert.equal((await put('暂停使用',0)).status,409)
+        assert.equal((await put('其他',1)).status,422)
+        assert.deepEqual((await call('GET','/field/inspection',{session:alice})).value,{revision:1,value:'正常'})
+        assert.deepEqual((await call('GET','/field/inspection',{session:bob})).value,{revision:0,value:''})
+        assert.equal((await call('PUT','/field/booking',{session:alice,json:{revision:0,value:'下午 14:00'}})).value.revision,1)
+      }
       // 上传后独立读取字节；每次提交需单独的票据
       {
         ticket=(await call('POST','/orders/FW-021/ticket',{session:alice,json:{}})).value.ticket

@@ -19,7 +19,7 @@ export function createDesk(origin:string) {
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw Error('订单编号无效。')
     return '/orders/' + id
   }
-  async function call<T>(path:string, method:'GET'|'POST'|'DELETE'='GET', json?:unknown) {
+  async function call<T>(path:string, method:'GET'|'POST'|'PUT'|'DELETE'='GET', json?:unknown) {
     const response = await http.request<T>(url.origin + '/api' + path, {method,json,
       headers:token ? {Authorization:'Bearer '+token} : {},timeout:12000})
     return response.data
@@ -31,6 +31,24 @@ export function createDesk(origin:string) {
       token=session.token
     },
     async logout() {try {if(token) await call('/session','DELETE')} finally {token=''}},
+    async fieldWorkspace() {
+      const data=await call<{workspace:string}>('/field')
+      if(!data || typeof data.workspace!=='string' || !/^[a-zA-Z0-9_-]{16,96}$/.test(data.workspace)) throw Error('工作区标识无效。')
+      return data.workspace
+    },
+    field(kind:'inspection'|'booking') {
+      if(kind!=='inspection'&&kind!=='booking')throw Error('未知的现场记录类型。')
+      const endpoint='/field/'+kind
+      const snapshot=(data: {revision:number;value:string}|undefined) => {
+        if(!data||!Number.isSafeInteger(data.revision)||data.revision<0||typeof data.value!=='string')throw Error('服务端没有返回有效记录。')
+        return data
+      }
+      const read=async()=>snapshot(await call<{revision:number;value:string}>(endpoint))
+      return {read, async write(value:string,revision:number) {
+        try{return {status:'saved' as const,snapshot:snapshot(await call<{revision:number;value:string}>(endpoint,'PUT',{value,revision}))}}
+        catch(e){if(e && typeof e==='object' && 'status' in e && e.status===409)return {status:'conflict' as const,snapshot:await read()};throw e}
+      }}
+    },
     async membership(){
       const data=await call<Membership>('/membership')
       if(!data || typeof data.tier!=='string' || !['active','expired','guest'].includes(data.state) ||

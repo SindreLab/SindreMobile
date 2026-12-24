@@ -6,12 +6,15 @@ import { fileURLToPath } from 'node:url'
 const template = dirname(fileURLToPath(import.meta.url))
 const root = resolve(template,'../..')
 const [target, mode='shop', ...extra] = process.argv.slice(2)
-const usage = 'node templates/shop/create.mjs <新目录> [shop|member|orders]'
-if (!target || !['shop','member','orders'].includes(mode) || extra.length) { console.error(usage);process.exit(2) }
+const usage = 'node templates/shop/create.mjs <新目录> [shop|member|orders|form|booking|dashboard]'
+if (!target || !['shop','member','orders','form','booking','dashboard'].includes(mode) || extra.length) { console.error(usage);process.exit(2) }
+const fieldNames = { form:'现场记录', booking:'预约意向', dashboard:'现场看板' }
+const fieldMode = Object.hasOwn(fieldNames, mode)
 const orderMode = mode === 'orders'
-const source = orderMode ? resolve(template,'../orders') : template
-const name = orderMode ? '样件交付台' : '山野制纸'
-const slug = orderMode ? 'orderdesk' : 'fieldpress'
+const deskSource = resolve(template,'../orders')
+const source = fieldMode ? resolve(template,'../field') : orderMode ? deskSource : template
+const name = fieldMode ? fieldNames[mode] : orderMode ? '样件交付台' : '山野制纸'
+const slug = fieldMode ? 'field'+mode : orderMode ? 'orderdesk' : 'fieldpress'
 const dest = resolve(target)
 let owned = false, stage
 try {
@@ -24,7 +27,11 @@ try {
   const sample = join(app,'examples/field-notes')
   const entry = join(sample,'pages/index')
   cpSync(join(source,'app'),entry,{recursive:true})
-  if (!orderMode) writeFileSync(join(entry,'start.ts'),'export const startAtMember: boolean = ' + (mode === 'member') + '\n')
+  if (fieldMode) {
+    for(const file of ['adapter.ts','endpoint.ts','parts.native.tsx','parts.tsx','style.css']) cpSync(join(deskSource,'app',file),join(entry,file))
+    const tab=mode==='form'?'inspection':mode
+    writeFileSync(join(entry,'start.ts'),"export const initialView: 'dashboard'|'inspection'|'booking' = '"+tab+"'\n")
+  } else if (!orderMode) writeFileSync(join(entry,'start.ts'),'export const startAtMember: boolean = ' + (mode === 'member') + '\n')
   const html = readFileSync(join(sample,'index.html'),'utf8').replace('项目手记 · SindreMobile',name+' · SindreMobile')
   writeFileSync(join(sample,'index.html'),html)
   writeFileSync(join(sample,'app.config.ts'),"export default defineAppConfig({ pages:['pages/index/index'], window:{ navigationBarTitleText:'"+name+"', navigationBarBackgroundColor:'#fbfaf6', navigationBarTextStyle:'black' } })\n")
@@ -38,9 +45,9 @@ try {
   expo.expo.android.package='dev.sindremobile.'+slug; expo.expo.ios.bundleIdentifier='dev.sindremobile.'+slug
   writeFileSync(manifest,JSON.stringify(expo,null,2)+'\n')
   // 生成的是应用工程：用实际业务合同替换只适用于 50 行空白 starter 的示例测试。
-  if(orderMode){
+  if(orderMode||fieldMode){
     mkdirSync(join(app,'demo'))
-    for(const file of ['service.mjs','service.test.mjs']) cpSync(join(source,file),join(app,'demo',file))
+    for(const file of ['service.mjs','service.test.mjs']) cpSync(join(deskSource,file),join(app,'demo',file))
     writeFileSync(join(app,'tests/core.test.mjs'),"import '../demo/service.test.mjs'\n")
   } else {
     const suite = readFileSync(join(template,'contracts.mjs'),'utf8')

@@ -21,3 +21,18 @@ L3 应用模板：商城、聊天、AI 助手、文件互传、设备控制、�
 [样件交付台](../templates/orders/README.md) 提供可编辑页面、可替换服务端契约以及单独的本机 HTTPS 联调服务。登录后读取服务端订单、手动选取/上传 STL，再从服务端读取模型；不把交易规则放进核心，不会下单或扣款。
 
 [查看订单工作台的浏览器原图和验证范围](../templates/orders/evidence/README.md)。
+
+## 现场工作区：三个可编辑业务入口
+[现场记录、预约意向与看板](../templates/field/README.md) 复用同一套状态和宿主组件。生成时选择 `form`、`booking` 或 `dashboard`。获授权的当前账户可离线保存非敏感选项，显式同步才向服务端条件写入；多设备冲突保留两份值供用户决定。没有预约占位、付款发货或离线身份验证。其余路线图条目不因这三个入口而视为完成。
+
+**SDK 离线草稿**：
+
+```ts
+import { createDraft } from 'sindremobile/storage/draft'
+const sheet = createDraft<string>('workspace.sampleInspection', '', (v): v is string => typeof v === 'string')
+await sheet.save('正常') // 只写本机
+const latest = await sheet.read() // {dirty, revision, value, schema}
+// 用户明确确认后 await sheet.sync(gateway)，冲突时不会自动覆盖，见模板。
+```
+
+一个账号/文档独立 scope；普通存储仅用于可离线的非敏感业务数据。同进程同存储/键自动串行化；跨标签页需宿主提供独占写入。兼容性由已有 storage 和 HTTP 宿主决定，未借模板宣称三端真机验收。

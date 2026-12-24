@@ -12,3 +12,15 @@ security.lock(), security.authenticate(), security.preventScreenshot(), security
 
 ## 结构与验收
 复用 src/app、src/system、src/storage；安全公共入口按需建立 src/security，避免重复实现。P1 应用跳转、分享、安全存储、生物识别与自身应用锁；P2 文件加密、完整性、隐私保护、应用查询与受限安装流程。验证无 GMS Android、iOS、小程序构建、授权拒绝、未知应用状态、密钥丢失、篡改数据、后台恢复及不支持能力。以上为设计目标，尚未实现。
+
+## 已提供：保护自己的应用视图
+
+```ts
+import { createAppLock } from 'sindremobile/app/lock'
+const gate = createAppLock(verifyCurrentUser, { afterMs: 30_000 })
+const off = gate.subscribe(state => showPrivateView(state === 'unlocked'))
+// 验证器返回 Promise<Result<boolean>>。在按钮事件内 await gate.unlock()，退出时 gate.lock()。
+// 页面卸载时 off(); gate.dispose()。
+```
+
+新实例总是锁定。离开前台先遮挡视图，到时必须重新验证；验证失败、应用状态不可观察、验证期间进入后台或退出时不予解锁。可绑定宿主的系统身份提示或自己的服务端登录，**不提供、保存或代替口令校验**。页面只在 `unlocked` 渲染受保护内容；这不是 OS 防截屏、设备加密或服务端授权，也不锁其他应用。默认复用 lifecycle：Android/iOS AppState、H5 visibility、微信应用级前后台事件；未见前台事件时保持关闭。需在实际宿主验证身份提示与系统切换，不把接口合同测试当成真机证明。

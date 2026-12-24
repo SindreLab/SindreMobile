@@ -31,6 +31,9 @@ function live(map,key,now){
 export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,membershipUntil=now()+30*86400000}){
   if(!accountCodes?.size||[...accountCodes].some(([code,role])=>typeof code!=='string'||code.length<20||code.length>128||!['atelier','visitor'].includes(role)))throw Error('请提供随机合成访问码。')
   const assets=dist?await realpath(dist):null,sessions=new Map(),grants=new Map(),files=new Map()
+  // 这些是独立合成工作区，不是令牌。演示重启后工作区不复用；生产应持久化。
+  const spaces=new Map([...new Set(accountCodes.values())].map(owner=>[owner,token()]))
+  const records=new Map(), options={inspection:['正常','需复核','暂停使用'],booking:['上午 09:00','上午 11:00','下午 14:00','下午 16:00']}
   const membership=owner=>{
     const held=owner==='atelier',active=held&&now()<membershipUntil
     return {tier:held?'协作席位':'访客',state:held?(active?'active':'expired'):'guest',
@@ -79,6 +82,21 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,m
         return send(204)
       }
       if(path==='/api/membership'&&method==='GET'){audit.memberships++;return send(200,membership(auth.owner))}
+      if(path==='/api/field'&&method==='GET')return send(200,{workspace:spaces.get(auth.owner)})
+      const field=/^\/api\/field\/(inspection|booking)$/.exec(path)
+      if(field){
+        const entry=auth.owner+':'+field[1], current=()=>records.get(entry)??{revision:0,value:''}
+        if(method==='GET')return send(200,current())
+        if(method!=='PUT')throw status(405)
+        if(req.headers['content-type']?.split(';')[0]!=='application/json')throw status(415)
+        let data;try {data=JSON.parse((await readBody(req,2048)).toString())}catch(e){throw e.status?e:status(400)}
+        if(!live(sessions,session,now))throw status(401)
+        if(!data||!Number.isSafeInteger(data.revision)||data.revision<0||!options[field[1]].includes(data.value))throw status(422)
+        const prev=current()
+        if(prev.revision!==data.revision)throw status(409)
+        // 中间没有 await，条件核对与更新在该单进程演示中不可分割。
+        const next={revision:prev.revision+1,value:data.value};records.set(entry,next);return send(200,next)
+      }
       if(path==='/api/orders'&&method==='GET'){
         audit.lists++;return send(200,{profile:{member:auth.owner==='atelier'?'协作工作室':'访客工作室',canUpload:membership(auth.owner).uploadModel},
           orders:ledger.filter(o=>o.owner===auth.owner).map(({owner,...o})=>({...o,model:files.has(o.id)}))})
