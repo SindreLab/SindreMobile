@@ -134,7 +134,7 @@ function verifyStlTypes(host) {
   writeJson(join(host, 'tsconfig.stl.json'), {
     compilerOptions: {
       types: ['react'], noEmit: true, strict: true, skipLibCheck: true, jsx: 'react-jsx',
-      target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', moduleSuffixes: ['.native',''], resolveJsonModule: true,
+      target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', moduleSuffixes: ['.native',''], resolveJsonModule: true, allowImportingTsExtensions: true,
       baseUrl: '.', paths: { sindremobile: ['./src/ui/index.native.tsx'],
         'sindremobile/graphics': ['./src/graphics/index.native.tsx'] },
     },

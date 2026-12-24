@@ -44,12 +44,15 @@ import {createNativeSpeech} from 'sindremobile/ai/speech-native'
 ${sameClasses.toString()}
 const handFixture=${JSON.stringify(fixture)}
 const imageA=Uint8Array.from(${JSON.stringify(image(0))}),imageB=Uint8Array.from(${JSON.stringify(image(1))})
+const report=(message)=>console.info('[SINDRE_NATIVE_AI_SMOKE] '+message)
 async function verify(){
+  report('stage speech')
   // Explicit, synthetic CI data. No real user or personal media is involved.
   const voice=createNativeSpeech({allowsUsageMetrics:()=>true}),availability=await voice.getAccess('recognize','en-US')
   if(!['ready','permission_required','permission_denied','unavailable','unsupported'].includes(availability))throw Error('speech-state')
   const voiceModule=requireOptionalNativeModule('SindreLocalSpeech');if(!voiceModule)throw Error('speech-module-unavailable')
   await voice.release()
+  report('stage classification')
   const ai=createNativeMediaPipeAI({allowsUsageMetrics:()=>true})
   try{
     const native=requireOptionalNativeModule('SindreMediaPipe')
@@ -75,12 +78,14 @@ async function verify(){
     const tasks=createNativeVision({allowsUsageMetrics:()=>true}), im=Uint8Array.from(handFixture)
     try{
       for(const key of ['detectHand','detectGesture','detectFace','getFaceLandmarks','detectPose','detectObject','segment','embed']){
+        report('stage vision '+key)
         const r=await tasks.vision[key](im);if(!r.ok)throw Error('vision-'+key+':'+r.reason)
         if(key==='detectHand' && r.value.landmarks?.[0]?.length!==21)throw Error('hand-landmarks')
         if(key==='segment' && (!r.value.categories||r.value.categories.length!==r.value.width*r.value.height))throw Error('category-mask')
         if(key==='embed' && !r.value.embeddings[0].floatEmbedding.length)throw Error('embedding')
         await tasks.models.clearCache()
       }
+      report('stage hand tracking')
       let feed,frames=0,resolve,reject
       const done=new Promise((a,b)=>{resolve=a;reject=b})
       const live=await tasks.vision.trackHand(r=>{if(r.landmarks[0]?.length===21)frames++;if(frames===2)resolve()},{frames:{start(receive){feed=receive;return ()=>{feed=null}}},onError:()=>reject(Error('video'))})
@@ -91,18 +96,21 @@ async function verify(){
     }finally{await tasks.models.clearCache()}
     const language=createNativeLanguageAudio({allowsUsageMetrics:()=>true})
     try{
+      report('stage text classification')
       const en=await language.nlp.classify('This is a helpful, positive message.')
       if(!en.ok||!en.value.classifications?.[0]?.categories?.length)throw Error('native-text-classification')
+      report('stage text embedding')
       const ev=await language.nlp.embed('A short local example.')
       const vector=ev.ok?ev.value.embeddings?.[0]?.floatEmbedding:undefined
       if(!vector||vector.length!==512||!vector.every(Number.isFinite))throw Error('native-text-embedding')
       // Synthetic silence is only an input to the classifier; this does not exercise a microphone.
+      report('stage audio classification')
       const av=await language.audio.classify({samples:new Float32Array(32768),sampleRate:16000})
       if(!av.ok||!av.value.length||!av.value[0]?.classifications?.[0]?.categories?.length)throw Error('native-audio-classification')
     }finally{await language.models.clearCache()}
   }
 }
-function App(){const [message,set]=useState('AI WAITING');useEffect(()=>{let live=true;verify().then(()=> 'AI VERIFIED',e=>'AI FAILED: '+e.message).then(m=>{if(live){set(m);if(Platform.OS==='ios')Settings.set({sindreNativeAiSmoke:m})}});return()=>{live=false}},[])
+function App(){const [message,set]=useState('AI WAITING');useEffect(()=>{let live=true;verify().then(()=> 'AI VERIFIED',e=>'AI FAILED: '+e.message).then(m=>{if(live){set(m);report(m);if(Platform.OS==='ios')Settings.set({sindreNativeAiSmoke:m})}});return()=>{live=false}},[])
 return React.createElement(View,{style:{flex:1,justifyContent:'center'}},React.createElement(Text,{accessible:true,accessibilityLabel:message},message))}
 registerRootComponent(App)`
 writeFileSync(resolve(host),demo)

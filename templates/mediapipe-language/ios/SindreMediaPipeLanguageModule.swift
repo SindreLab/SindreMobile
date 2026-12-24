@@ -67,9 +67,10 @@ public final class SindreMediaPipeLanguageModule: Module {
       _=samples.withUnsafeMutableBytes{dst in b.copyBytes(to:dst)}
       guard samples.allSatisfy({$0.isFinite && $0 >= -1 && $0 <= 1}) else {throw Fault.invalid}
       let format=AudioDataFormat(channelCount:1,sampleRate:Double(rate))
-      let data=AudioData(format:format,sampleCount:n)
-      let buffer=samples.withUnsafeBufferPointer{p in MPPFloatBuffer(data:p.baseAddress,length:p.count)}
-      try data.load(buffer:buffer,offset:0,length:n)
+      // 固定版本 MediaPipeTasksAudio 的 Objective-C 缓冲区长度为 NSUInteger。
+      let data=AudioData(format:format,sampleCount:UInt(n))
+      let buffer=samples.withUnsafeBufferPointer{p in MPPFloatBuffer(data:p.baseAddress,length:UInt(p.count))}
+      try data.load(buffer:buffer,offset:0,length:UInt(n))
       return try h.classify(audioClip:data).classificationResults.map {r -> [String:Any] in
         ["timestampMs":r.timestampInMilliseconds,"classifications":r.classifications.map {head -> [String:Any] in
           ["headIndex":head.headIndex,"headName":head.headName ?? "","categories":head.categories.map {c -> [String:Any] in

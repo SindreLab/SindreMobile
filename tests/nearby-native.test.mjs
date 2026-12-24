@@ -1,8 +1,10 @@
-import test from 'node:test'
+import { afterEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { configureNativeNearby, createNearby, nearby } from '../src/connect/index.ts'
 import { readFileSync } from 'node:fs'
 
+// Bun 与 Node 单文件均执行这些断言；宿主模块的注册不能泄漏给下一测试文件。
+afterEach(()=>{nearby.clear();configureNativeNearby(undefined)})
 const tick=()=>new Promise(r=>setImmediate(r))
 const pending=()=>{let resolve,reject;const promise=new Promise((r,j)=>{resolve=r;reject=j});return{promise,resolve,reject}}
 function fake(platform='android') {
