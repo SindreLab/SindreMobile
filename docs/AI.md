@@ -3,7 +3,7 @@
 落地入口：[单张图像分类、模型预热及缓存](AI_CLASSIFIER.md)。原生可选单图分类见 [Expo 原生桥](AI_NATIVE.md)。已实现的包根入口、平台配置及尚未验收的边界见下文。
 
 
-新增的视觉、视频跟踪、音频及文本 API、真实平台与限制见 [本地 AI 任务手册](AI_TASKS.md)。
+新增的视觉、视频跟踪、音频及文本 API、真实平台与限制见 [本地 AI 任务手册](AI_TASKS.md)。[OCR、文档扫描、抠图、降噪与服务化 AI](AI_OPTIONAL_TASKS.md) 为可选扩展，不影响默认应用大小。
 
 ## 技术选型
 优先采用新版 Google MediaPipe Tasks，Android/iOS 使用原生 SDK 并验证 Taro/React Native 桥接。LiteRT 用于按需扩展自定义模型，LiteRT-LM 后期评估；不默认引入重复推理引擎。云端 AI 使用统一服务接口，供应商密钥留在服务端。微信小程序独立验证，不支持时仍可编译并统一警告；云端替代必须明确告知并取得用户授权。

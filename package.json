@@ -91,7 +91,9 @@
     "./ai/models-native": {
       "react-native": "./src/ai/models/native-store.native.ts",
       "default": "./src/ai/models/native-store.ts"
-    }
+    },
+    "./ai/optional-hosts": "./src/ai/optional-hosts.ts",
+    "./ai/gateway": "./src/ai/gateway.ts"
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",

@@ -1,3 +1,5 @@
+import {createExtras,type AIExtrasHost} from './extras.ts'
+import {createGateway} from './gateway.ts'
 import {capabilityFailure, type Result} from '../platform/capability.ts'
 import type {createWebVision} from './vision/web-tasks.ts'
 import type {createMediaPipeAI} from './mediapipe-web.ts'
@@ -19,7 +21,7 @@ export type MobileAIHost=(
   |{platform:'native';vision?:NativeVision;classifier?:ReturnType<typeof bindNativeMediaPipe>;
     language?:ReturnType<typeof bindNativeLanguageAudio>;speech?:ReturnType<typeof bindNativeSpeech>}
   |{platform:'weapp'}
-)&{assets?:AssetStore}
+)&{assets?:AssetStore;extras?:AIExtrasHost}
 type Image=TexImageSource|Uint8Array
 type Capture={signal?:AbortSignal;facingMode?:'user'|'environment'}
 type Track=Capture&{maxFps?:number;onError?:(message:string)=>void;video?:HTMLVideoElement;preview?:HTMLVideoElement;frames?:NativeFrames}
@@ -125,7 +127,10 @@ export function createAIWorkspace(){
       }catch{return capabilityFailure('ai.models.clearCache',h.platform,'execution_failed','无法完成清理。')}
     },
   }
-  return {configure,vision,nlp,audio,speech,models}
+  const extra=createExtras(()=>host?.extras,()=>host?.platform??'UNBOUND',(source,options)=>vision.segment(source,options))
+  const gateway=createGateway(()=>host?.extras,()=>host?.platform??'UNBOUND')
+  return {configure,vision,nlp,audio:{...audio,denoise:extra.denoise},speech,models,ocr:extra.ocr,document:extra.document,imageAI:extra.imageAI,...gateway}
 }
 export const ai=createAIWorkspace()
-export const {vision,speech,nlp}=ai
+export const {vision,speech,nlp,ocr,document:documentScanner}=ai
+export {documentScanner as document}

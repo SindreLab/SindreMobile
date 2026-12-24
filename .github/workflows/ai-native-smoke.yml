@@ -14,6 +14,7 @@ on:
       - 'tests/ai-native.test.mjs'
       - 'tests/ai-tracker-camera.test.mjs'
       - 'tests/ai-public.test.mjs'
+      - 'tests/ai-extras.test.mjs'
       - 'src/index.ts'
 permissions:
   contents: read

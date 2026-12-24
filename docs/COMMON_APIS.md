@@ -50,8 +50,8 @@ permission.request(name)/ensure(name)/getStatus(name)/openSettings(name)/request
 ## 综合能力扩展（候选 API）
 - 应用基础：state.set、router.push、app.onError、logger.info、i18n.setLanguage、theme.set、app.checkUpdate/getCrashReport/openLink/openApp。
 - 文件数据：file.pick/read/zip/unzip/preview、pdf.open、db.query、secureStorage.set、storage.backup/restore、sync.start、download.resume。
-- 图像智能：ocr.scan、document.scan、image.crop/compress/removeBackground/annotate、qrcode.generate、vision.detectFace/detect、screen.record。
-- 语音 AI：speech.recognize/speak/listen、audio.denoise、ai.chat/stream/vision/infer/run/downloadModel。
+- 图像智能：[OCR、文档扫描、背景移除](AI_OPTIONAL_TASKS.md) 与已选配视觉任务；image.crop/compress/annotate、qrcode.generate、screen.record 仍按各模块实际实现和验收记录核对。
+- 语音 AI：speech.recognize/synthesize、audio.denoise、ai.chat/stream/infer 见 [选配任务](AI_OPTIONAL_TASKS.md)；本地视觉与模型下载见 [AI_TASKS](AI_TASKS.md)。其他候选调用不作为已实现声明。
 - 设备互联：lan.scan/discover/sendFile、network.check、tcp.connect、udp.send、mqtt.connect、bluetooth.write、serial.connect、server.start、p2p.connect、remote.connect；后期评估 SindreLink 集成。
 - 系统集成：widget、overlay、pip、shortcut、share、intent、keyboard、display、cast、printer、health、map、payment、purchase。按平台授权、政策及设备能力验证，不承诺全部支持。
 - 完整业务组件：登录注册、扫码配网与设备连接、文件管理、AI 对话、设置中心、设备监控；默认精致主题、完整交互状态、单行或极简调用。

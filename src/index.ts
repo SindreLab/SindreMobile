@@ -1,6 +1,10 @@
+import {image as mediaImage} from './hardware/camera'
+import {audio as mediaAudio} from './media'
+import {ai} from './ai/public.ts'
 export { http, HttpError, network } from './network'
 export type { NetworkState } from './network/status'
-export { camera, image } from './hardware/camera'
+export {camera} from './hardware/camera'
+export const image={...mediaImage,removeBackground:ai.imageAI.removeBackground}
 export type { RecordVideoOptions } from './hardware/camera'
 export type { Reason, Result } from './platform/capability'
 export { HttpRequestError } from './network/http/request'
@@ -18,16 +22,14 @@ export { wifi } from './hardware/wifi'
 export { bluetooth } from './hardware/bluetooth'
 export { permission } from './system/permission'
 export { nearby, createNearby } from './connect'
-import { audio as mediaAudio } from './media'
-import { ai } from './ai/public.ts'
 export { VideoPlayer } from './media'
-/** 分类复用显式绑定的本地 AI；保留原录音、播放和停止方法。 */
-export const audio = { ...mediaAudio, classify: ai.audio.classify }
+/** 分类与降噪复用显式绑定的本地 AI；保留原录音、播放和停止方法。 */
+export const audio = { ...mediaAudio, classify: ai.audio.classify, denoise: ai.audio.denoise }
 export type { Clip, RecordOptions } from './media'
 export { storage, secureStorage } from './storage'
 export type { StorageValue } from './storage'
 export { createAI } from './ai'
-export { ai, createAIWorkspace, vision, speech, nlp } from './ai/public.ts'
+export { ai, createAIWorkspace, vision, speech, nlp, ocr, document } from './ai/public.ts'
 export type { MobileAIHost } from './ai/public.ts'
 export { HandTracker, FaceTracker, PoseTracker, ObjectDetector } from './ai/vision/trackers'
 export { location } from './hardware/location'
