@@ -1,0 +1,1 @@
+{"platforms":["apple","android"],"apple":{"modules":["SindreMediaPipeLanguageModule"]},"android":{"modules":["app.sindre.medialanguage.SindreMediaPipeLanguageModule"]}}

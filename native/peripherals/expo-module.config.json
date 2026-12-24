@@ -1,0 +1,16 @@
+{
+  "platforms": [
+    "apple",
+    "android"
+  ],
+  "apple": {
+    "modules": [
+      "MobilePeripheralsModule"
+    ]
+  },
+  "android": {
+    "modules": [
+      "sindre.mobile.peripherals.MobilePeripheralsModule"
+    ]
+  }
+}

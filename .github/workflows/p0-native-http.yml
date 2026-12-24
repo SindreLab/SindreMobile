@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/network/http/**'
       - 'src/network/response.ts'
+      - 'qa/native-write-local.mjs'
       - 'src/network/transfer/**'
       - 'src/storage/file/**'
       - 'qa/native-file-local.mjs'
@@ -24,3 +25,23 @@ jobs:
       - run: node --test tests/http-native.test.mjs tests/native-file-imports.test.mjs tests/native-composition.test.mjs
       - run: node qa/native-http-local.mjs
       - run: node qa/native-file-local.mjs
+      - run: node qa/native-write-local.mjs
+      - name: Expo 58.1.4 published multipart encoder over loopback HTTPS
+        shell: bash
+        run: |
+          set -eu
+          dir="$RUNNER_TEMP/sindre-expo-58"
+          mkdir -p "$dir"
+          npm pack expo@58.1.4 --ignore-scripts --silent --pack-destination "$dir"
+          EXPECT_PACKAGE="$dir/expo-58.1.4.tgz" node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs'
+          import { createHash } from 'node:crypto'
+          import assert from 'node:assert/strict'
+          const line = readFileSync('templates/expo/bun.lock', 'utf8').split('\n')
+            .find(row => row.includes('["expo@58.1.4"'))
+          const expected = line.match(/"(sha512-[^"]+)"/)[1]
+          const actual = createHash('sha512').update(readFileSync(process.env.EXPECT_PACKAGE)).digest('base64')
+          assert.equal('sha512-' + actual, expected)
+          JS
+          tar -xf "$dir/expo-58.1.4.tgz" -C "$dir"
+          SINDRE_QA_EXPO_PACKAGE="$dir/package" node qa/native-write-local.mjs

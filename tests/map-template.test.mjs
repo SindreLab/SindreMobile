@@ -1,0 +1,8 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {markerURL,routeURL,createMap} from '../src/map/core.ts'
+const a={name:'起点 & 范例',latitude:29,longitude:111,crs:'GCJ02'},b={...a,name:'终点',latitude:30}
+test('地图只在显式动作时交给宿主，不请求当前位置',async()=>{const sent=[];const map=createMap(()=>({platform:'unit',openHTTPS:async u=>sent.push(u)}));assert.deepEqual(sent,[]);assert.equal((await map.open(a)).ok,true);assert.equal(new URL(sent[0]).searchParams.get('name'),a.name);assert.equal((await map.route(a,b,'walk')).ok,true);const q=new URL(sent[1]);assert.ok(q.searchParams.has('from'));assert.equal(q.searchParams.get('mode'),'walk')})
+test('坐标系不可错标；微信不能预览路线时不假报已导航',async()=>{const map=createMap(()=>({platform:'WEAPP',place:async()=>{}}));assert.equal((await map.route(a,b)).reason,'unsupported');assert.equal((await map.open({...a,crs:'WGS84'})).reason,'unsupported');assert.equal(new URL(markerURL({...a,crs:'WGS84'})).searchParams.get('coordinate'),'wgs84');assert.throws(()=>routeURL({...a,crs:'WGS84'},b));assert.throws(()=>markerURL({...a,longitude:181}));assert.throws(()=>routeURL(a,b,'rocket'))})
+
+test('明确选择导航或搜索才交给供应商；直线距离与路线里程不是同一指标',async()=>{let url;const map=createMap(()=>({platform:'controlled',openHTTPS:async u=>{url=u}}));assert.equal((await map.navigate(a,b)).ok,true);assert.equal(new URL(url).searchParams.get('callnative'),'1');assert.equal((await map.search('茶 & 水',{city:'北京'})).ok,true);assert.equal(new URL(url).searchParams.get('keyword'),'茶 & 水');assert.equal((await map.search('茶',{})).ok,false);assert.equal((await map.pickLocation()).ok,false);assert.equal(map.getDistance(a,a),0);assert.ok(Math.abs(map.getDistance(a,b)-111195)<5)})

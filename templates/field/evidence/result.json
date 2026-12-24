@@ -1,0 +1,18 @@
+{
+  "host": "Chromium H5 mobile viewport; same-origin loopback HTTPS; two isolated browser contexts",
+  "browser": "158.0.8127.0",
+  "offlineSave": true,
+  "offlineRequests": 0,
+  "restoreAfterReloadAndLogin": true,
+  "fieldAndBookingWriteStatuses": [
+    200,
+    409,
+    200
+  ],
+  "conflictPreserved": true,
+  "externalOrigins": 0,
+  "runtimeErrors": 0,
+  "physicalDevices": false,
+  "realBooking": false,
+  "payment": false
+}

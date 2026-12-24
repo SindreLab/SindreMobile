@@ -1,30 +1,27 @@
-import { createContext, useContext, useEffect, useState } from 'react'
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native'
+import { useContext, useState } from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import palette from '../theme/native-tokens.json'
+import { ThemeProvider,useTheme } from './controls'
+import { DesignContext } from './design-context'
 import { utcDay, type ActionProps, type EntryProps, type GroupProps, type ManualInputProps, type ScreenProps } from './common'
 
-const useColors = () => palette[useColorScheme() === 'dark' ? 'dark' : 'light']
-const ReduceMotion = createContext(true)
+const useColors = () => useTheme().colors
 
 /** 同一业务页在原生使用系统安全区、系统字体与颜色偏好。 */
-export function Screen({ title, caption, brand, children }: ScreenProps) {
-  const c = useColors()
-  const [reduced, setReduced] = useState(true)
-  useEffect(() => {
-    let active = true
-    let changed = false
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', value => { changed = true; setReduced(value) })
-    AccessibilityInfo.isReduceMotionEnabled().then(value => { if (active && !changed) setReduced(value) }, () => {})
-    return () => { active = false; sub.remove() }
-  }, [])
+export function Screen(props:ScreenProps) {
+  const theme = useContext(DesignContext)
+  return theme ? <ScreenContent {...props}/> : <ThemeProvider><ScreenContent {...props}/></ThemeProvider>
+}
+function ScreenContent({ title, caption, brand, children }: ScreenProps) {
+  const design = useTheme()
+  const c = design.colors
   return <SafeAreaView style={[styles.page, { backgroundColor: c.paper }]}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
-      <ReduceMotion.Provider value={reduced}><View style={styles.shell}>
+      <View style={styles.shell}>
         <Text accessibilityRole="header" style={[styles.title, { color: c.ink }]}>{title}</Text>
         {caption && <Text style={[styles.caption, { color: c.muted }]}>{caption}</Text>}
         {children}{brand && <Text style={[styles.brand, { color: c.muted }]}>{brand}</Text>}
-      </View></ReduceMotion.Provider>
+      </View>
     </ScrollView>
   </SafeAreaView>
 }
@@ -59,12 +56,15 @@ export function Entry({ title, note, timestamp, tone }: EntryProps) {
 /** 由系统认定有效触点之后执行；取消不会触发。减少动效时只改变颜色。 */
 export function Action({ children, onPress, busy = false, secondary = false }: ActionProps) {
   const c = useColors()
-  const reduced = useContext(ReduceMotion)
+  const theme = useTheme()
+  const scoped = useContext(DesignContext)
+  const reduced = theme.reduced
   const [focused, setFocused] = useState(false)
   return <Pressable accessibilityRole="button" accessibilityState={{ busy, disabled: busy }}
     disabled={busy} onPress={onPress} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
     style={({ pressed }) => [
       styles.action, secondary && styles.secondary,
+      scoped && {borderRadius:theme.radius,minHeight:secondary?44:theme.controlHeight},
       { backgroundColor: busy ? c.tint : secondary ? (pressed ? c['tint-press'] : 'transparent') : (pressed ? c['accent-press'] : c.accent),
         borderColor: focused ? c.focus : 'transparent' },
       pressed && !busy && !reduced && styles.pressed,
@@ -74,13 +74,15 @@ export function Action({ children, onPress, busy = false, secondary = false }: A
 }
 
 export function ManualInput({ value, onChange, label }: ManualInputProps) {
-  const c = useColors()
+  const theme = useTheme()
+  const c = theme.colors
+  const scoped = useContext(DesignContext)
   const [focused, setFocused] = useState(false)
   return <View style={styles.inputWrap}>{label && <Text style={[styles.inputLabel, { color: c.muted }]}>{label}</Text>}
     <TextInput accessibilityLabel={label ?? '编号'} value={value} onChangeText={onChange} maxLength={256}
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} autoCapitalize="none" autoCorrect={false}
       placeholder="输入编号" placeholderTextColor={c.muted}
-      style={[styles.input, { color: c.ink, borderColor: focused ? c.focus : c['control-line'], backgroundColor: c.field }]} />
+      style={[styles.input, scoped && {borderRadius:theme.radius,minHeight:theme.controlHeight}, { color: c.ink, borderColor: focused ? c.focus : c['control-line'], backgroundColor: c.field }]} />
   </View>
 }
 
@@ -111,3 +113,5 @@ const styles = StyleSheet.create({
   inputLabel: { marginBottom: 4, fontSize: 14, lineHeight: 21 },
   input: { minHeight: 48, paddingHorizontal: 12, borderWidth: 1, borderRadius: 10, fontSize: 16 },
 })
+
+export * from "./controls"

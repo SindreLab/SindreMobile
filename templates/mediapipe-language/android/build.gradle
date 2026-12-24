@@ -1,0 +1,14 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'app.sindre.medialanguage'
+version = '0.0.1'
+android {
+  namespace 'app.sindre.medialanguage'
+  sourceSets.main.assets.srcDirs += file('../assets')
+}
+dependencies {
+  implementation 'com.google.mediapipe:tasks-text:1.5.0'
+  implementation 'com.google.mediapipe:tasks-audio:1.5.0'
+}

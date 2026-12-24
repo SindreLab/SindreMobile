@@ -1,0 +1,12 @@
+{
+  "browser": "158.0.8127.0",
+  "registeredScreens": 2,
+  "historyRoundTrip": true,
+  "savedInMemory": "50.8 mm → 2 in",
+  "locale": "zh-CN → en",
+  "externalOrigins": 0,
+  "pageErrors": 0,
+  "physicalDevices": false,
+  "appAssembly": "generated tools TSX + official Taro H5 React components; lightweight browser interaction harness",
+  "productionBuild": false
+}

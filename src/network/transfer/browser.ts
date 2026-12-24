@@ -1,5 +1,5 @@
 import type { MobileFile } from '../../storage/file/index.ts'
-import { unwrap } from '../response.ts'
+import { unwrap, validOperationKey } from '../response.ts'
 import { TransferError, downloadName, type UploadOptions, type Flight, type Progress } from './task.ts'
 
 /** 文件上传进度需使用 XHR；不会为 GET/POST 重试，或自行落盘。 */
@@ -12,12 +12,14 @@ export function webTransfer(url: string, timeout: number, progress?: Progress, u
   const result = new Promise<string | MobileFile>((resolve, reject) => {
     let body: FormData | null = null
     if (upload) {
+      if (upload.idempotencyKey !== undefined && !validOperationKey(upload.idempotencyKey)) throw new TransferError('invalid_input')
       if (!(upload.file?.blob instanceof Blob)) throw new TransferError('invalid_input')
       body = new FormData()
       for (const [key, value] of Object.entries(upload.form ?? {})) body.append(key, value)
       body.append(upload.field ?? 'file', upload.file.blob, upload.file.name)
     }
     xhr.open(upload ? 'POST' : 'GET', url)
+    if (upload?.idempotencyKey !== undefined) xhr.setRequestHeader('Idempotency-Key', upload.idempotencyKey)
     xhr.timeout = timeout
     xhr.withCredentials = false
     xhr.responseType = upload ? 'text' : 'blob'

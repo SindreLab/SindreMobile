@@ -8,6 +8,13 @@
     "react": "19.3.0",
     "react-native": "0.88.2",
     "expo-system-ui": "58.0.7",
-    "react-native-safe-area-context": "5.11.1"
+    "react-native-safe-area-context": "5.11.1",
+    "expo-camera": "58.0.15",
+    "expo-image-picker": "58.0.10",
+    "react-native-zeroconf": "0.17.7",
+    "react-native-webrtc": "155.0.2",
+    "expo-crypto": "58.0.9",
+    "qrcode-generator": "2.0.4",
+    "expo-clipboard": "58.0.4"
   }
 }

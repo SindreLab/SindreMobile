@@ -96,6 +96,7 @@ try {
       .map(f=>readFile(join(root,f),'utf8')))).join('\n')
     assert.ok(js.includes('SM-LAN-CONSUMER') && js.includes('localTransfer.sendFile'))
     if(target==='weapp') {
+      assert.ok(js.includes('startLocalServiceDiscovery') && js.includes('offLocalServiceFound'), '微信产物必须包含实际系统接口桥接')
       const conf=JSON.parse(await readFile(join(root,'app.json'),'utf8'))
       assert.deepEqual(conf.pages,['pages/index/index'])
       assert.ok((await stat(join(root,conf.pages[0]+'.wxml'))).size>0)

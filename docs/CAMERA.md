@@ -16,15 +16,27 @@ if (picked.ok) setAttachment(picked.value)            // MobileFile，不自动�
 | 平台 | 扫码、条码 | 拍照、录像 | 选择图片 |
 | --- | --- | --- | --- |
 | 微信小程序 | 微信官方 `scanCode` 指定码制 | `chooseMedia` 限定相机和媒体类型 | `chooseMedia` 限定相册、单张图片 |
-| Android / iOS · 装下述宿主 | 默认单次取景识别，可取消；识别后卸载相机视图 | Expo 系统拍摄窗口 | Expo 系统选取器，仅手选单张 |
-| Android / iOS · 默认精简包 | 明确返回 `unsupported`，可继续手输 | `unsupported` | `unsupported` |
+| Android / iOS · CLI 默认模板或装下述宿主 | 默认单次取景识别，可取消；识别后卸载相机视图 | Expo 系统拍摄窗口 | Expo 系统选取器，仅手选单张 |
+| Android / iOS · 自有 App 未挂宿主 | 明确返回 `unsupported`，可继续手输 | `unsupported` | `unsupported` |
 | H5 | `unsupported`，不误开桌面文件框当作扫码 | `unsupported`，不把图库文件谎报为拍摄 | 支持可取消的原生文件选择器；旧 WebView 缺取消事件则不弹窗 |
 
-首次扫码或拍摄才由平台显示系统授权。相册操作不先请求相机或整库读取权限。扫描不接受其他码制代替本次选择，不自动处理文本；不后台保留摄像头。按钮连点不会叠加窗口，后一次返回 `unavailable`。用户取消是 `cancelled`，权限被拒是 `permission_denied`，不弹循环提示。缺硬件、缺宿主、模拟环境和权限被禁不是成功。暂不提供相册离线识码、闪光灯切换、连续识码、录像编辑或 Android 系统回收整个业务进程后的结果恢复。
+首次扫码或拍摄才由平台显示系统授权。相册操作不先请求相机或整库读取权限。扫描不接受其他码制代替本次选择，不自动处理文本；不后台保留摄像头。按钮连点不会叠加窗口，后一次返回 `unavailable`。用户取消是 `cancelled`，权限被拒是 `permission_denied`，不弹循环提示。缺硬件、缺宿主、模拟环境和权限被禁不是成功。微信官方扫码窗口由平台提供取景及相册入口；独立原生新增补光切换和连续扫码。录像编辑在媒体模块处理，不在相机内重复建设；Android 系统回收整个业务进程后的结果恢复尚未实现。
+
+### 相册识码与连续扫码
+
+```ts
+const fromPhoto = await camera.scanAlbum() // 手工选一张本地图片，仅 QR；Android 可传 'barcode'
+const stopped = await camera.scanContinuous(value => addScannedNumber(value), {
+  kind: 'qr', repeatDelayMs: 1200, signal: cancelController.signal,
+})
+if (stopped.ok) showCount(stopped.value.count)
+```
+
+相册仅使用 Expo 系统选择器选一张，不需要相机授权；Expo SDK 的 iOS 仅支持相片二维码，调用一维条码提前返回 `unsupported`。Android 支持现有条码类型（取决实际硬件和码质）；同一图含多种不同匹配内容时不猜测。连续扫码保持自己可见的相机页，用户可点「开启补光」「完成扫描」或「取消扫描」，支持异步逐条回调、同码去重窗口及提前取消。回调未完成时不会堆积事件；离开前台、取消、卸载释放相机，不在后台采集。完成返回已交给回调的识别数量，取消不伪造成功。微信官方单次 `scanCode` 不承诺连续帧回调，H5 仍无相机宿主；因此两端不以普通单次扫码模拟连续操作。补光取决本机后置相机是否有灯，不代表实体设备已验。
 
 ## 原生：一次接入，其余调用不变
 
-在**生成项目的 Expo 宿主/自有原生应用**（不是 Taro 项目根的默认运行依赖）执行 `npx expo install expo-camera expo-image-picker`。按[示例配置](../qa/camera-expo/app.json)配置两项 Expo 插件、扫码及系统权限说明，然后重新构建原生应用。宿主根部在 `SafeAreaProvider` 内挂一次：
+CLI 默认原生模板已经包含相机驱动，无需再挂一次。若是**现有的自有原生应用**（不是 Taro 项目根的默认运行依赖）执行 `npx expo install expo-camera expo-image-picker`。按[示例配置](../qa/camera-expo/app.json)配置两项 Expo 插件、扫码及系统权限说明，然后重新构建原生应用。宿主根部在 `SafeAreaProvider` 内挂一次：
 
 ```tsx
 import { CameraHost } from 'sindremobile/hardware/camera/expo'
@@ -32,7 +44,7 @@ import { CameraHost } from 'sindremobile/hardware/camera/expo'
 <SafeAreaProvider><App /><CameraHost /></SafeAreaProvider>
 ```
 
-默认 CLI 模板不带这两个包。若使用仓库自带 CLI，可在自己的项目中将依赖及插件配置写入 `templates/expo/`，更新该模板的 Bun 锁文件，并在其 `index.js` 的 `SafeAreaProvider` 下挂宿主；不要修改每次构建都会重建的临时目录。Android、iOS 均应重新原生构建，单改网页或只热更新 JS 不会使新硬件模块可用。二维码使用 `qr`；一维条码接受 EAN、UPC、Code 39/93/128、ITF‑14 和 Codabar（以平台实际支持为准）。
+CLI 生成的原生工作台已在 `templates/expo/index.js` 挂一次宿主，并在 Expo 模板单独锁定了两个依赖。H5、微信和核心模块不因此引入 Expo。自有瘦身 App 可以不挂宿主；扫码、拍摄返回 `unsupported`，请保留手工输入。请勿修改构建时重建的临时目录。Android、iOS 均应重新原生构建，单改网页或只热更新 JS 不会使新硬件模块可用。二维码使用 `qr`；一维条码接受 EAN、UPC、Code 39/93/128、ITF‑14 和 Codabar（以平台实际支持为准）。
 
 ## 如何验证
 

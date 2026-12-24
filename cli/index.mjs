@@ -68,7 +68,7 @@ function createProject(where) {
   if (existsSync(dest)) throw Error('目录已存在，不会覆盖：' + dest)
   mkdirSync(dest)
   try {
-    for (const file of ['package.json','bun.lock','tsconfig.json','babel.config.js','config','src','cli','examples/field-notes',...starterTests,'.gitignore','project.config.json','docs/P0.md','docs/NATIVE_CLI.md',...EXPO_HOST_FILES.map(name => 'templates/expo/' + name)]) {
+    for (const file of ['package.json','bun.lock','tsconfig.json','babel.config.js','config','src','cli','examples/field-notes',...starterTests,'.gitignore','project.config.json','docs/P0.md','docs/NATIVE_CLI.md','docs/AI_NATIVE.md','templates/mediapipe','templates/mediapipe-language','templates/speech','templates/expo/modules',...EXPO_HOST_FILES.map(name => 'templates/expo/' + name)]) {
       mkdirSync(dirname(join(dest,file)), { recursive: true })
       cpSync(join(root, file), join(dest, file), { recursive: true, filter: isStarterSource })
     }
@@ -76,8 +76,14 @@ function createProject(where) {
   console.log('已创建 ' + basename(dest) + '。进入目录后 bun install --frozen-lockfile，再 bun run dev。')
 }
 try {
-  if (rest.length || !['create','doctor','dev','build'].includes(action)) throw Error('用法：create <新目录> | doctor | dev [h5|weapp] | build <weapp|h5|android|ios|all>')
-  if (action === 'create') createProject(arg)
+  const named=action==='create' && rest.length===2 && rest[0]==='--template'
+  if ((!named && rest.length) || !['create','doctor','dev','build'].includes(action)) throw Error('用法：create <新目录> [--template 名称] | doctor | dev [h5|weapp] | build <weapp|h5|android|ios|all>')
+  if(named){
+    const entry=join(root,'templates/shop/create.mjs')
+    if(!arg || !existsSync(entry))throw Error('请在含有可编辑模板目录的 SindreMobile 仓库运行 create <新目录> --template <名称>。')
+    const result=spawnSync(process.execPath,[entry,arg,rest[1]],{stdio:'inherit'})
+    if(result.error || result.status!==0)throw Error('没有生成模板。请检查模板名称及目标路径。')
+  }else if (action === 'create') createProject(arg)
   else if (action === 'doctor') {
     if (arg && arg !== '--json') throw Error('用法：doctor [--json]')
     let taro

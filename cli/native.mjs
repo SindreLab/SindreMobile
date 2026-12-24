@@ -1,3 +1,5 @@
+import { stageMediaPipe, stageMediaPipeLanguage, matchMediaPipeAndroidSdk } from './mediapipe.mjs'
+import { stageSpeech } from './stage-speech.mjs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync,
@@ -100,7 +102,18 @@ export function prepareNativeProject(root, host, env, { install = true } = {}) {
   }
   const modules = realpathSync(join(template, 'node_modules'))
   mkdirSync(host)
+  const speechSelected=stageSpeech(root,host,env)
+  const languageSelected=stageMediaPipeLanguage(root, host, env.SINDRE_MEDIAPIPE_LANGUAGE_MODELS)
+  stageMediaPipe(root, host, env.SINDRE_MEDIAPIPE_MODEL, env.SINDRE_MEDIAPIPE_MODELS,languageSelected)
   for (const file of EXPO_HOST_FILES) cpSync(join(template, file), join(host, file))
+  if(speechSelected) {
+    const file=join(host,'app.json'),app=JSON.parse(readFileSync(file,'utf8'))
+    app.expo.ios??={};app.expo.ios.infoPlist??={}
+    app.expo.ios.infoPlist.NSSpeechRecognitionUsageDescription??=env.SINDRE_SPEECH_USAGE_DESCRIPTION||'仅在您选择后，在本设备上将提供的语音转换为文字。'
+    writeFileSync(file,JSON.stringify(app))
+  }
+  const localModules=join(template,'modules')
+  if(existsSync(localModules))cpSync(localModules,join(host,'modules'),{recursive:true,filter:isStarterSource})
   cpSync(source, join(host, 'src'), { recursive: true, filter: isStarterSource })
   mkdirSync(join(host, 'examples'))
   cpSync(join(root, 'examples', 'field-notes'), join(host, 'examples', 'field-notes'), { recursive: true, filter: isStarterSource })
@@ -154,6 +167,7 @@ function buildAndroid(host, out, env, { java, sdk, abis }, appId) {
   const gradle = readFileSync(join(project, 'app', 'build.gradle'), 'utf8')
   if (!/release\s*\{\s*(?:\/\/[^\n]*\n\s*)*signingConfig\s+signingConfigs\.debug\b/.test(gradle))
     throw Error('生成的 Android 模板不是当前验收的调试签名配置，不进行商店签名。')
+  if (env.SINDRE_MEDIAPIPE_MODEL || env.SINDRE_MEDIAPIPE_MODELS || env.SINDRE_MEDIAPIPE_LANGUAGE_MODELS || env.SINDRE_SPEECH_MODELS || env.SINDRE_NATIVE_SPEECH==='1') writeFileSync(join(project, 'app', 'build.gradle'), matchMediaPipeAndroidSdk(gradle))
   appendFileSync(join(project, 'gradle.properties'), '\nandroid.builder.sdkDownload=false\n')
   terminal('Android Gradle 出包', java,
     ['-classpath', join('gradle', 'wrapper', 'gradle-wrapper.jar'), 'org.gradle.wrapper.GradleWrapperMain',

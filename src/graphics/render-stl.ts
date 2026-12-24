@@ -6,11 +6,13 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import { inspectSTL, readSTLSource } from './stl-source'
+import { createRuler, type RulerControls, type RulerState } from './stl-ruler'
 import type { ModelProps } from './geometry'
 
 /** H5 按需加载官方 STLLoader 和 OrbitControls；无动画循环。卸载/换源中止读取并释放 WebGL。 */
 export async function displaySTL(host:HTMLDivElement, {src,maxBytes=16*1024*1024,label='三维模型'}:ModelProps,
-  signal:AbortSignal, instructions:string, onReady:(triangles:number,reset:()=>void)=>void, onLost:()=>void) {
+  signal:AbortSignal, instructions:string, onReady:(triangles:number,reset:()=>void,ruler?:RulerControls)=>void, onLost:()=>void,
+  measurement?: (report:RulerState)=>void) {
   const bytes=await readSTLSource(src,maxBytes,signal)
   if(signal.aborted)return
   inspectSTL(bytes)
@@ -43,7 +45,8 @@ export async function displaySTL(host:HTMLDivElement, {src,maxBytes=16*1024*1024
     renderer=new WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})
     renderer.setClearColor(0x000000,0)
     material=new MeshStandardMaterial({color:new Color(0x839fba),metalness:0.18,roughness:0.48,side:DoubleSide})
-    scene.add(new Mesh(geometry,material),new AmbientLight(0xffffff,1.35))
+    const mesh=new Mesh(geometry,material)
+    scene.add(mesh,new AmbientLight(0xffffff,1.35))
     const key=new DirectionalLight(0xffffff,2.8);key.position.set(-2,-3,5)
     const fill=new DirectionalLight(0xcfdfff,1.2);fill.position.set(4,2,2);scene.add(key,fill)
     const orbit=controls=new OrbitControls(camera,canvas)
@@ -93,6 +96,9 @@ export async function displaySTL(host:HTMLDivElement, {src,maxBytes=16*1024*1024
     orbit.addEventListener('change',schedule)
     host.appendChild(canvas);resize();draw()
     observer=new ResizeObserver(resize);observer.observe(host)
-    onReady(positions.count/3,reset)
+    const ruler=measurement?createRuler(canvas,camera,mesh,scene,bounds.getCenter(new Vector3()),maxExtent,
+      enabled=>{orbit.enabled=enabled},schedule,measurement):undefined
+    if(ruler)cleanups.push(ruler.dispose)
+    onReady(positions.count/3,reset,ruler)
   } catch(error){dispose();throw error}
 }

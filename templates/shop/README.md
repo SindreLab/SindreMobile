@@ -34,3 +34,7 @@ Node 22.18+、Bun 1.3.14。生成器只创建新目录，不覆盖已有项目�
 仓库 `node --test tests/shop-template.test.mjs`；生成工程内 `node --test tests/core.test.mjs`。在仓库运行 `node templates/shop/qa.mjs <已构建工程> <截图输出目录>` 可跑 H5 浏览器回归（QA 使用仓库既有 Playwright，不进入用户依赖）。原生安全存储、真实权限、真机、真实商城后端没有由模板测试覆盖。
 
 设计参考：[Apple HIG · Collections](https://developer.apple.com/design/human-interface-guidelines/collections) 的可辨识行布局与触达空间；[UI Notes 购物目录](https://uinotes.com/app?catalogue=13) 作为移动目录入口而非复制素材。暖纸底、松墨操作色、三张原创本地纸品图；没有广告轮播、倒计时或虚构促销评分。设备系统深浅色自动适配；实际兼容性以 PR 的测试记录为准。
+
+### 连接自己的账户中心（可选）
+
+在会员页选择「连接账户中心」，只在手动登录后读取账户数据；退出将立即清空页面。未配置账户服务时原商品预览和草稿照常可用。部署自己的 HTTPS 服务，或按 orders 模板的步骤使用随工程生成的 `demo/service.mjs` 合成工作区；生产用途请使用自己的认证、账单、计量和会话服务。示例不进行收费，不制造“真实会员”或积分。服务地址可在生成工程 `examples/field-notes/pages/index/workspace/endpoint.ts` 中显式指定。参见 [SDK 调用](https://github.com/SindreLab/SindreMobile/blob/feat/order-desk-template-20261223/docs/MEMBERSHIP.md)。

@@ -15,4 +15,30 @@ L3 应用模板：商城、聊天、AI 助手、文件互传、设备控制、�
 模板组合通用搜索、列表、详情、数量选择、表单、地址选择、认证、会员、支付、消息与时间线。商品/SKU、购物车业务规则、库存、优惠、物流、退款及售后由模板示例或用户后端实现；真实价格、库存、订单、支付与权限由服务端校验。核心库不依赖商城业务。
 
 ## 验收
-优先抽象至少两个真实场景共享的能力，避免为假想需求提前封装；模板不得反向依赖或污染核心库。验证组件独立使用、组合替换、按需打包、三端编译、国内可用、真实截图及一键构建。以上为设计规范，尚未实现。
+优先抽象至少两个真实场景共享的能力，避免为假想需求提前封装；模板不得反向依赖或污染核心库。验证组件独立使用、组合替换、按需打包、三端编译、国内可用、真实截图及一键构建。以上为总体验收规范。下文区分已交付模板与尚未取得的实体设备/生产验收。
+
+## 可运行的订单交付示例
+[样件交付台](../templates/orders/README.md) 提供可编辑页面、可替换服务端契约以及单独的本机 HTTPS 联调服务。登录后读取服务端订单、手动选取/上传 STL，再从服务端读取模型；不把交易规则放进核心，不会下单或扣款。
+
+[查看订单工作台的浏览器原图和验证范围](../templates/orders/evidence/README.md)。
+
+## 现场工作区：三个可编辑业务入口
+[现场记录、预约意向与看板](../templates/field/README.md) 复用同一套状态和宿主组件。生成时选择 `form`、`booking` 或 `dashboard`。获授权的当前账户可离线保存非敏感选项，显式同步才向服务端条件写入；多设备冲突保留两份值供用户决定。没有预约占位、付款发货或离线身份验证。其余路线图条目不因这三个入口而视为完成。
+
+**SDK 离线草稿**：
+
+```ts
+import { createDraft } from 'sindremobile/storage/draft'
+const sheet = createDraft<string>('workspace.sampleInspection', '', (v): v is string => typeof v === 'string')
+await sheet.save('正常') // 只写本机
+const latest = await sheet.read() // {dirty, revision, value, schema}
+// 用户明确确认后 await sheet.sync(gateway)，冲突时不会自动覆盖，见模板。
+```
+
+一个账号/文档独立 scope；普通存储仅用于可离线的非敏感业务数据。同进程同存储/键自动串行化；跨标签页需宿主提供独占写入。兼容性由已有 storage 和 HTTP 宿主决定，未借模板宣称三端真机验收。
+
+## 统一创建命令
+
+`node cli/index.mjs create my-app --template map`。省略 `--template` 保留原始入门工程。业务范例只在输入的新目录生成，不作为库的运行依赖。[能力模板与实际平台边界](../templates/capabilities/README.md)。
+
+已给路线图列出的 12 个模板类别提供可编辑入口：`shop/chat/assistant/transfer/device/camera/media/tools/dashboard/booking/form/map`；`orders/member` 是另外两个入口。这里统计**生成入口**，不等于 12 种能力都取得生产/三端实测。聊天、文件互传依赖合入 `nearby.chat`，相机/媒体/蓝牙依赖实际授权和设备，本地助手依赖真实模型服务，地图依赖相应平台。不会用模拟支付、模拟收件或假模型回答填补缺口。

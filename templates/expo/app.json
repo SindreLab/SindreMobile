@@ -3,9 +3,44 @@
     "name": "SindreMobile 项目手记",
     "slug": "sindremobile-field-notes",
     "version": "0.1.0",
-    "platforms": ["android", "ios"],
+    "platforms": [
+      "android",
+      "ios"
+    ],
     "userInterfaceStyle": "automatic",
-    "android": { "package": "dev.sindremobile.fieldnotes" },
-    "ios": { "bundleIdentifier": "dev.sindremobile.fieldnotes" }
+    "android": {
+      "package": "dev.sindremobile.fieldnotes",
+      "permissions": [
+        "android.permission.ACCESS_LOCAL_NETWORK"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "dev.sindremobile.fieldnotes",
+      "infoPlist": {
+        "NSBonjourServices": [
+          "_sindremobile._tcp"
+        ],
+        "NSLocalNetworkUsageDescription": "在你选择查找或分享时，发现同一局域网的 SindreMobile 设备。"
+      }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "点击扫码或拍摄后才使用相机。",
+          "microphonePermission": "点击有声录像后才使用麦克风。",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "点击扫码或拍摄后才使用相机。",
+          "microphonePermission": "点击有声录像后才使用麦克风。",
+          "photosPermission": "仅打开用户选择的图像。"
+        }
+      ]
+    ]
   }
 }

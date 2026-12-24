@@ -4,11 +4,12 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID, X509Certificate } from 'node:crypto'
 import { once } from 'node:events'
+import {createRequire} from 'node:module'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { Agent, createServer, request } from 'node:https'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createLocalTransfer } from '../src/connect/index.ts'
+import { createLocalTransfer, createLocalReceiver } from '../src/connect/index.ts'
 
 const host = '127.0.0.1'
 const api = '/api/localsend/v2'
@@ -284,4 +285,94 @@ test('受控合成负例校验不符，接收端不提交且发送端不重试',
     assert.deepEqual(b.audit.map(x=>x.stage),['prepare','upload','cancel'])
     assert.deepEqual(b.received,[]);assert.equal(b.sessionCount(),0)
   })
+})
+
+// 这一端使用库的 LocalSend 接收状态机，不是上面的独立协议夹具。仅接受指定回环对端的双向证书。
+test('标准 HTTPS 客户端连接实际 SDK 接收器：明示身份、子集、含内容和未带摘要的文件并发逐字节一致',async()=>{
+  const [from,own]=canonical,received=[],approvals=[]
+  let service;const options={key:own.key,cert:own.cert,ca:from.cert,minVersion:'TLSv1.2',rejectUnauthorized:true,requestCert:true}
+  const server=createServer(options,async(req,res)=>{
+    const tls=req.socket
+    if(!tls.authorized||tls.localAddress!==host||tls.remoteAddress!==host||!service){respond(res,403);return}
+    const controller=new AbortController(),gone=()=>{if(!res.writableFinished)controller.abort()};res.once('close',gone)
+    const incoming={method:req.method,path:req.url,peerCertificate:tls.getPeerCertificate().fingerprint256,signal:controller.signal}
+    try{
+      const path=req.url.split('?')[0]
+      if(path===api+'/upload'){
+        const check=service.prepareUploadBody(incoming);if(check.status!==200){respond(res,check.status);return}
+        incoming.body=await bodyOf(req,check.bytes)
+      }else if(req.method==='POST'){const data=await bodyOf(req,16384);if(data.length)incoming.body=JSON.parse(data)}
+      const out=await service.handle(incoming);respond(res,out.status,out.json)
+    }catch{respond(res,400)}finally{res.off('close',gone)}
+  })
+  server.listen(0,host);await once(server,'listening');const port=server.address().port
+  const out=createLocalReceiver({self:{label:own.alias,port,fingerprint:own.fingerprint},from:{label:from.alias,fingerprint:from.fingerprint},
+    confirm:r=>{approvals.push(r);return r.files.filter(x=>x.name!=='excluded.bin').map(x=>x.id)},onFile:f=>received.push(f)})
+  assert.ok(out.ok);service=out.value
+  // 独立的标准 HTTPS 客户端，不调用 SDK 的发送器；依据官方 v2 规范请求。仍不是官方手机应用。
+  const send=(path,method='POST',body)=>new Promise((resolve,reject)=>{
+    const payload=body===undefined?undefined:Buffer.isBuffer(body)?body:Buffer.from(JSON.stringify(body))
+    const r=request({hostname:host,port,path:api+'/'+path,method,agent:false,cert:from.cert,key:from.key,ca:own.cert,minVersion:'TLSv1.2',rejectUnauthorized:true,
+      headers:payload?{'content-length':payload.length,'content-type':Buffer.isBuffer(body)?'application/octet-stream':'application/json'}:{}},async res=>{
+      try{assert.equal(res.socket.authorized,true);assert.equal(res.socket.getPeerCertificate().fingerprint256,own.fingerprint)
+      const data=await bodyOf(res,8192);resolve({status:res.statusCode,json:data.length?JSON.parse(data):undefined})}catch(e){reject(e)}
+    });r.on('error',reject);r.end(payload)
+  })
+  try{
+    const data1=sample(131089,77),data2=sample(65553,9)
+    const info=(await send('info','GET')).json;assert.equal(info.alias,own.alias)
+    const metadata=(id,name,bytes,withHash)=>({id,fileName:name,size:bytes.length,fileType:'application/octet-stream',sha256:withHash?hash(bytes):null})
+    const reg={alias:'远端自报名',version:'2.2',deviceModel:null,deviceType:'desktop',fingerprint:from.fingerprint.replace(/:/g,''),port:53317,protocol:'https',download:false}
+    assert.equal((await send('register','POST',reg)).status,200)
+    const pre=await send('prepare-upload','POST',{info:reg,files:{a:metadata('a','one.bin',data1,true),x:metadata('x','excluded.bin',data1,false),b:metadata('b','two.bin',data2,false)}})
+    assert.equal(pre.status,200);assert.deepEqual(Object.keys(pre.json.files).sort(),['a','b'])
+    assert.equal(approvals.length,1);assert.equal(approvals[0].from,from.alias);assert.equal(received.length,0)
+    const upload=(fileId,body)=>send('upload?'+new URLSearchParams({fileId,sessionId:pre.json.sessionId,token:pre.json.files[fileId]}),'POST',body)
+    const replies=await Promise.all([upload('a',data1),upload('b',data2)]);assert.deepEqual(replies.map(r=>r.status),[200,200])
+    assert.deepEqual(Buffer.from(received.find(x=>x.item.id==='a').bytes),data1);assert.deepEqual(Buffer.from(received.find(x=>x.item.id==='b').bytes),data2)
+    assert.equal((await upload('b',data2)).status,403);assert.equal(received.length,2)
+    console.log('RECEIVE_MTLS: 131089 + 65553 bytes, one excluded; per-file authenticated HTTPS. Non-official protocol client, loopback only.')
+  }finally{service.close();const done=new Promise(resolve=>server.close(resolve));server.closeAllConnections();await done}
+})
+
+test('SDK HTTPS 宿主：12 MiB 以上的文件逐块从客户端发至私有临时目录，应用仅在验完才看见',{timeout:20000},async()=>{
+ const {startLocalHttpsReceiver,sendLocalHttpsFile,selectSindreLinkRoute}=await import(createRequire(new URL('../package.json',import.meta.url)).resolve('sindremobile/connect/https-host'))
+ const {stat,readdir,unlink}=await import('node:fs/promises'),{createReadStream}=await import('node:fs')
+ const {Readable}=await import('node:stream'),{pipeline}=await import('node:stream/promises')
+ const {from,own}={from:canonical[0],own:canonical[1]},tmp=await mkdtemp(join(tmpdir(),'sm-https-large-')),ctl=new AbortController()
+ const block=sample(48001,17),times=273,size=block.byteLength*times
+ const digest=createHash('sha256');for(let n=0;n<times;n++)digest.update(block)
+ const sha256=digest.digest('hex'),stored=[],endpoint=await startLocalHttpsReceiver({createReceiver:createLocalReceiver,
+  identity:{label:own.id,cert:own.cert,key:own.key},peer:{label:from.id,cert:from.cert},cacheDirectory:tmp,
+  confirmListen:({address,from:id})=>address===host&&id===from.id,confirm:r=>r.files.every(x=>x.name==='selected.bin'),onStored:r=>stored.push(r),signal:ctl.signal})
+ const wire=(route,payload,length,type)=>new Promise((resolve,reject)=>{
+  const r=request({hostname:host,port:endpoint.port,path:api+'/'+route,method:'POST',agent:false,cert:from.cert,key:from.key,ca:own.cert,
+    minVersion:'TLSv1.2',rejectUnauthorized:true,headers:{'content-length':length,'content-type':type}},async res=>{
+    try{assert.equal(res.socket.authorized,true);const b=await bodyOf(res,8192);resolve({status:res.statusCode,json:b.length?JSON.parse(b):undefined})}catch(e){reject(e)}})
+  r.on('error',reject);if(Buffer.isBuffer(payload))r.end(payload);else pipeline(Readable.from(payload),r).catch(reject)
+ })
+ const ids=async sum=>{const data=Buffer.from(JSON.stringify({info:{protocol:'https',version:'2.2',fingerprint:from.fingerprint},
+  files:{one:{id:'one',fileName:'selected.bin',fileType:'application/octet-stream',size,sha256:sum}}}))
+  const offer=await wire('prepare-upload',data,data.length,'application/json');assert.equal(offer.status,200);return 'upload?'+new URLSearchParams({sessionId:offer.json.sessionId,fileId:'one',token:offer.json.files.one})}
+ function* source(){for(let i=0;i<times;i++)yield block}
+ try{
+  const approved=await ids(sha256);assert.deepEqual(await readdir(tmp),[]);const result=await wire(approved,source(),size,'application/octet-stream')
+  assert.equal(result.status,200);assert.equal(stored.length,1);const out=stored[0];assert.notEqual(out.path.split('/').at(-1),out.name);assert.equal(out.integrity,'sha256')
+  assert.equal((await stat(out.path)).size,size);const saved=createHash('sha256');for await(const part of createReadStream(out.path))saved.update(part)
+  assert.equal(saved.digest('hex'),sha256);await unlink(out.path)
+  const rejected=await wire(await ids('00'.repeat(32)),source(),size,'application/octet-stream')
+  assert.equal(rejected.status,422);assert.deepEqual(await readdir(tmp),[]);assert.equal(stored.length,1)
+  let opened=0
+  const selected={identity:{label:from.id,cert:from.cert,key:from.key},peer:{label:own.id,cert:own.cert,address:host,port:endpoint.port},
+   file:{name:'selected.bin',size,sha256,open(){opened++;return Readable.from(source())}},confirm:()=>true,signal:ctl.signal}
+  assert.deepEqual(await sendLocalHttpsFile({...selected,confirm:()=>false}),{state:'cancelled',bytes:0})
+  const declined=await sendLocalHttpsFile({...selected,file:{...selected.file,name:'declined.bin'}});assert.equal(declined.state,'declined');assert.equal(opened,0)
+  const verified=await sendLocalHttpsFile(selected);assert.deepEqual(verified,{state:'received',bytes:size});assert.equal(opened,1)
+  const val=createHash('sha256');for await(const part of createReadStream(stored.at(-1).path))val.update(part)
+  assert.equal(val.digest('hex'),sha256);await unlink(stored.at(-1).path)
+  let routeCalls=0;const link={peer:'owned',getManagedRoute:()=>{routeCalls++;return {up:false}}}
+  assert.equal((await selectSindreLinkRoute(link)).reason,'unavailable')
+  await assert.rejects(sendLocalHttpsFile({...selected,sindreLink:link}));assert.equal(routeCalls,2);assert.equal(opened,1)
+  console.log('STREAM_MTLS: authenticated loopback, '+size+' bytes onto private temporary file, digest checked, mismatched repeat discarded. No user files or external peer.')
+ }finally{ctl.abort();endpoint.close();await rm(tmp,{recursive:true,force:true})}
 })

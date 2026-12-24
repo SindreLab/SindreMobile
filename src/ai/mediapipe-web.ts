@@ -16,7 +16,7 @@ const defaultHash = 'bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a
 /** Google SDK 会发送设备使用指标。只有在宿主页面已明确执行同源网络策略时才载入它。
  * 不修改全站 CSP、不劫持 fetch；需要跨域 API 的宿主应将这个分类器放在独立同源页面内。
  */
-function hasLocalConnectionPolicy() {
+export function hasLocalConnectionPolicy() {
   for (const meta of Array.from(document.head?.querySelectorAll<HTMLMetaElement>('meta[http-equiv]') ?? [])) {
     if (meta.httpEquiv.toLowerCase() !== 'content-security-policy') continue
     const directives = new Map<string, string[]>()
@@ -30,16 +30,16 @@ function hasLocalConnectionPolicy() {
   }
   return false
 }
-function assetURL(path: string) {
+export function assetURL(path: string) {
   const url = new URL(path, location.href)
   if (url.origin !== location.origin || !/^https?:$/.test(url.protocol) || url.username || url.password)
     throw new Error('请使用同源模型和 WASM 静态资源。')
   return url.href
 }
-async function readDefaultModel(signal: AbortSignal, path: string) {
+export async function readLocalModel(signal: AbortSignal, path: string, size: number, onProgress?: (loaded:number,total:number)=>void) {
   const response = await fetch(assetURL(path), { signal, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' })
   if (!response.ok || !response.body) throw new Error('本地模型资源不可用。')
-  const data = new Uint8Array(defaultSize)
+  const data = new Uint8Array(size)
   const reader = response.body.getReader()
   let offset = 0
   try {
@@ -47,7 +47,7 @@ async function readDefaultModel(signal: AbortSignal, path: string) {
       const { value, done } = await reader.read()
       if (done) break
       if (value.byteLength > data.length - offset) throw new Error('模型大小超限。')
-      data.set(value, offset); offset += value.byteLength
+      data.set(value, offset); offset += value.byteLength; onProgress?.(offset,size)
     }
     return data.subarray(0, offset)
   } catch (error) {
@@ -70,7 +70,7 @@ export function createMediaPipeAI(loadSDK: () => Promise<MediaPipeVision>, optio
   const model = options.model ?? {
     id: 'efficientnet-lite0', version: 'int8-v1', size: defaultSize, sha256: defaultHash,
     license: 'https://huggingface.co/litert-community/MediaPipe-ImageClassifier-EfficientNet-Lite0',
-    load: (signal: AbortSignal) => readDefaultModel(signal, modelPath),
+    load: (signal: AbortSignal) => readLocalModel(signal, modelPath, defaultSize),
   }
   return createAI<TexImageSource>({
     models: [model],

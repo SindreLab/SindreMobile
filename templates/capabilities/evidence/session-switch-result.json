@@ -1,0 +1,39 @@
+{
+  "fixture": "synthetic-request-ordering, no production credentials or real transactions",
+  "baseline": "46da505459b93eb40966b72ecf9f2d858ee9abd1",
+  "baselineTargeted": {
+    "passed": 0,
+    "failed": 3
+  },
+  "fixedTargeted": {
+    "passed": 3,
+    "failed": 0
+  },
+  "scopeRegression": {
+    "files": 11,
+    "node": {
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0
+    },
+    "bun": {
+      "passed": 42,
+      "failed": 0
+    }
+  },
+  "scenarios": [
+    "登录响应乱序时不替换后来成功的账号",
+    "切换账号后不接收旧账号请求结果",
+    "之前的退出响应不清理当前账号"
+  ],
+  "liveMemberView": {
+    "browser": "Chromium 158.0.8127.0",
+    "size": "390x844",
+    "reads": 2,
+    "requestsBeforeExplicitLogin": 0,
+    "externalRequests": 0,
+    "payments": 0,
+    "errors": 0
+  },
+  "physicalDevice": false
+}

@@ -4,6 +4,8 @@
   "type": "module",
   "devDependencies": {
     "@mediapipe/tasks-vision": "1.5.0",
-    "playwright-core": "1.66.1"
+    "playwright-core": "1.66.1",
+    "@mediapipe/tasks-audio": "1.5.0",
+    "@mediapipe/tasks-text": "1.5.0"
   }
 }

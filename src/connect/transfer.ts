@@ -50,11 +50,11 @@ function platformOf(platform?: NearbyPlatform): NearbyPlatform {
   }
   return value === 'weapp' || value === 'h5' || value === 'android' || value === 'ios' ? value : 'unknown'
 }
-function boundedLabel(value: unknown, limit: number): value is string {
+export function boundedLabel(value: unknown, limit: number): value is string {
   return typeof value === 'string' && value.length >= 1 && value.length <= limit &&
     value.trim() === value && !unsafeText.test(value)
 }
-function validFile(name: unknown): name is string {
+export function validFile(name: unknown): name is string {
   return boundedLabel(name, 120) && !/[\\/:*?"<>|]/.test(name) && !name.endsWith('.') &&
     !/^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(name)
 }

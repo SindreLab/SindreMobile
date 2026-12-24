@@ -16,6 +16,11 @@ function current(): ActionHost {
     }
     return { platform: 'WEAPP',
       dial: phoneNumber => submit('makePhoneCall', { phoneNumber }),
+      async readClipboard(){
+        const result=await native<{data?:unknown}>(host,'getClipboardData',{},{timeoutMs:30000})
+        if(typeof result.data!=='string')throw new NativeIssue('execution_failed')
+        return result.data
+      },
       copy: data => submit('setClipboardData', { data }),
       shareFile: file => submit('shareFileMessage', {
         filePath: localPath(file, 'WEAPP'), ...(typeof file === 'string' ? {} : { fileName: file.name }),
@@ -25,6 +30,10 @@ function current(): ActionHost {
   if (typeof window === 'undefined' || typeof document === 'undefined') return { platform: 'UNKNOWN' }
   return { platform: 'H5',
     async dial(number) { gesture(); window.location.assign('tel:' + number) },
+    async readClipboard(){
+      if(!window.isSecureContext||!navigator.clipboard?.readText)throw new NativeIssue('unsupported')
+      gesture();return navigator.clipboard.readText()
+    },
     async copy(text) {
       if (!window.isSecureContext || !navigator.clipboard?.writeText) throw new NativeIssue('unsupported')
       gesture(); await navigator.clipboard.writeText(text)

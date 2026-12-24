@@ -1,0 +1,68 @@
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { getModelSource } from '../src/ai/models/catalog.ts'
+
+/** No native SDK is linked without an explicitly provided model. Only validated binaries enter the app. */
+export function stageMediaPipe(root, host, classifierFile, visionDirectory, languageSelected = false) {
+  if (!classifierFile && !visionDirectory) return false
+  const models=[]
+  if(classifierFile) models.push([classifierFile,'efficientnet_lite0_int8.tflite',5434517,'bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16'])
+  if(visionDirectory) {
+    if(!statSync(visionDirectory).isDirectory())throw Error('MediaPipe 模型目录无效。')
+    for(const key of ['hand','gesture','face','faceLandmarks','pose','object','segment','embed']){
+      const {file,size,sha256}=getModelSource(key),path=join(visionDirectory,file)
+      if(existsSync(path))models.push([path,file,size,sha256])
+    }
+    if(!models.length || (classifierFile&&models.length===1))throw Error('目录中没有受支持的可选视觉模型。')
+  }
+  const validated=models.map(([path,file,size,sha])=>{
+    const stat=statSync(path)
+    if(!stat.isFile()||stat.size!==size)throw Error('MediaPipe 预置模型大小不匹配。')
+    const bytes=readFileSync(path)
+    if(createHash('sha256').update(bytes).digest('hex')!==sha)throw Error('MediaPipe 预置模型 SHA-256 不匹配。')
+    return [file,bytes]
+  })
+  const dest=join(host,'modules','sindre-mediapipe')
+  cpSync(join(root,'templates','mediapipe'),dest,{recursive:true,errorOnExist:true,force:false})
+  if(languageSelected){
+    // Audio/Text 1.0.0 pin Common 1.0.0; the Vision-only build keeps independently verified 1.0.1.
+    const spec=join(dest,'ios','SindreMediaPipe.podspec')
+    const original=readFileSync(spec,'utf8'), needle="s.dependency 'MediaPipeTasksVision', '= 1.0.1'"
+    if(!original.includes(needle)) throw Error('请同步核对 Apple Tasks 的公共依赖版本。')
+    writeFileSync(spec,original.replace(needle,"s.dependency 'MediaPipeTasksVision', '= 1.0.0'"))
+  }
+  mkdirSync(join(dest,'assets'));mkdirSync(join(dest,'ios','Resources'))
+  for(const [name,bytes] of validated){writeFileSync(join(dest,'assets',name),bytes,{flag:'wx'});writeFileSync(join(dest,'ios','Resources',name),bytes,{flag:'wx'})}
+  return true
+}
+
+/** App 下限需匹配官方 SDK，仅修改临时生成的选装宿主；不放宽 SDK 的 manifest 要求。 */
+export function matchMediaPipeAndroidSdk(gradle) {
+  const property = /^(\s*)minSdk(?:Version)?\s*(?:=\s*|\s+)(rootProject\.ext\.minSdkVersion|[0-9]+)\s*$/gm
+  const rows=[...gradle.matchAll(property)]
+  if(rows.length!==1)throw Error('无法定位可选 MediaPipe 宿主的最低 Android SDK；请检查 Expo 模板。')
+  return gradle.replace(property,(_m,indent,v)=>indent+'minSdkVersion Math.max(('+v+') as int, 28)')
+}
+
+/** 文本及音频独立选择；无显式目录时不添加 npm/Gradle/Pod 依赖。 */
+export function stageMediaPipeLanguage(root,host,directory){
+  if(!directory)return false
+  if(!statSync(directory).isDirectory())throw Error('原生文本/音频模型目录无效。')
+  const chosen=[]
+  for(const key of ['text','textEmbed','audio']){
+    const {file,size,sha256}=getModelSource(key),input=join(directory,file)
+    if(!existsSync(input))continue
+    const bytes=readFileSync(input)
+    if(bytes.length!==size || createHash('sha256').update(bytes).digest('hex')!==sha256)throw Error('文本/音频模型完整性校验失败。')
+    chosen.push([file,bytes])
+  }
+  if(!chosen.length)throw Error('目录未包含已支持的本地文本或音频模型。')
+  const dest=join(host,'modules','sindre-mediapipe-language')
+  cpSync(join(root,'templates','mediapipe-language'),dest,{recursive:true,errorOnExist:true,force:false})
+  for(const out of [join(dest,'assets'),join(dest,'ios','Resources')]){
+    mkdirSync(out)
+    for(const [file,bytes] of chosen)writeFileSync(join(out,file),bytes,{flag:'wx'})
+  }
+  return true
+}

@@ -17,6 +17,8 @@ function fixture(platform='android') {
     addListener(event,fn){assert.equal(event,'recordingStatusUpdate');listeners.current=fn;return {remove(){delete listeners.current;log.push('unlisten')}}}
     async prepareToRecordAsync(){log.push('prepare');await setup()}
     record(options){assert.equal(state,'active');recording=true;log.push(['start',options])}
+    pause(){recording=false;log.push('pause')}
+    getStatus(){return {durationMillis:100,isRecording:recording,metering:-30}}
     async stop(){recording=false;log.push('stop');await stop()}
     release(){recording=false;log.push('recorder-release')}
   }
@@ -60,7 +62,7 @@ test('Android 原生超时值精确，停止必须等有效文件终态，试音
   await tick();assert.equal(started,1);assert.equal(f.mode,true)
   assert.deepEqual(events(f,'start')[0][1],{forDuration:3.141})
   assert.deepEqual(events(f,'new')[0][1],{extension:'.m4a',android:{outputFormat:'mpeg4'},ios:{audioQuality:127},
-    outputFormat:'mpeg4',directory:'cache',numberOfChannels:1,isMeteringEnabled:false})
+    outputFormat:'mpeg4',directory:'cache',numberOfChannels:1,isMeteringEnabled:true})
   assert.equal((await f.audio.play('busy')).reason,'unavailable')
   f.audio.stopRecording();f.audio.stopRecording();await tick()
   assert.equal(settled,false);assert.equal(events(f,'stop').length,1)
@@ -140,4 +142,16 @@ test('播放器主动停止、后台与编码错误都释放原生对象，错�
     assert.ok(!JSON.stringify(result).includes('private-file-url'));assert.equal(f.watchers.size,0)
     assert.equal(events(f,'player-release').length,1)
   }
+})
+
+test('Expo 真实暂停和继续调用、校准前相对电平和终态事件',async()=>{
+  const f=fixture(); const pending=f.audio.record();await tick()
+  assert.deepEqual(f.audio.getVolumeLevel(),{ok:true,value:.5})
+  assert.equal((await f.audio.pauseRecording()).ok,true)
+  assert.equal(f.audio.getVolumeLevel().reason,'unavailable')
+  assert.equal((await f.audio.resumeRecording()).ok,true)
+  assert.equal(events(f,'pause').length,1)
+  assert.equal(events(f,'start')[1][1],undefined)
+  f.audio.stopRecording();await tick();f.recordDone()
+  const result=await pending;assert.equal(result.ok,true);result.value.release()
 })

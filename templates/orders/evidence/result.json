@@ -1,0 +1,18 @@
+{
+  "host": "Chromium H5 mobile viewport, loopback HTTPS",
+  "browser": "158.0.8127.0",
+  "orders": 2,
+  "memberships": 1,
+  "uploads": 1,
+  "models": 1,
+  "geometry": {
+    "triangles": 4,
+    "byteLength": 284
+  },
+  "externalOrigins": 0,
+  "runtimeErrors": 0,
+  "nativeDevice": false,
+  "miniProgramDevice": false,
+  "productionLogin": false,
+  "payment": false
+}

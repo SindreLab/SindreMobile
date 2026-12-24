@@ -1,0 +1,13 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'app.sindre.mediapipe'
+version = '0.0.1'
+android {
+  namespace 'app.sindre.mediapipe'
+  sourceSets.main.assets.srcDirs += file('../assets')
+}
+dependencies {
+  implementation 'com.google.mediapipe:tasks-vision:1.5.0'
+}

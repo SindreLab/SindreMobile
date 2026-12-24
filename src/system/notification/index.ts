@@ -1,3 +1,5 @@
+import { schedules, type AlarmKitHost, type ReminderTime, type ScheduleHost } from './schedule.ts'
+export type { ReminderTime,ReminderRequest,AlarmKitHost,AlarmRecord,ScheduleHost } from './schedule.ts'
 import { capabilityFailure, type Reason, type Result } from '../../platform/capability.ts'
 
 /** 仅使用 Expo 本地通知的两项公开方法；其他端无需安装该可选原生模块。 */
@@ -9,10 +11,12 @@ export interface ExpoNotificationHost {
   }): Promise<string>
 }
 
-let nativeHost: { api: ExpoNotificationHost; channelId?: string } | undefined
+let nativeHost: { api: ExpoNotificationHost; channelId?: string; platform?:'android'|'ios'; alarmKit?:AlarmKitHost } | undefined
+let alarmOnly: {platform:'ios';alarmKit:AlarmKitHost} | undefined
 /** 原生宿主可在启动时绑定一次。应用负责授予通知权限、注册 Android 渠道及配置前台展示。 */
-export function setExpoNotificationHost(api: ExpoNotificationHost | undefined, options: { channelId?: string } = {}): void {
-  nativeHost = api ? { api, channelId: options.channelId } : undefined
+export function setExpoNotificationHost(api: ExpoNotificationHost | undefined, options: { channelId?: string; platform?:'android'|'ios'; alarmKit?:AlarmKitHost } = {}): void {
+  nativeHost = api ? { api, ...options } : undefined
+  alarmOnly = options.platform==='ios'&&options.alarmKit ? {platform:'ios',alarmKit:options.alarmKit}:undefined
 }
 
 function fail(platform: string, reason: Reason, message: string): Result<void> {
@@ -24,7 +28,20 @@ const notGranted = (platform: string, denied: boolean) => denied
 
 declare const wx: { onAppShow?: unknown } | undefined
 
+function context(){
+  const bound=nativeHost
+  return {platform:bound?.platform??alarmOnly?.platform??(bound?'RN':'unknown'),channelId:bound?.channelId,
+    // Expo SDK 58 的完整 Notifications 还含查询和取消入口；旧版即时通知宿主继续独立工作。
+    api:bound?.api as (ScheduleHost&ExpoNotificationHost)|undefined,alarmKit:bound?.alarmKit??alarmOnly?.alarmKit}
+}
+const notices=schedules(context,false), alarms=schedules(context,true)
+export const alarm = {
+  /** 例如 alarm.set(Date.now()+3600000,{title:'准备出发'})；普通通知不冒充闹钟。 */
+  set(at:ReminderTime,options:{title:string;body?:string}){return alarms.schedule({...options,at})},
+  getAll:alarms.getAll,cancel:alarms.cancel,
+}
 export const notification = {
+  schedule:notices.schedule,getAll:notices.getAll,cancel:notices.cancel,
   /** 例：await notification.show('导出完成')。成功仅表示系统 API 已接收，不保证弹出或送达。 */
   async show(title: string, options: { body?: string } = {}): Promise<Result<void>> {
     let platform = 'UNKNOWN'
