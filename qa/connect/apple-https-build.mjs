@@ -8,7 +8,7 @@ export async function buildAppleLocalFixture({tmp, root, sender, receiver}) {
   if (process.platform !== 'darwin') throw Error('Apple Network/Security 需要装有 Xcode 的 macOS；不能在 Linux 上冒充 Apple 验收。')
   const pkg=join(tmp,'apple-fixture'),sources=join(pkg,'Sources','Fixture')
   await mkdir(sources,{recursive:true})
-  for(const file of ['LocalDeviceIdentity.swift','AppleLocalHTTPS.swift','ReceiptHTTPConnection.swift'])
+  for(const file of ['LocalDeviceIdentity.swift','AppleLocalHTTPS.swift','ReceiptHTTPConnection.swift','AppleLocalSend.swift'])
     await copyFile(join(root,'templates/expo/modules/sindre-local-https/ios',file),join(sources,file))
   await copyFile(join(root,'qa/connect/LocalHttpsFixture.swift'),join(sources,'main.swift'))
   await writeFile(join(pkg,'Package.swift'), [

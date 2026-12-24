@@ -1,9 +1,13 @@
 import {createLocalReceiver, type LocalReceiveEndpoint, type LocalReceiveItem, type LocalReceiveReview, type LocalStoredResult} from './receiver.ts'
 import {capabilityFailure, type Result, type Reason} from '../platform/capability.ts'
 
+import { sendPickedFile, type NativeDocumentSender, type LocalDocumentOptions } from './native-send.ts'
+import type { MobileFile } from '../storage/file/reference.ts'
+
 type Identity={certificate:string;fingerprint:string}
 type Raw={kind:string;id:string;method?:string;path?:string;peer?:string;json?:string;size?:number;digest?:string;uri?:string}
 export type NativeHttpsBridge={
+  sender?:NativeDocumentSender
   available():boolean;foreground():boolean;permission():Promise<boolean>;onBackground:(stop:()=>void)=>()=>void
   getIdentity():Promise<Identity>;getLocalAddress?:()=>Promise<string|null>;events:(cb:(e:Raw)=>void)=>()=>void;randomBytes:(n:number)=>Uint8Array
   start:(address:string,port:number,peer:string,fingerprint:string,windowMs:number)=>Promise<{port:number;fingerprint:string}>
@@ -124,3 +128,6 @@ export async function receiveFiles(options:LocalReceiptOptions):Promise<Result<L
     return {ok:true,value:Object.freeze({address,port:actual.port,fingerprint:fp(actual.fingerprint),stop})}
   }catch{await stop().catch(()=>{});return fail('unavailable')}
 }
+
+/** 例：await nearby.sendDocument(picked.value, options)；使用用户选择的文件引用，逐块直传。 */
+export const sendDocument=(file:MobileFile,options:LocalDocumentOptions)=>sendPickedFile(host,file,options)

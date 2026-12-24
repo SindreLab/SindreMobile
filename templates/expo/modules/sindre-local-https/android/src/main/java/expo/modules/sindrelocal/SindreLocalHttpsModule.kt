@@ -29,6 +29,8 @@ import javax.security.auth.x500.X500Principal
 class SindreLocalHttpsModule : Module() {
   private val alias = "sindremobile.local-transfer.v1"
   @Volatile private var server: LocalHttpsServer? = null
+  @Volatile private var outgoing:LocalDocumentJob?=null
+  private fun closeSend(id:String?=null){synchronized(guard){val job=outgoing;if(job!=null && (id==null||job.id==id)){outgoing=null;job.close()}}}
   private val guard = Any()
   private var subscription: android.net.ConnectivityManager.NetworkCallback? = null
   private fun networks() = requireNotNull(appContext.reactContext).getSystemService(android.net.ConnectivityManager::class.java)!!
@@ -66,6 +68,8 @@ class SindreLocalHttpsModule : Module() {
       override fun getCertificateChain(a: String?) = if(a==alias) arrayOf(local) else null
       override fun chooseServerAlias(kind:String?,issuers:Array<out Principal>?,socket:Socket?) = if(kind == "EC") alias else null
       override fun chooseClientAlias(kinds:Array<out String>?,issuers:Array<out Principal>?,socket:Socket?) = if(kinds?.contains("EC")==true) alias else null
+      override fun chooseEngineClientAlias(kinds:Array<out String>?,issuers:Array<out Principal>?,engine:javax.net.ssl.SSLEngine?)=chooseClientAlias(kinds,issuers,null)
+      override fun chooseEngineServerAlias(kind:String?,issuers:Array<out Principal>?,engine:javax.net.ssl.SSLEngine?)=chooseServerAlias(kind,issuers,null)
       override fun getClientAliases(kind:String?,issuers:Array<out Principal>?) = if(kind=="EC") arrayOf(alias) else null
       override fun getServerAliases(kind:String?,issuers:Array<out Principal>?) = getClientAliases(kind,issuers)
     }
@@ -85,14 +89,14 @@ class SindreLocalHttpsModule : Module() {
   } }
   override fun definition() = ModuleDefinition {
     Name("SindreLocalHttps")
-    Events("localRequest")
+    Events("localRequest","localProgress")
     Function("needsLocalPermission") { needsPermission() }
     AsyncFunction("getLocalAddress") {
       val addresses=currentLan()
       addresses.filter { !it.contains(':') }.singleOrNull() ?: addresses.singleOrNull()
     }
-    OnActivityEntersBackground { close() }
-    OnDestroy { close() }
+    OnActivityEntersBackground { close();closeSend() }
+    OnDestroy { close();closeSend() }
     AsyncFunction("getIdentity") {
       val c=ensureCertificate()
       mapOf("certificate" to "-----BEGIN CERTIFICATE-----\n"+Base64.encodeToString(c.encoded,Base64.NO_WRAP)+"\n-----END CERTIFICATE-----",
@@ -139,6 +143,30 @@ class SindreLocalHttpsModule : Module() {
         } catch(e:Exception){if(server===next)close() else next.stop();throw e}
       }
     }
+    AsyncFunction("openSend") { id:String,address:String,port:Int,pem:String,fingerprint:String,ms:Int ->
+      synchronized(guard) {
+        require(id.matches(Regex("[0-9a-f]{32}")) && outgoing==null && pem.length in 1..16384 && ms in 1000..1800000)
+        val act=requireNotNull(appContext.currentActivity);require(!act.isFinishing && !act.isDestroyed && act.hasWindowFocus())
+        val context=requireNotNull(appContext.reactContext)
+        if(address!="127.0.0.1"&&address!="::1"&&needsPermission())
+          require(context.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")==android.content.pm.PackageManager.PERMISSION_GRANTED)
+        val local=ensureCertificate()
+        val peer=CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(pem.toByteArray())) as X509Certificate
+        peer.checkValidity();require(fingerprint.equals(LocalHttpsServer.fingerprint(peer),true) && !local.encoded.contentEquals(peer.encoded))
+        val job=LocalDocumentJob(id,context,address,port,ms,trust(local,peer),peer,
+          { n->sendEvent("localProgress",mapOf("id" to id,"bytes" to n.toDouble())) },{closeSend(id)})
+        outgoing=job;try{job.start(ms)}catch(e:Exception){closeSend(id);throw e}
+      }
+    }
+    AsyncFunction("prepareSend") { id:String,json:String,promise:expo.modules.kotlin.Promise ->
+      val job=outgoing
+      if(job==null||job.id!=id)promise.reject("E_LOCAL_SEND","没有此发件任务。",null) else job.run(promise){job.prepare(json)}
+    }
+    AsyncFunction("uploadSend") { id:String,session:String,token:String,uri:String,size:Double,promise:expo.modules.kotlin.Promise ->
+      val job=outgoing
+      if(job==null||job.id!=id)promise.reject("E_LOCAL_SEND","没有此发件任务。",null) else job.run(promise){job.upload(session,token,uri,size)}
+    }
+    AsyncFunction("closeSend") { id:String -> closeSend(id) }
     Function("allowBody") { id:String,size:Double -> if(size.isFinite()&&size%1.0==0.0)server?.allowBody(id,size.toLong());Unit }
     Function("reply") { id:String,status:Int,body:String -> if(status in 200..599)server?.reply(id,status,body);Unit }
     AsyncFunction("stop") { close() }

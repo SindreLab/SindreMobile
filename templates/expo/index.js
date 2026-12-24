@@ -43,6 +43,9 @@ if (Platform.OS === 'android' || Platform.OS === 'ios') {
     events: fn => { const sub = native().addListener('localRequest', fn); return () => sub.remove() },
     start: (...args) => native().start(...args), allowBody: (...args) => native().allowBody(...args),
     reply: (...args) => native().reply(...args), stop: () => native().stop(),
+    sender: {open:(...args)=>native().openSend(...args),prepare:(...args)=>native().prepareSend(...args),
+      upload:(...args)=>native().uploadSend(...args),close:id=>native().closeSend(id),
+      progress:fn=>{const sub=native().addListener('localProgress', e=>fn(e.id,e.bytes));return ()=>sub.remove()}},
   })
 }
 

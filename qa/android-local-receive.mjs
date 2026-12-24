@@ -32,11 +32,11 @@ async function make(label){
 }
 let proc,end,off=()=>{},send=()=>{},callbacks=0,opens=0,accept=true
 try{
-  if(!apple)execFileSync('java',['-Xmx64m','-m','jdk.compiler/com.sun.tools.javac.Main','-d',cls,resolve(source),
-    join(cwd,'templates/expo/modules/sindre-local-https/android/src/main/java/expo/modules/sindrelocal/LocalHttpsServer.java'),join(cwd,'qa/connect/LocalHttpsFixture.java')],{stdio:'inherit'})
+  if(!apple)execFileSync('java',['-XX:ActiveProcessorCount=1','-XX:+UseSerialGC','-Xss512k','-Xmx48m','-m','jdk.compiler/com.sun.tools.javac.Main','-d',cls,resolve(source),
+    join(cwd,'templates/expo/modules/sindre-local-https/android/src/main/java/expo/modules/sindrelocal/LocalHttpsServer.java'),join(cwd,'templates/expo/modules/sindre-local-https/android/src/main/java/expo/modules/sindrelocal/LocalHttpsSender.java'),join(cwd,'qa/connect/LocalHttpsFixture.java')],{stdio:'inherit'})
   const [a,b]=await Promise.all([make('source'),make('receiver')])
   if(!apple)openssl('pkcs12','-export','-in',join(tmp,'receiver.pem'),'-inkey',join(tmp,'receiver.key'),'-out',join(tmp,'test.p12'),'-passout','pass:sindre-jvm-fixture')
-  const native=apple?await (await import('./connect/apple-https-build.mjs')).buildAppleLocalFixture({tmp,root:cwd,sender:a,receiver:b}):{bin:'java',args:['-Xmx40m','-cp',cls,'LocalHttpsFixture',join(tmp,'test.p12'),join(tmp,'source.pem'),disk]}
+  const native=apple?await (await import('./connect/apple-https-build.mjs')).buildAppleLocalFixture({tmp,root:cwd,sender:a,receiver:b}):{bin:'java',args:['-XX:ActiveProcessorCount=2','-XX:+UseSerialGC','-Xmx40m','-cp',cls,'LocalHttpsFixture',join(tmp,'test.p12'),join(tmp,'source.pem'),disk]}
   let event=()=>{},started=false,confirmCount=0,seen
   const bridge={available:()=>true,foreground:()=>true,permission:async()=>{throw Error('loopback must not ask')},
     onBackground:()=>()=>{},randomBytes:n=>new Uint8Array(randomBytes(n)),getIdentity:async()=>({fingerprint:b.fingerprint,certificate:b.cert}),
@@ -76,7 +76,11 @@ try{
   accept=false;assert.equal((await sendFile(file)).state,'declined');assert.equal(opens,0)
   accept=true;assert.deepEqual(await sendFile(file),{state:'received',bytes:total});assert.deepEqual(seen,{size:total,hash:digest})
   const before=await readdir(disk);assert.equal(before.length,1)
-  await assert.rejects(sendFile({...file,sha256:'0'.repeat(64)}));assert.deepEqual(await readdir(disk),before);assert.equal(callbacks,1)
+  await assert.rejects(sendFile({...file,sha256:'0'.repeat(64)}));
+  // 发送端可能先因连接关闭结束；只接受限定时间内确实删除的暂存文件。
+  for(let n=0;n<80&&(await readdir(disk)).length!==before.length;n++)await new Promise(r=>setTimeout(r,25))
+  assert.deepEqual(await readdir(disk),before);assert.equal(callbacks,1)
   await off();assert.equal(await end.then(x=>x[0]),0)
+  await (await import('./connect/native-send-outgoing.mjs')).exerciseOutgoing({native,identity:b,recipient:a,dir:tmp,disk,chunks,size:total,digest})
   console.log((apple?'Apple Network.framework / macOS 回环':'Android 生产 Java 宿主 / OpenJDK 回环')+'：用户双侧确认；13,104,273 字节，私有文件 SHA-256 一致；拒收不读源、错摘要不交付并清理。移动端 Keychain/Keystore、Expo、真机和官方客户端未验。')
 }finally{try{await off()}catch{}if(proc?.exitCode===null)proc.kill();await rm(tmp,{recursive:true,force:true})}

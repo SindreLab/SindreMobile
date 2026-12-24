@@ -1,6 +1,6 @@
 # 局域网文件互传：LocalSend HTTPS 收发与实测边界
 
-这是 [设备互联规划](CONNECT.md) 中的 LocalSend v2.2 HTTP 文件上传子集。库提供通用接收器、Android / iOS 前台收件宿主及隔离的 Node HTTPS 宿主，支持受认证的文件流式收发；普通移动/H5 入口不加载 Node 库；均不能据此宣布官方客户端或实体手机验收完成。没有改变既有的[发现与配对契约](LAN_PAIRING.md)。没有通过扫描建立信任、自动接收或静默云中转。可选宿主只打开业务明确选中的源或应用私有临时文件，不枚举用户目录。
+这是 [设备互联规划](CONNECT.md) 中的 LocalSend v2.2 HTTP 文件上传子集。库提供通用接收器、Android / iOS 前台收发宿主及隔离的 Node HTTPS 宿主，支持受认证的文件流式收发；普通移动/H5 入口不加载 Node 库；均不能据此宣布官方客户端或实体手机验收完成。没有改变既有的[发现与配对契约](LAN_PAIRING.md)。没有通过扫描建立信任、自动接收或静默云中转。可选宿主只打开业务明确选中的源或应用私有临时文件，不枚举用户目录。
 
 ## 最简调用
 
@@ -96,11 +96,35 @@ stopped.abort()
 | SDK 新接收器与独立标准 HTTPS 客户端 | 仅回环、双向验证证书；用户 3 选 2，131089 与 65553 字节并发上传，逐字节一致，拒选项不上传；摘要与仅传输完整性区分，重复请求不二次交付。非官方手机应用。 |
 | 流式 HTTPS 宿主 | 真实 Node 双向 TLS、两种发送端：独立标准 HTTPS 客户端及 SDK 发送器。每次 13,104,273 B 逐块落到私有文件后与源 SHA-256 相同；错误摘要不发布且删除暂存，拒收或未入网不读源。仅回环。 |
 | H5 / 微信小程序 | 同一生成项目导入模块并编译；H5 浏览器默认明确降级，不发上传请求。微信设备运行未测。 |
-| Android 默认收件宿主 | 真实生产 Java TLS/HTTP/流式文件类与独立 Node 发送端，经 OpenJDK 21 固定回环传 13,104,273 B，拒收零源读取、错摘要无交付且清理。Expo 自动链接识别模块；AndroidKeyStore、系统权限、实机及真实 Wi-Fi 尚未验证。 |
-| iOS 默认收件宿主 | 已接官方 Network、Security、CFNetwork、Keychain 与 Expo 默认模板，已核原生模块解析；未在 Mac/Xcode 上编译，未做移动设备收发。 |
+| Android 默认收发宿主 | 真实生产 Java TLS/HTTP/流式文件类与独立 Node 端，经 OpenJDK 21 固定回环双向各传 13,104,273 B，SHA-256 相同。主动发件本机取消零请求、远端拒绝不读文件；接收错摘要无交付并清理。Expo 自动链接识别模块；AndroidKeyStore、系统权限、实机及真实 Wi-Fi 尚未验证。 |
+| iOS 默认收发宿主 | 前台收件接官方 Network/Security/CFNetwork/Keychain，发件接系统 URLSession；已核 Expo 原生模块解析、6 个 Swift 文件语法。这里没有 macOS/Xcode，未编译运行该版本，未做实体机收发。 |
 | 微信 / H5 | 本接口不启动入站 HTTPS 监听；支持的其他传输不受影响。 |
 | 正式 LocalSend 应用 / 路由器 | 未接触。仅验自有夹具与规范第 4 节的直传子集，不声称官方客户端互通、LocalSend 断点续传、聊天、发现、防火墙穿越或广域实测。 |
 
 本模块不自动添加互传按钮或进行隐式网络接入。后续真机验收只在已获授权的隔离 Wi‑Fi 用合成文件进行，记录浏览器/微信宿主限制、Android 无 GMS、iOS 本地网络权限和实机双向同意；文件选择可复用项目已有统一文件能力，不在这里另写选择器。
 
-下一道验收门槛：先接正式平台发送/接收适配器与收发双方确认界面，再在同一条获明确授权的隔离 Wi-Fi 上用两台指定测试设备双向传输合成文件，并与正式 LocalSend 应用互操作。记录平台/应用版本、方向、字节数/摘要、拒收及取消结果。不要把回环夹具改成监听全部网卡来代替这一步。
+下一道验收门槛：用产品确认界面接入当前前台宿主，再在同一条获明确授权的隔离 Wi-Fi 上用两台指定测试设备双向传输合成文件，并与正式 LocalSend 应用互操作。记录平台/应用版本、方向、字节数/摘要、拒收及取消结果。不要把回环夹具改成监听全部网卡来代替这一步。
+
+## 手机发送一个已选的大文件
+
+`nearby.sendDocument` 在 Expo Android/iOS 模板上走系统 HTTPS，不把文件读进 JS；与 `nearby.sendFile(chat, bytes)` 的 2 MiB WebRTC 消息不是同一路径。设备已核对的收件地址、端口、公开证书和指纹须由应用的联系人流程提供。没有打开接收端或没有选择文件，不自动扫描设备。业务可以自定两个确认界面。
+
+```ts
+import {file} from 'sindremobile/storage/file'
+import {nearby} from 'sindremobile/connect'
+
+const picked = await file.pick() // 用户点击后调用
+if (picked.ok) {
+  const sent = await nearby.sendDocument(picked.value, {
+    label: '我的设备', to: pairedContact, signal: pageAbort.signal,
+    confirm: ({to, name, size}) => confirmFile(to, name, size),
+    onProgress: (bytes, total) => showProgress(bytes / total),
+  })
+  if (sent.ok && sent.value.state === 'received') showSent(sent.value.bytes)
+}
+```
+
+- 一次一个文件。必须有明确大小，最小 1 B，最大发送 1 GiB，仍受对端可配置的大小/总量限制。对端忽略或拒绝不读取所选文件。没有摘要不声称 SHA-256 校验，已知摘要可传 `sha256`。
+- Android 用系统授权的 `content://` 引用或选取器专用缓存文件，通过系统 HTTPS 逐块上传；iOS 优先使用安全作用域或系统选取副本，确认后做有界的私有文件快照再由 URLSession 上传（需要约一份文件大小的临时空间）。退后台、取消、超时和网络改变会停止，不入后台队列，不跨网，不自动重试。大文件断点续传不是 LocalSend v2.2 这个接口的承诺。
+- H5/微信不冒充原生直传；可走配对后的 WebRTC 小文件或用户主动系统分享。拒收、无需传输和真正送达有三个不同结果，取消后不保证对方尚未收到。身份固定是关键；不允许关掉 TLS 验证来代替配对。
+- 定向命令分别是 `SINDRE_NANOHTTPD_SOURCE=/…/NanoHTTPD.java node qa/android-local-receive.mjs` 和在装有 Xcode 的 macOS 上 `node qa/android-local-receive.mjs apple`，测试只使用两端临时身份、合成数据和同机回环。真实官方客户端及物理手机仍待集中验证。

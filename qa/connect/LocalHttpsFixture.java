@@ -1,4 +1,5 @@
 import expo.modules.sindrelocal.LocalHttpsServer;
+import expo.modules.sindrelocal.LocalHttpsSender;
 import javax.net.ssl.*;
 import java.security.*;
 import java.security.cert.*;
@@ -22,6 +23,24 @@ public final class LocalHttpsFixture {
     selected.setCertificateEntry("selected",peer);
     TrustManagerFactory tm=TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());tm.init(selected);
     SSLContext tls=SSLContext.getInstance("TLS");tls.init(km.getKeyManagers(),tm.getTrustManagers(),new SecureRandom());
+    if(args.length==6 && args[3].equals("send")){
+      int port=Integer.parseInt(args[4]);File selectedFile=new File(args[5]);
+      try(LocalHttpsSender client=new LocalHttpsSender("127.0.0.1",port,90000,tls,peer,
+          url->(HttpsURLConnection)url.openConnection(java.net.Proxy.NO_PROXY));
+          BufferedReader input=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8))){
+        emit("ready");
+        String line;while((line=input.readLine())!=null){String[] parts=line.split("\t",-1);
+          for(int i=0;i<parts.length;i++)parts[i]=new String(Base64.getDecoder().decode(parts[i]),StandardCharsets.UTF_8);
+          try{Map<String,Object> reply;
+            if(parts[0].equals("offer"))reply=client.prepare(parts[1]);
+            else if(parts[0].equals("upload"))reply=client.upload(parts[1],parts[2],Long.parseLong(parts[3]),()->{emit("open");return new FileInputStream(selectedFile);},n->emit("progress",Long.toString(n)));
+            else break;
+            emit("reply",reply.get("status").toString(),reply.get("json").toString(),reply.get("bytes").toString());
+          }catch(Exception e){System.err.println("Native outgoing: "+e.getClass().getSimpleName());emit("error");}
+        }
+      }
+      return;
+    }
     LocalHttpsServer server=new LocalHttpsServer("127.0.0.1",0,tls,peer,new File(args[2]),new LocalHttpsServer.Listener(){
       public void request(String id,String method,String path,String cert,String body){emit("request",id,method,path,cert,body);}
       public void progress(String id,long n){emit("progress",id,Long.toString(n));}

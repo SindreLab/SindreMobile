@@ -49,3 +49,5 @@ P1：文件传输、聊天、LocalSend 互操作、完整 UI。
 P2：近距离分享、剪贴板、可选 Nearby Connections。
 P3：SindreLink、屏幕共享、音视频。
 真机验证 Android 无 GMS、iOS、中国大陆网络、断网局域网、跨品牌设备、大小文件、并发、断线恢复、权限拒绝、平台不支持及视觉截图。小程序无法直接实现的能力明确标注，不伪造成功。上述为分期验收目标。实装、回环验证、真机验收三者不可等同，以各专项页列出的已验证范围为准。
+
+Android/iOS 模板的大文件前台直传入口为 [nearby.sendDocument / nearby.receive](LOCAL_TRANSFER.md#手机发送一个已选的大文件)；RTC 小文件、Node 流式宿主和真机、官方客户端验收证据分别列在该页。

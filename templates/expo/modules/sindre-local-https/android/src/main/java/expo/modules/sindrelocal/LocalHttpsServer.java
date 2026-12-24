@@ -55,15 +55,18 @@ public final class LocalHttpsServer extends NanoHTTPD {
     });
   }
   /** 网络调用者只提供字面地址；不解析域名、不枚举可连接目标。 */
-  public static String localAddress(String value)throws Exception{
+  public static String literalAddress(String value)throws Exception{
     if(value==null||value.length()>64||!(value.matches("[0-9.]+")||value.matches("[0-9A-Fa-f:]+")&&value.contains(":")))throw new IllegalArgumentException("Choose a local address");
     if(!value.contains(":")){String[] p=value.split("\\.",-1);if(p.length!=4)throw new IllegalArgumentException("Invalid IPv4");
       for(String s:p)if(!s.matches("0|[1-9][0-9]{0,2}")||Integer.parseInt(s)>255)throw new IllegalArgumentException("Invalid IPv4");}
     InetAddress ip=InetAddress.getByName(value);byte[] b=ip.getAddress();
     boolean ula=b.length==16&&(b[0]&254)==252;
-    if(ip.isAnyLocalAddress()||ip.isMulticastAddress()||!(ip.isLoopbackAddress()||ip.isSiteLocalAddress()||ip.isLinkLocalAddress()||ula)||
-      !ip.isLoopbackAddress()&&NetworkInterface.getByInetAddress(ip)==null)throw new IllegalArgumentException("Not a local private interface");
+    if(ip.isAnyLocalAddress()||ip.isMulticastAddress()||!(ip.isLoopbackAddress()||ip.isSiteLocalAddress()||ip.isLinkLocalAddress()||ula))throw new IllegalArgumentException("Not a local private interface");
     return ip.getHostAddress();
+  }
+  public static String localAddress(String value)throws Exception{
+    String literal=literalAddress(value);InetAddress ip=InetAddress.getByName(literal);
+    if(!ip.isLoopbackAddress()&&NetworkInterface.getByInetAddress(ip)==null)throw new IllegalArgumentException("Not a local interface");return literal;
   }
   public static String fingerprint(X509Certificate c)throws Exception{return hex(MessageDigest.getInstance("SHA-256").digest(c.getEncoded()));}
   static String hex(byte[] b){char[] alphabet="0123456789abcdef".toCharArray(),out=new char[b.length*2];
