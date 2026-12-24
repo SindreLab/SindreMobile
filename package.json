@@ -64,7 +64,10 @@
     "./hardware/camera/expo": {
       "react-native": "./src/hardware/camera/expo.native.tsx",
       "default": "./src/hardware/camera/expo.ts"
-    }
+    },
+    "./graphics/image": "./src/graphics/image-tools.ts",
+    "./graphics/image/native": "./src/graphics/image-editor-native.ts",
+    "./graphics/qrcode": "./src/graphics/qrcode.ts"
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",
@@ -81,7 +84,8 @@
     "@tarojs/runtime": "4.3.3",
     "@tarojs/shared": "4.3.3",
     "@tarojs/helper": "4.3.3",
-    "@tarojs/react": "4.3.3"
+    "@tarojs/react": "4.3.3",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "@types/react": "18.3.20",

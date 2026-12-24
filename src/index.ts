@@ -1,6 +1,10 @@
 export { http, HttpError, network } from './network'
 export type { NetworkState } from './network/status'
-export { camera, image } from './hardware/camera'
+import { image as mediaImage } from './hardware/camera'
+import { imageTools } from './graphics/image-tools'
+export { camera } from './hardware/camera'
+export const image={...mediaImage,...imageTools}
+export { qrcode } from './graphics/qrcode'
 export type { RecordVideoOptions } from './hardware/camera'
 export type { Reason, Result } from './platform/capability'
 export { HttpRequestError } from './network/http/request'

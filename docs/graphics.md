@@ -158,3 +158,5 @@ export function Model({ bytes }: { bytes: ArrayBuffer }) {
 原生桥接与微信共享三角面、命中与着色实现；两点测的是显示表面在**原始模型坐标**中的直线距离，非屏幕像素。使用 `expo-gl` 帧提交，不在空闲时循环刷新。实现不意味着已通过物理设备：Android/iPhone 首帧、触控、换源及退出后资源回收仍须在完整验收时实测。
 
 **开发自检**：`node qa/native-stl-contract.mjs <QA 依赖目录>`。该独立目录安装 `react@19.3.0`、`react-test-renderer@19.3.0` 和 `esbuild`，均不进入 SDK 的运行依赖。React 生命周期是实际执行，原生控件及 GL 是替身：覆盖正常提交与空闲不刷帧、测量原始坐标、换源取消和卸载释放、无读取器的地址及文件超限。它不验证原生 GPU 与手指触感。Expo 消费项目可使用 TypeScript 的 `react-native` 条件解析此原生专属工厂；H5/微信不能导入该工厂。
+
+文件级裁剪、压缩、标注以及普通二维码，见[图片与二维码公开入口](IMAGE_TOOLS.md)。

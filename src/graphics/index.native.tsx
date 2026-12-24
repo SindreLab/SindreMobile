@@ -70,3 +70,6 @@ export { editSTL } from './edit-stl'
 export type { STLEdit } from './portable-stl'
 export { getGraphicsCapabilities } from './capabilities.native'
 export type { GraphicsSupport, GraphicsCapabilities } from './geometry'
+
+export {imageTools,setImageEditor} from './image-tools'
+export {qrcode} from './qrcode'

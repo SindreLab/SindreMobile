@@ -14,3 +14,6 @@ export { editSTL } from './edit-stl'
 export type { STLEdit } from './portable-stl'
 export { getGraphicsCapabilities } from './capabilities'
 export type { GraphicsSupport, GraphicsCapabilities } from './capabilities'
+
+export {imageTools,setImageEditor} from './image-tools'
+export {qrcode} from './qrcode'
