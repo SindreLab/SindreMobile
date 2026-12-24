@@ -1,6 +1,6 @@
 # 高频场景 API 规划
 
-目标：面向人的任务，一行调用完成常见操作，自动处理必要权限、初始化、清理、平台适配、取消和错误反馈。除[无线与授权 P0 切片](WIRELESS.md)、[前台定位与系统动作](LOCATION_SYSTEM.md)、[系统配对、生物认证与 NFC 读取](HARDWARE_ACTIONS.md)、[传感器、设备控制及外设](DEVICE_CONTROLS.md)及已有的项目手记/连接状态外，以下为拟议 API；已接入不代表真机或本阶段全部验收。
+目标：面向人的任务，一行调用完成常见操作，自动处理必要权限、初始化、清理、平台适配、取消和错误反馈。除[无线与授权 P0 切片](WIRELESS.md)、[前台定位与系统动作](LOCATION_SYSTEM.md)、[系统配对、生物认证与 NFC 读取](HARDWARE_ACTIONS.md)、[传感器、设备控制及外设](DEVICE_CONTROLS.md)、[定时通知、闹钟、日历、通讯录、后台任务与应用管理](SYSTEM_SERVICES.md)及已有的项目手记/连接状态外，以下为拟议 API；已接入不代表真机或本阶段全部验收。
 
 | 场景 | API |
 |---|---|
@@ -33,11 +33,11 @@ P0 优先验证扫码、Wi-Fi 检测、BLE 搜索连接及权限拒绝/不支持
 - 扩展考察振动、屏幕方向、距离、温湿度、磁场、深度相机、LiDAR、UWB、外部串口及医疗设备 SDK；按硬件与系统开放能力验证，不默认宣称支持。
 - 录音列入高频 P0 验证、P1 交付；红外及特殊硬件按真实设备需求验证，缺失能力仍可编译，运行时统一警告。权限拒绝、设备缺失、取消和执行失败必须区分。
 
-## 系统服务与跨平台生命周期（拟议 API）
-已实现的阶段入口参见[生命周期与立即本地通知](P0_LIFECYCLE_NOTIFICATIONS.md)，以下拟议项不等于可用能力。
+## 系统服务与跨平台生命周期
+已实现的 API、调用示例和支持范围见[系统服务](SYSTEM_SERVICES.md)及[生命周期与立即本地通知](P0_LIFECYCLE_NOTIFICATIONS.md)。Android、iPhone 和微信真机仍待集中验收；不把前台计时或网页通知当作系统闹钟。
 
 - alarm.set(time, options)/cancel(id)/getAll()：应用管理的闹钟，支持重复、时区、取消及能力报告；区分系统闹钟、精确后台提醒、普通通知和前台计时，不能将通知冒充闹钟。
-- timer.countdown(seconds)/start()；notification.schedule(options)/show(message)；calendar.add(event)；contacts.getAll()/add(contact)；background.schedule(task)；screen.keepAwake()；share.text(text)；system.openSettings()；network.getStatus()；app.getVersion()/checkUpdate()。
+- timer.countdown(seconds)/start()；notification.schedule(options)/show(message)；calendar.add(event)；contacts.getAll()/add(contact)；background.schedule(task)；screen.keepAwake()；share.text(text)；apps.openSettings()；network.getStatus()；apps.getVersion()/checkUpdate()。
 - Android 精确闹钟、后台执行及通知受系统版本、权限和电池策略限制；iOS 按系统版本验证 AlarmKit、通知及后台能力；微信小程序不假设具有系统闹钟或持续后台执行能力。替代方案须明确说明可靠性和行为差异，未经用户授权不得擅自订阅消息。
 - 计时器基于目标时间恢复显示，不依赖后台 JS 持续运行。测试前后台切换、进程退出、重启、时区变化、权限撤销、重复提醒与取消；无法保证触发时明确警告，不伪造成功。
 

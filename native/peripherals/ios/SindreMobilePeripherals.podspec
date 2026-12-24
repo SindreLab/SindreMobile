@@ -11,6 +11,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
   s.frameworks = 'AVFoundation', 'UIKit'
+  # AlarmKit symbols are guarded with canImport/iOS 26 at runtime; Swift autolinks the optional framework.
   s.source_files = '**/*.swift'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
 end

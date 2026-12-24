@@ -1,6 +1,6 @@
 # 应用生命周期与本地通知
 
-业务通过公共入口拿状态、在恢复时刷新数据，或在明确的用户操作后提交一条**立即**通知。这不是闹钟、定时调度或远程推送。返回值遵循 `Result<T>`。
+业务通过公共入口拿状态、在恢复时刷新数据，或在明确的用户操作后提交一条**立即**通知。`show()` 不是闹钟、定时调度或远程推送。需要定时触发时，使用[系统服务](SYSTEM_SERVICES.md)中的 `notification.schedule()` 或 `alarm.set()`。返回值遵循 `Result<T>`。
 
 ## 应用何时真正恢复？
 
@@ -47,7 +47,7 @@ setExpoNotificationHost(notifications, { channelId: 'updates' })
 // 测试/卸载宿主绑定：setExpoNotificationHost(undefined)
 ```
 
-每次调用都检查宿主当前权限；已拒绝返回 `permission_denied`，还未授权返回 `unavailable`。iOS 的临时或安静授权可提交，但不承诺显示横幅。只有业务明确需要时才由宿主引导授权。成功仅表示系统 API 接收：勿扰、系统设置、Android 渠道及 iOS 前台策略均可能阻止可见提示。未接入远程推送、令牌、未来定时发送、精确闹钟或后台保活。
+每次调用都检查宿主当前权限；已拒绝返回 `permission_denied`，还未授权返回 `unavailable`。iOS 的临时或安静授权可提交，但不承诺显示横幅。只有业务明确需要时才由宿主引导授权。成功仅表示系统 API 接收：勿扰、系统设置、Android 渠道及 iOS 前台策略均可能阻止可见提示。本接口不接入远程推送、令牌或后台保活。定时通知与系统闹钟是独立入口，不替换 `show()` 的即时语义。
 
 ## 如何验证
 

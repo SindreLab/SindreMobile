@@ -1,5 +1,5 @@
 import { checkedText, NativeIssue, optional } from '../../platform/wechat.ts'
-import type { MobileFile } from '../../storage/file/picker.ts'
+import type { MobileFile } from '../../storage/file/reference.ts'
 export type SharedFile = MobileFile | string
 export type NativeActionHosts = {
   clipboard?: { setStringAsync(text: string): Promise<boolean> }

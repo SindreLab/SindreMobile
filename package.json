@@ -84,6 +84,21 @@
     "./hardware/peripherals": {
       "react-native": "./src/hardware/peripherals/index.native.ts",
       "default": "./src/hardware/peripherals/index.ts"
+    },
+    "./system/timer": "./src/system/timer/index.ts",
+    "./system/alarm": "./src/system/alarm/index.ts",
+    "./system/background": "./src/system/background/index.ts",
+    "./system/personal": {
+      "react-native": "./src/system/personal/index.native.ts",
+      "default": "./src/system/personal/index.ts"
+    },
+    "./system/apps": {
+      "react-native": "./src/system/apps/index.native.ts",
+      "default": "./src/system/apps/index.ts"
+    },
+    "./system/setup": {
+      "react-native": "./src/system/setup/index.native.ts",
+      "default": "./src/system/setup/index.ts"
     }
   },
   "scripts": {

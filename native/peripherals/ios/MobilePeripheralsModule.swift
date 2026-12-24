@@ -12,6 +12,15 @@ public final class MobilePeripheralsModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SindreMobilePeripherals")
     Events("onSindreProximity")
+    AsyncFunction("scheduleAlarm") { (input: [String: Any], reply: Promise) in
+      Task { @MainActor in SindreSystemAlarm.schedule(input, reply) }
+    }
+    AsyncFunction("listAlarms") { (reply: Promise) in
+      Task { @MainActor in SindreSystemAlarm.list(reply) }
+    }
+    AsyncFunction("cancelAlarm") { (id: String, reply: Promise) in
+      Task { @MainActor in SindreSystemAlarm.cancel(id, reply) }
+    }
     AsyncFunction("startProximity") { (reply: Promise) in
       DispatchQueue.main.async { self.startProximity(reply) }
     }

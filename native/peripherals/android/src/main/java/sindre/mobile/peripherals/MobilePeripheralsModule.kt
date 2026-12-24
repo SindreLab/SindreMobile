@@ -62,6 +62,12 @@ class MobilePeripheralsModule : Module() {
     Events("onSindreProximity")
     AsyncFunction("startProximity") { startProximity() }.runOnQueue(Queues.MAIN)
     AsyncFunction("stopProximity") { stopProximity() }.runOnQueue(Queues.MAIN)
+    AsyncFunction("presentCalendar") { event: Map<String,Any?> -> if(paused) unavailable(); SystemActions.calendar(appContext.currentActivity ?: unavailable(), event) }.runOnQueue(Queues.MAIN)
+    AsyncFunction("appPresence") { target:String -> SystemActions.presence(context(),target) }
+    AsyncFunction("launchApp") { target:String -> if(paused) unavailable(); SystemActions.launch(appContext.currentActivity ?: unavailable(),target) }.runOnQueue(Queues.MAIN)
+    AsyncFunction("appSettings") { target:String -> if(paused) unavailable(); SystemActions.settings(appContext.currentActivity ?: unavailable(),target) }.runOnQueue(Queues.MAIN)
+    AsyncFunction("installWithUI") { uri:String -> if(paused) unavailable(); SystemActions.install(appContext.currentActivity ?: unavailable(),uri) }.runOnQueue(Queues.MAIN)
+    AsyncFunction("uninstallWithUI") { target:String -> if(paused) unavailable(); SystemActions.uninstall(appContext.currentActivity ?: unavailable(),target) }.runOnQueue(Queues.MAIN)
     AsyncFunction("listUsb") { usb().list() }.runOnQueue(Queues.MAIN)
     AsyncFunction("authorizeUsb") { key: String, attempt: String, reply: Promise -> if(paused) unavailable(); usb().authorize(key, attempt, reply) }.runOnQueue(Queues.MAIN)
     AsyncFunction("cancelUsbAuthorization") { attempt: String -> usb?.cancel(attempt); Unit }.runOnQueue(Queues.MAIN)
