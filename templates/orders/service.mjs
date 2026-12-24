@@ -11,10 +11,10 @@ import {fileURLToPath} from 'node:url'
 const LIMIT=1024*1024, token=()=>randomBytes(32).toString('hex')
 const status=n=>Object.assign(Error('request failed'),{status:n})
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon'}
-const ledger=[
-  {id:'FW-021',title:'折面样件 A',status:'待核对',owner:'atelier'},
-  {id:'FW-022',title:'折面样件 B',status:'已登记',owner:'atelier'},
-  {id:'FW-101',title:'参考件 01',status:'只读',owner:'visitor'},
+const orderSeeds=[
+  {id:'FW-021',title:'折面样件 A',status:'待核对',role:'atelier'},
+  {id:'FW-022',title:'折面样件 B',status:'已登记',role:'atelier'},
+  {id:'FW-101',title:'参考件 01',status:'只读',role:'visitor'},
 ]
 async function readBody(req,limit) {
   const chunks=[];let n=0
@@ -32,11 +32,12 @@ function live(map,key,now){
 export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,generate,membershipUntil=now()+30*86400000}){
   if(!accountCodes?.size||[...accountCodes].some(([code,role])=>typeof code!=='string'||code.length<20||code.length>128||!['atelier','visitor'].includes(role)))throw Error('请提供随机合成访问码。')
   const assets=dist?await realpath(dist):null,sessions=new Map(),grants=new Map(),files=new Map()
-  // 这些是独立合成工作区，不是令牌。演示重启后工作区不复用；生产应持久化。
-  const spaces=new Map([...new Set(accountCodes.values())].map(owner=>[owner,token()]))
+  // 账号有独立主体；同等级只获得相同示例目录，绝不共用工作区、附件或草稿。
+  const principals=new Map([...accountCodes].map(([code,role])=>[code,{id:token(),workspace:token(),role}]))
+  const accountRecord=(owner,id)=>owner.id+':'+id
   const records=new Map(), options={inspection:['正常','需复核','暂停使用'],booking:['上午 09:00','上午 11:00','下午 14:00','下午 16:00']}
   const membership=owner=>{
-    const held=owner==='atelier',active=held&&now()<membershipUntil
+    const held=owner.role==='atelier',active=held&&now()<membershipUntil
     return {serverTime:new Date(now()).toISOString(),tier:held?'协作席位':'访客',state:held?(active?'active':'expired'):'guest',
       until:held?new Date(membershipUntil).toISOString():null,readOrders:true,uploadModel:active}
   }
@@ -56,7 +57,7 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,g
       if(path==='/api/session'&&method==='POST'){
         if(req.headers['content-type']?.split(';')[0]!=='application/json')throw status(415)
         let parsed;try{parsed=JSON.parse((await readBody(req,2048)).toString())}catch(e){throw e.status?e:status(400)}
-        const owner=accountCodes.get(parsed?.code);if(!owner)throw status(401)
+        const owner=principals.get(parsed?.code);if(!owner)throw status(401)
         if(sessions.size>=100)throw status(429)
         const id=token();sessions.set(id,{owner,until:now()+15*60000});audit.sessions++;return send(200,{token:id})
       }
@@ -75,7 +76,7 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,g
         const bytes=Buffer.from(await input.arrayBuffer())
         if(!live(sessions,grant.session,now)||!membership(user.owner).uploadModel)throw status(403)
         // 文件只当用户自己的未知样件保存；STL 几何解析由已有查看器负责。
-        files.set(grant.id,bytes);audit.uploads++;return send(201,{bytes:bytes.length})
+        files.set(accountRecord(user.owner,grant.id),bytes);audit.uploads++;return send(201,{bytes:bytes.length})
       }
       const session=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1], auth=live(sessions,session,now)
       if(!auth)throw status(401)
@@ -100,10 +101,10 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,g
         }catch(e){throw e.status?e:status(502)}finally{generating.delete(auth.owner);clearTimeout(timer);res.off('close',close)}
       }
       if(path==='/api/membership'&&method==='GET'){audit.memberships++;return send(200,membership(auth.owner))}
-      if(path==='/api/field'&&method==='GET')return send(200,{workspace:spaces.get(auth.owner)})
+      if(path==='/api/field'&&method==='GET')return send(200,{workspace:auth.owner.workspace})
       const field=/^\/api\/field\/(inspection|booking)$/.exec(path)
       if(field){
-        const entry=auth.owner+':'+field[1], current=()=>records.get(entry)??{revision:0,value:''}
+        const entry=accountRecord(auth.owner,field[1]), current=()=>records.get(entry)??{revision:0,value:''}
         if(method==='GET')return send(200,current())
         if(method!=='PUT')throw status(405)
         if(req.headers['content-type']?.split(';')[0]!=='application/json')throw status(415)
@@ -116,17 +117,17 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,g
         const next={revision:prev.revision+1,value:data.value};records.set(entry,next);return send(200,next)
       }
       if(path==='/api/orders'&&method==='GET'){
-        audit.lists++;return send(200,{profile:{member:auth.owner==='atelier'?'协作工作室':'访客工作室',canUpload:membership(auth.owner).uploadModel},
-          orders:ledger.filter(o=>o.owner===auth.owner).map(({owner,...o})=>({...o,model:files.has(o.id)}))})
+        audit.lists++;return send(200,{profile:{member:auth.owner.role==='atelier'?'协作工作室':'访客工作室',canUpload:membership(auth.owner).uploadModel},
+          orders:orderSeeds.filter(o=>o.role===auth.owner.role).map(({role,...o})=>({...o,model:files.has(accountRecord(auth.owner,o.id))}))})
       }
-      const order=match&&ledger.find(o=>o.id===match[1]&&o.owner===auth.owner);if(!order)throw status(404)
+      const order=match&&orderSeeds.find(o=>o.id===match[1]&&o.role===auth.owner.role);if(!order)throw status(404)
       if(match[2]==='ticket'&&method==='POST'){
         if(!membership(auth.owner).uploadModel)throw status(403)
         if(grants.size>=100)throw status(429)
         const ticket=token();grants.set(ticket,{id:order.id,session,until:now()+60000});return send(201,{ticket})
       }
       if(match[2]==='model'&&method==='GET'){
-        const bytes=files.get(order.id);if(!bytes)throw status(404);audit.models++;return send(200,{bytes:bytes.length,base64:bytes.toString('base64')})
+        const bytes=files.get(accountRecord(auth.owner,order.id));if(!bytes)throw status(404);audit.models++;return send(200,{bytes:bytes.length,base64:bytes.toString('base64')})
       }
       throw status(404)
     }catch(e){if(!res.headersSent&&!res.destroyed)send(e.status??500,{message:'请求未完成'})}

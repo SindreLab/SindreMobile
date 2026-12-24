@@ -110,12 +110,14 @@ function offer(q: Offer, planId: string, channel: Channel): Readonly<Offer> {
  */
 export function createMembership(server: MembershipServer, presenter?: PaymentPresenter) {
   if (!server || typeof server.status !== 'function') throw Error('请提供当前账号的会员状态查询。')
-  let busy = false,
+  let busy: symbol | null = null,
     unsettled: string | null = null,
     revision = 0
   const listeners = new Set<() => void>()
   function invalidate() {
     revision++
+    busy = null
+    unsettled = null
     for (const cb of [...listeners])
       try {
         cb()
@@ -131,10 +133,15 @@ export function createMembership(server: MembershipServer, presenter?: PaymentPr
     if (revision !== generation) throw Error('权益状态已变更，请重新读取。')
     return s
   }
+  function sameAccount(generation: number) {
+    if (revision !== generation) throw Error('账号或权益状态已变更，请重新操作。')
+  }
   async function getOrder(reference: string, signal?: AbortSignal) {
+    const generation = revision
     if (!server.order || !id(reference)) throw Error('未配置订单查询或编号无效。')
     abort(signal)
     const s = await server.order(reference, signal)
+    sameAccount(generation)
     abort(signal)
     if (
       !s ||
@@ -172,13 +179,16 @@ export function createMembership(server: MembershipServer, presenter?: PaymentPr
         throw Error('该渠道未开放；不会切换其他支付方式。')
       abort(signal)
       if (busy || unsettled) throw Error('请先核对上次操作状态，不重复发起。')
-      busy = true
+      const generation = revision, action = Symbol('checkout')
+      busy = action
       try {
         const q = offer(await server.quote(planId, channel, signal), planId, channel)
+        sameAccount(generation)
         abort(signal)
         const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
           start = now()
         const allowed = await confirm(q)
+        sameAccount(generation)
         abort(signal)
         if (allowed !== true) return { reference: q.reference, state: 'cancelled' as const }
         if (now() - start >= time(q.validUntil) - time(q.serverTime))
@@ -189,13 +199,15 @@ export function createMembership(server: MembershipServer, presenter?: PaymentPr
         } catch {
           /* 展示异常也可能服务端已受理，仅查询服务器。 */
         }
+        sameAccount(generation)
         try {
           return await getOrder(q.reference, signal)
         } catch {
+          sameAccount(generation)
           return { reference: q.reference, state: 'pending' as const }
         }
       } finally {
-        busy = false
+        if (busy === action) busy = null
       }
     },
     /** 当前实例尚未结算的订单号，用于明确查询。跨进程恢复必须从服务端获取本人订单。 */

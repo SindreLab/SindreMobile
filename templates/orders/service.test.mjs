@@ -13,9 +13,9 @@ test('真实回环 HTTPS：工作室与访客、订单归属、显式交付、�
   try {
     const key=join(temp,'key.pem'),cert=join(temp,'cert.pem')
     execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1','-keyout',key,'-out',cert],{stdio:'ignore'})
-    const ca=readFileSync(cert),writer=randomBytes(22).toString('hex'),guest=randomBytes(22).toString('hex')
+    const ca=readFileSync(cert),writer=randomBytes(22).toString('hex'),guest=randomBytes(22).toString('hex'),peer=randomBytes(22).toString('hex')
     let now=Date.now()
-    const s=await openDesk({key:readFileSync(key),cert:ca,accountCodes:new Map([[writer,'atelier'],[guest,'visitor']]),now:()=>now,membershipUntil:now+5000})
+    const s=await openDesk({key:readFileSync(key),cert:ca,accountCodes:new Map([[writer,'atelier'],[guest,'visitor'],[peer,'atelier']]),now:()=>now,membershipUntil:now+5000})
     try {
       const call=(method,path,{session,json,body,type}={})=>new Promise((done,fail)=>{
         const header={};if(session)header.Authorization='Bearer '+session
@@ -61,6 +61,18 @@ test('真实回环 HTTPS：工作室与访客、订单归属、显式交付、�
         const r=await call('GET','/orders/FW-021/model',{session:alice});assert.equal(r.status,200)
         assert.deepEqual(Buffer.from(r.value.base64,'base64'),bytes)
         assert.equal((await call('GET','/orders',{session:alice})).value.orders[0].model,true)
+      }
+      // 同等级的两个账户拥有分开的订单附件、现场记录及本机草稿区；本人重登仍是同一个工作区。
+      {
+        const other=await enter(peer),again=await enter(writer)
+        const workspace=async session=>(await call('GET','/field',{session})).value.workspace
+        assert.notEqual(await workspace(other),await workspace(alice));assert.equal(await workspace(again),await workspace(alice))
+        const theirOrders=(await call('GET','/orders',{session:other})).value
+        assert.equal(theirOrders.profile.canUpload,true);assert.deepEqual(theirOrders.orders.map(o=>o.model),[false,false])
+        assert.deepEqual((await call('GET','/field/inspection',{session:other})).value,{revision:0,value:''})
+        await call('PUT','/field/inspection',{session:other,json:{value:'需复核',revision:0}})
+        assert.deepEqual((await call('GET','/field/inspection',{session:again})).value,{revision:1,value:'正常'})
+        assert.equal((await call('GET','/orders',{session:again})).value.orders[0].model,true)
       }
       // 退出撤销未用票据，过期会话要求重新登录
       {

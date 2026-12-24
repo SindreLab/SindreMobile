@@ -46,3 +46,5 @@ if (await m.hasAccess('file.upload')) showUpload()
 ### 微信小程序收银台（显式按需）
 
 `import {createWechatPaymentPresenter} from 'sindremobile/membership/wechat'`。把宿主已鉴权的 `getTicket(reference)` 交给该适配，再提供给 `createMembership`。它只把服务端为本笔订单签发的参数白名单交给 `wx.requestPayment`；不会向商户代签或接触私钥，不支持时不改跳其他供应商。收银台成功回调仍须查询服务端核过的订单。此 PR 只做了合成参数的桥接测试，**不是商户小程序在线支付验收**。其他渠道需由应用注入自己的官方适配。见[微信支付官方小程序说明](https://pay.wechatpay.cn/doc/v3/merchant/4012791898)。
+
+**账号变化期间的收银台。** 收到新登录或退出时调用 `invalidate()`：旧账号仍在等待确认的报价不再打开渠道；已向系统提交的交易不能由客户端撤销，但迟到的回执和待核对编号不会显示到新账号。原账号再次登录后从自己的服务端订单列表恢复，不能用界面状态推断已付款。

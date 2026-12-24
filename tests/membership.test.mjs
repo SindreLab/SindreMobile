@@ -205,3 +205,17 @@ test('微信仅传服务端签好的本单字段给明确选择的宿主，收�
   })
   await assert.rejects(bad.present('order-fixture'), /参数无效/)
 })
+
+
+test('切换账号时，旧报价不得打开收银台，旧回执和待核对编号不得进入新账号', async () => {
+  let finishConfirm, finishUI, enterUI, opened=0
+  const atUI=new Promise(r=>enterUI=r)
+  const m=createMembership({status:async()=>base,quote:async()=>quote,order:async()=>({reference:'q1',state:'pending'})},
+    {channel:'custom',present:async()=>{opened++;enterUI();await new Promise(r=>finishUI=r)}})
+  const start=confirm=>m.checkout({planId:'month',channel:'custom',confirm})
+  const pending=start(()=>new Promise(r=>finishConfirm=r));await Promise.resolve()
+  m.invalidate();finishConfirm(true);await assert.rejects(pending,/已变更/);assert.equal(opened,0)
+  const old=start(()=>true);await atUI;assert.equal(m.getPendingReference(),'q1')
+  m.invalidate();assert.equal(m.getPendingReference(),null);finishUI()
+  await assert.rejects(old,/已变更/);assert.equal(opened,1);assert.equal(m.getPendingReference(),null)
+})
