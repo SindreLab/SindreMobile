@@ -28,7 +28,14 @@ export type { HttpMethod, RequestOptions, HttpResponse, RequestTask } from './ht
 
 export { createClient }
 
-export {websocket,sse,tcp,udp,setStreamHost,createStreams} from './streams.ts'
+export {websocket,tcp,udp,setStreamHost,createStreams} from './streams.ts'
 export {mqtt,setMQTTConnect} from './mqtt.ts'
 
 export {createNativeSocketHost,createSSEHost} from './sdk-hosts.ts'
+
+import {sse as readSSE} from './streams.ts'
+import {createSSEPOST} from './streaming-post.ts'
+export {setEventSourceParser} from './streaming-post.ts'
+export {webrtc} from './webrtc.ts'
+const posting=createSSEPOST({platform:process.env.TARO_ENV==='h5'?'H5':'WEAPP',fetcher:()=>process.env.TARO_ENV==='h5'&&typeof fetch==='function'?fetch:undefined})
+export const sse={...readSSE,...posting}

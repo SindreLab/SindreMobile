@@ -49,7 +49,7 @@ permission.request(name)/ensure(name)/getStatus(name)/openSettings(name)/request
 
 ## 综合能力扩展（候选 API）
 - 应用基础：state.set、router.push、app.onError、logger.info、i18n.setLanguage、theme.set、app.checkUpdate/getCrashReport/openLink/openApp。
-- 文件数据：file.pick/read/zip/unzip/preview、pdf.open、db.query、secureStorage.set、storage.backup/restore、sync.start、download.resume。
+- 文件数据：file.pick/read/zip/unzip/preview、pdf.open、db.query、secureStorage.set、storage.backup/restore，以及[真实断点续传、同步与流式通信](SYNC_RESUME_STREAM.md) 的 sync.start/download.resume；按实际宿主启用。
 - 图像智能：ocr.scan、document.scan、image.crop/compress/removeBackground/annotate、qrcode.generate、vision.detectFace/detect、screen.record。
 - 语音 AI：speech.recognize/speak/listen、audio.denoise、ai.chat/stream/vision/infer/run/downloadModel。
 - 设备互联：lan.scan/discover/sendFile、network.check、tcp.connect、udp.send、mqtt.connect、bluetooth.write、serial.connect、server.start、p2p.connect、remote.connect；后期评估 SindreLink 集成。

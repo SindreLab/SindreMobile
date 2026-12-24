@@ -32,3 +32,7 @@ export {setZIPCodec,pdf,setPDFViewer} from './storage/file'
 export {db,createDB} from './storage'
 export {websocket,sse,tcp,udp,setStreamHost,mqtt,setMQTTConnect,createStreams,createNativeSocketHost,createSSEHost} from './network'
 export type {Endpoint,Channel,Datagram,ServerEvent,StreamHost} from './network/streams.ts'
+
+export {sync,createSync} from './sync/index.ts'
+export {download} from './network/transfer'
+export {setEventSourceParser,webrtc} from './network'

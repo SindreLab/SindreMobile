@@ -43,7 +43,15 @@ export const network = {
 }
 export { createClient }
 
-export {websocket,sse,tcp,udp,setStreamHost,createStreams} from './streams.ts'
+export {websocket,tcp,udp,setStreamHost,createStreams} from './streams.ts'
 export {mqtt,setMQTTConnect} from './mqtt.ts'
 
 export {createNativeSocketHost,createSSEHost} from './sdk-hosts.ts'
+
+import {sse as readSSE} from './streams.ts'
+import {createSSEPOST} from './streaming-post.ts'
+export {setEventSourceParser} from './streaming-post.ts'
+export {webrtc} from './webrtc.ts'
+import {loadExpoFetch} from './http/expo-fetch.ts'
+const posting=createSSEPOST({platform:'RN',fetcher:loadExpoFetch,native:true})
+export const sse={...readSSE,...posting}

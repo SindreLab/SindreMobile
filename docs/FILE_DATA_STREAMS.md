@@ -17,7 +17,7 @@ const stream=await sse.connect('https://your-server.example/events',{onMessage:e
 if(stream.ok) stream.value.close()
 ```
 
-WebSocket 使用浏览器/RN WebSocket 或官方微信 SocketTask，SSE H5 使用官方 EventSource（GET，错误即关闭；自定义事件名可选 events）。所有通信均由调用方明确传入 endpoint，返回真实打开状态与结果，不扫描网络、不隐式重连、无默认外部服务器。MQTT 使用 MQTT.js（启动时 `setMQTTConnect(mqtt.connect)`），WSS broker，可订阅、发布、关闭，QoS0 的成功仅表示 SDK 发送，QoS1/2 遵循 broker 应答；订阅拒绝不报成功。TCP/UDP 仅微信官方提供时或通过上述 SDK 绑定的 `setStreamHost`；H5 无原始套接字。UDP 无远端收包应答，发送成功不等于送达；未加密 TCP/UDP 仅用于可信授权局域网设备。每个 driver 可独立绑定，未选装不影响其他平台构建。信令/转发服务器不是此批能力；`setStreamHost({...createNativeSocketHost({tcp:TCPSocket,udp:UDPSocket}),sse:createSSEHost(EventSource)})` 可在原生宿主显式接入与当前 RN 版本兼容的 react-native-tcp-socket、react-native-udp 与 eventsource。三者均非默认依赖。本批只验证接口合同及所选 SDK API；未声称 Expo 58 真机兼容。WebRTC、持续离线同步、流式 POST 与微信 SSE 仍待独立实现/验收。TCP/MQTT 发送超时表示未取得回执，不保证未发送，不能自动重试。
+WebSocket 使用浏览器/RN WebSocket 或官方微信 SocketTask，SSE H5 使用官方 EventSource（GET，错误即关闭；自定义事件名可选 events）。所有通信均由调用方明确传入 endpoint，返回真实打开状态与结果，不扫描网络、不隐式重连、无默认外部服务器。MQTT 使用 MQTT.js（启动时 `setMQTTConnect(mqtt.connect)`），WSS broker，可订阅、发布、关闭，QoS0 的成功仅表示 SDK 发送，QoS1/2 遵循 broker 应答；订阅拒绝不报成功。TCP/UDP 仅微信官方提供时或通过上述 SDK 绑定的 `setStreamHost`；H5 无原始套接字。UDP 无远端收包应答，发送成功不等于送达；未加密 TCP/UDP 仅用于可信授权局域网设备。每个 driver 可独立绑定，未选装不影响其他平台构建。信令/转发服务器不是此批能力；`setStreamHost({...createNativeSocketHost({tcp:TCPSocket,udp:UDPSocket}),sse:createSSEHost(EventSource)})` 可在原生宿主显式接入与当前 RN 版本兼容的 react-native-tcp-socket、react-native-udp 与 eventsource。三者均非默认依赖。本批只验证接口合同及所选 SDK API；未声称 Expo 58 真机兼容。[后续同步、断点下载、流式 POST 与 WebRTC](SYNC_RESUME_STREAM.md) 已独立实现受支持宿主的公共接口；微信 SSE/断点下载默认仍不支持。TCP/MQTT 发送超时表示未取得回执，不保证未发送，不能自动重试。
 
 ## 官方参考
 - [Expo SQLite](https://docs.expo.dev/versions/latest/sdk/sqlite/) · [fflate API](https://github.com/101arrowz/fflate)

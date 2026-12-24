@@ -1,3 +1,5 @@
+import {nativeResume} from './resume.native.ts'
+import type {ResumeDownload} from './resume.ts'
 import { grantedFile, loadExpoFiles } from '../../storage/file/expo-files.ts'
 import type { MobileFile } from '../../storage/file/picker.ts'
 import { loadExpoFetch } from '../http/expo-fetch.ts'
@@ -26,8 +28,11 @@ export function upload(url: string, options: UploadOptions): TransferTask<string
   return runTransfer(url, options, () => uploadFlight(url, options, fetcher))
 }
 /** 例：const task = http.download(url); await task 得到临时 path，也可 task.cancel()。 */
-export function download(url: string, options: TransferOptions = {}): TransferTask<MobileFile> {
+function downloadOnce(url: string, options: TransferOptions = {}): TransferTask<MobileFile> {
   const fetcher = loadExpoFetch(), fs = loadExpoFiles()
   if (!fetcher || !fs || typeof AbortController === 'undefined') return unavailable()
   return runTransfer(url, options, (_timeout, progress) => downloadFlight(url, fetcher, fs, progress))
 }
+
+export const download=Object.assign(downloadOnce,{resumable:nativeResume,resume:(task:ResumeDownload,options?:TransferOptions)=>task.resume(options)})
+export type {ResumeDownload,ResumeSnapshot,ResumeState} from './resume.ts'

@@ -1,5 +1,5 @@
 import { HttpError } from '../response.ts'
-import type { MobileFile } from '../../storage/file/index.ts'
+import type { MobileFile } from '../../storage/file/reference.ts'
 
 export type TransferProgress = { loaded: number; total?: number; percent?: number }
 export type TransferOptions = {
