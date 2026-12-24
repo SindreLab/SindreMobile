@@ -27,7 +27,7 @@ P0 优先验证扫码、Wi-Fi 检测、BLE 搜索连接及权限拒绝/不支持
 ## 扩展硬件与录音场景（拟议 API）
 - audio.record()/stopRecording()/play(path)/getVolumeLevel()：录音默认提供精致录音界面、时长、波形、暂停、继续、取消及保存；支持可选无界面模式。环境音量为相对电平，未经校准不得声称为准确声压级。
 - infrared.isSupported()/send(signal)/receive()：分别检测红外发射和接收能力；消费级手机通常不具备通用红外接收接口，iOS/小程序不得假设支持。外部红外设备可通过 BLE/USB 等适配。红外遥控、热成像和深度感知是不同能力。
-- flashlight.on()/off()；sensor.getAcceleration()/getGyroscope()/getCompass()/getLight()/getProximity()/getPressure()/getSteps()；device.getBattery()；screen.setBrightness(value)；usb.scan()/connect(deviceId)。持续传感器采样提供可取消订阅，自动释放资源。
+- flashlight.on()/off()；[sensor.getAcceleration()/getGyroscope()/getCompass()/getLight()/getProximity()/getPressure()/getSteps()](HARDWARE_ACTIONS.md#传感器读一次或持续订阅)；device.getBattery()；screen.setBrightness(value)；usb.scan()/connect(deviceId)。持续传感器采样提供可取消订阅，自动释放资源。
 - 扩展考察振动、屏幕方向、距离、温湿度、磁场、深度相机、LiDAR、UWB、外部串口及医疗设备 SDK；按硬件与系统开放能力验证，不默认宣称支持。
 - 录音列入高频 P0 验证、P1 交付；红外及特殊硬件按真实设备需求验证，缺失能力仍可编译，运行时统一警告。权限拒绝、设备缺失、取消和执行失败必须区分。
 

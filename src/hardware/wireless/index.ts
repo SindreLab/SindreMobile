@@ -19,6 +19,12 @@ export type WirelessHost = {
   bluetooth?: () => NativeBleManager
 }
 type Device = { id: string; name?: string | null; localName?: string | null; rssi?: number | null }
+/** 对齐 react-native-ble-plx 的公开数据对象。原生写入结果不一定包含写入值。 */
+export type NativeGattCharacteristic = {
+  deviceID: string; serviceUUID: string; uuid: string; value: string | null
+  isReadable: boolean; isWritableWithResponse: boolean; isWritableWithoutResponse: boolean
+  isNotifiable: boolean; isIndicatable: boolean
+}
 export type NativeBleManager = {
   state(): Promise<string>
   startDeviceScan(services: string[] | null, options: { allowDuplicates: boolean }, cb: (error: unknown, device: Device | null) => void): void | Promise<void>
@@ -26,6 +32,15 @@ export type NativeBleManager = {
   isDeviceConnected(id: string): Promise<boolean>
   connectToDevice(id: string, options: { autoConnect: false; timeout: number }): Promise<{ id: string }>
   cancelDeviceConnection(id: string): Promise<unknown>
+  discoverAllServicesAndCharacteristicsForDevice?(id: string, transactionId?: string): Promise<{ id: string }>
+  servicesForDevice?(id: string): Promise<readonly { deviceID: string; uuid: string; isPrimary: boolean }[]>
+  characteristicsForDevice?(id: string, service: string): Promise<readonly NativeGattCharacteristic[]>
+  readCharacteristicForDevice?(id: string, service: string, characteristic: string, transactionId?: string): Promise<NativeGattCharacteristic>
+  writeCharacteristicWithResponseForDevice?(id: string, service: string, characteristic: string, value: string, transactionId?: string): Promise<NativeGattCharacteristic>
+  writeCharacteristicWithoutResponseForDevice?(id: string, service: string, characteristic: string, value: string, transactionId?: string): Promise<NativeGattCharacteristic>
+  monitorCharacteristicForDevice?(id: string, service: string, characteristic: string,
+    cb: (error: unknown, value: NativeGattCharacteristic | null) => void, transactionId?: string): { remove(): void }
+  cancelTransaction?(transactionId: string): Promise<void> | void
   onDeviceDisconnected(id: string, cb: (error: unknown, device: {id:string} | null) => void): {remove(): void}
 }
 let installed: Readonly<WirelessHost> | undefined

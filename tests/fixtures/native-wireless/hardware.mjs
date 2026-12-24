@@ -44,3 +44,4 @@ const r=await nfc.read();raw.fill(0);assert.deepEqual(r,{ok:true,value:[{type:Ui
 block=true;const controller=new AbortController(),job=nfc.read({signal:controller.signal});await tick()
 assert.equal((await nfc.read()).reason,'unavailable');controller.abort();assert.equal((await job).reason,'cancelled')
 assert.deepEqual(nfcCalls,['request Ndef','cancel','request Ndef','cancel']);assert.equal(listeners.size,0)
+await import('./sensor.mjs')

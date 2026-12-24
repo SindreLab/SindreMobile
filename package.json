@@ -65,6 +65,10 @@
       "react-native": "./src/hardware/camera/expo.native.tsx",
       "default": "./src/hardware/camera/expo.ts"
     },
+    "./hardware/sensor": {
+      "react-native": "./src/hardware/sensor/index.native.ts",
+      "default": "./src/hardware/sensor/index.ts"
+    },
     "./hardware/nfc": {
       "react-native": "./src/hardware/nfc/index.native.ts",
       "default": "./src/hardware/nfc/index.ts"

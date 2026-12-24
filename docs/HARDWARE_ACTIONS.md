@@ -60,3 +60,37 @@ setNativeNfcHost(NfcManager, NfcTech.Ndef)
 - 公共入口的驱动契约：`node --test tests/hardware-actions.test.mjs tests/wireless.test.mjs tests/native-wireless.test.mjs`，同一组可用 `bun test`。仅使用合成设备、标签与认证结果，覆盖支持/不支持、拒绝、取消、同一设备复核、资源所有权和迟到回调。
 - 构建：`bun run typecheck`、`bun run build weapp`、`bun run build h5`；原生模板已装依赖时运行 `node qa/native-wireless.mjs`，验证 Android/iOS 的实际 Hermes 产物采用正确平台入口。不安装可选硬件插件的标准构建不等于已对某款硬件完成联调。
 - **未验真机**：已授权微信 AppID、Android/iOS 物理手机、系统配对/解绑和设置回跳、真实指纹/面容提示、各平台读取同一张 NDEF 标签、真实拒绝/退后台。不得把模拟驱动或构建成功报告成真机验收。
+
+## 传感器：读一次或持续订阅
+
+```ts
+import { sensor } from 'sindremobile/hardware/sensor'
+const acceleration = await sensor.getAcceleration()
+const rotation = await sensor.getGyroscope()
+const direction = await sensor.getCompass()
+const lux = await sensor.getLight()
+const pressure = await sensor.getPressure()
+const near = await sensor.getProximity()
+const steps = await sensor.getSteps()
+const changes = await sensor.subscribe('gyroscope', sample => showRotation(sample))
+if (changes.ok) await changes.value.unsubscribe()
+```
+
+这是独立操作，不应一次请求全部传感器。读一次在首个有效样本后释放监听；连续订阅在首个样本后返回，可重复取消。多个调用者共用同类传感器，最后一个离开才停采。默认等待首值 5 秒，支持 `{timeoutMs,signal}`；切至后台会结束采样，回到前台须按用户选择重开。硬件或系统接口缺失时统一返回 `unsupported`，不构造假读数。
+
+| 平台 | 当前适配 | 限制 |
+|---|---|---|
+| 独立 Android / iOS | 加速度、陀螺仪、气压、会话计步用可选 Expo Sensors；指南针用可选 Expo Location | Android 另支持照度；无适配/不具备硬件则不可用。原生未适配距离传感器，指南针只接收有效磁航向，不返回假北向或设备姿态。 |
+| 微信 | 实现对应 wx 能力时可读加速度、陀螺仪、指南针 | 只读前台；其它类别不可用。轴值按微信平台原值返回，未作跨端单位换算。 |
+| H5 | HTTPS 且浏览器开放相应 Generic Sensor API 时支持加速度、陀螺仪、照度、接近 | 需要前台、浏览器/设备/权限策略允许；不从 UA 推定支持，不用定位轨迹冒充传感器。指南针、气压和计步未接。 |
+
+选用 Expo 时在**原生应用入口**绑定一次所需模块，不访问硬件、不弹权限；普通页面只调用 `sensor`。Android 识别步数、iOS 运动/指南针须按 Expo 要求配置相应的系统说明与权限。上例的输出单位随数据返回：加速度 Expo 为 g、浏览器为 m/s²；角速度 Expo/浏览器为 rad/s；光照 lux、气压 hPa；步数是当前订阅会话，不是全天健康记录。真机、完整权限弹窗及物理读数尚未验收。
+
+```ts
+import { Accelerometer, Gyroscope, Barometer, LightSensor, Pedometer } from 'expo-sensors'
+import * as Location from 'expo-location'
+import { setExpoSensorHost } from 'sindremobile/hardware/sensor'
+setExpoSensorHost({ Accelerometer, Gyroscope, Barometer, LightSensor, Pedometer, Location })
+```
+
+官方说明：[Expo 加速度](https://docs.expo.dev/versions/latest/sdk/accelerometer/)、[角速度](https://docs.expo.dev/versions/latest/sdk/gyroscope/)、[气压](https://docs.expo.dev/versions/latest/sdk/barometer/)、[光照](https://docs.expo.dev/versions/latest/sdk/light-sensor/)、[计步](https://docs.expo.dev/versions/latest/sdk/pedometer/)、[磁航向](https://docs.expo.dev/versions/latest/sdk/location/)。
