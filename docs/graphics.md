@@ -42,7 +42,7 @@ function ImageNotes({ src }: { src: string }) {
 | --- | --- | --- |
 | Taro H5 | SVG，浏览器验收 | STL + WebGL 2，浏览器验收 |
 | 微信小程序 | 节点 Canvas 2D；已编译，待设备验图 | 二进制 STL：节点 WebGL 1、触摸旋转/双指缩放、最前表面测距；无 WebGL 可返回二维；真机待验 |
-| Expo Android/iOS | 可选 SVG 宿主；验收结论按下节记录 | 暂不支持；不读取 STL，保留二维入口 |
+| Expo Android/iOS | 可选 SVG 宿主；验收结论按下节记录 | 注入可选 Expo GLView 后可预览二进制 STL、旋转/缩放/表面测距；默认不加载原生 GL，待设备验收 |
 
 示例在 [examples/graphics-preview](../examples/graphics-preview)。它使用本地生成的 768 面偏心衬套；不是医疗数据，也不是大模型性能或原生真机结果。
 
@@ -119,7 +119,7 @@ import { NativeGraphicsProvider } from 'sindremobile/graphics'
 - 在 **Expo 宿主**运行 `bun expo install react-native-svg`。当前验证组合为 Expo 58.1.4 / React Native 0.88.2 / SVG 15.16.0。不要给 Taro 或微信的项目安装此依赖。
 - 公开子路径由 [原生 CLI](https://github.com/SindreYang/SindreMobile/pull/4) 的 Metro 配置映射到 `src/graphics`。支持读取 `package.json` 导出的模板可自动选择原生实现；使用较早带手工入口表的模板时，在 `entries` 增加 `['sindremobile/graphics', 'graphics/index.native']`。
 - 未注册 SVG 仍能编译，屏内说明未启用，不读取文件、不假造图形。业务可继续使用 H5/微信入口，三端传入同一套点。
-- 原生 `ThreeViewer` 暂无三维 SDK，不发网络请求，也不嵌 WebView。可显示二维轮廓；H5 的完整 STL 旋转/缩放不变。Expo GL / Three 不属于本次依赖。
+- 原生 `ThreeViewer` 默认不发网络请求、不嵌 WebView；需要时宿主通过 `createNativeSTLViewer(GLView)` 装配下方的二进制 STL 查看器。Expo GL 不是基础库或二维宿主的必装依赖。
 - 验收分开记录：Hermes 产物（只有 JS 字节码）、原生出包（有 Android SVG 或 iOS Pods）、模拟器真实截图（非物理设备）。任一项通过不代表其余项通过。
 
 ```sh
@@ -135,3 +135,26 @@ node qa/native-graphics.mjs /path/to/native-cli-checkout ios dist/native-graphic
 [iPhone 17 Pro 模拟器浅色轮廓原图](evidence/graphics/outline-ios-simulator.png)来自签名关闭的测试应用，图中确实由原生 SVG 绘制内外两条轮廓；它不是手机真机或其他状态的验收结果。
 
 **微信渲染器离线证据（非微信真机）**：[390px 浅色](./evidence/graphics/weapp-renderer-core-light-390.png) · [320px 深色](./evidence/graphics/weapp-renderer-core-dark-320.png) · [像素与测量记录](./evidence/graphics/weapp-renderer-core-results.json)。画面是下载与平台适配之外的同一渲染器在桌面 Edge WebGL 1 中直接运行的结果；正式微信触控、Canvas 节点和远程文件读取仍须用真实 AppID 和设备验证。
+
+### Expo Android / iOS：直接使用 GLView 查看、测量
+
+仅在需要三维的 Expo 宿主安装 [expo-gl](https://docs.expo.dev/versions/v58.0.0/sdk/gl-view/)（`bun expo install expo-gl`）并重建原生应用。不要给 H5 和微信项目安装它。下面是完整的原生侧连接；`Preview` 在组件外创建一次：
+
+```tsx
+// Preview.native.tsx
+import { GLView } from 'expo-gl'
+import { createNativeSTLViewer, NativeGraphicsProvider, ThreeViewer } from 'sindremobile/graphics'
+
+const Preview = createNativeSTLViewer(GLView)
+export function Model({ bytes }: { bytes: ArrayBuffer }) {
+  return <NativeGraphicsProvider three={Preview}>
+    <ThreeViewer src={bytes} measure label="模型" onMeasure={({distance}) => console.log(distance)} />
+  </NativeGraphicsProvider>
+}
+```
+
+优先传从业务文件选择器读取的 `ArrayBuffer`。宿主有自己的文件、下载或模型缓存时，用 `createNativeSTLViewer(GLView, { readSource: async (uri, {maxBytes, signal}) => … })` 返回二进制数据，在下载/读入前控制预算并支持取消。未注册读取方法时，传字符串只会给出提示，不会尝试访问地址。换模型或卸载即取消旧读取；未注册三维后端时二维预览不受影响。也可用已有的、符合 `ModelProps` 的自定义三维组件替代 `Preview`。
+
+原生桥接与微信共享三角面、命中与着色实现；两点测的是显示表面在**原始模型坐标**中的直线距离，非屏幕像素。使用 `expo-gl` 帧提交，不在空闲时循环刷新。实现不意味着已通过物理设备：Android/iPhone 首帧、触控、换源及退出后资源回收仍须在完整验收时实测。
+
+**开发自检**：`node qa/native-stl-contract.mjs <QA 依赖目录>`。该独立目录安装 `react@19.3.0`、`react-test-renderer@19.3.0` 和 `esbuild`，均不进入 SDK 的运行依赖。React 生命周期是实际执行，原生控件及 GL 是替身：覆盖正常提交与空闲不刷帧、测量原始坐标、换源取消和卸载释放、无读取器的地址及文件超限。它不验证原生 GPU 与手指触感。Expo 消费项目可使用 TypeScript 的 `react-native` 条件解析此原生专属工厂；H5/微信不能导入该工厂。

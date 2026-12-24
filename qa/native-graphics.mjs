@@ -66,7 +66,7 @@ function setNativeEntry(svg) {
 function installSvg(typecheck = false) {
   const pkg = json(join(template, 'package.json'))
   pkg.dependencies['react-native-svg'] = svgVersion
-  if (typecheck) pkg.devDependencies = { ...pkg.devDependencies, '@types/react': '19.3.0', typescript: '5.8.3' }
+  if (typecheck) pkg.devDependencies = { ...pkg.devDependencies, '@types/react': '19.3.0', typescript: '5.8.3', 'expo-gl': '58.0.4' }
   writeJson(join(template, 'package.json'), pkg)
   // 仅为隔离验收项目更新官方推荐的可选组件；不动仓库或默认宿主的 lock。
   bun(['install', '--ignore-scripts'], template)
@@ -80,8 +80,10 @@ function installSvg(typecheck = false) {
 /** 用实际 Expo 的 React 19 与库类型测试文档中的接入方式。 */
 function verifyConsumerTypes(host) {
   writeFileSync(join(host, 'native-consumer.tsx'), `import Svg, { Path } from 'react-native-svg'
-import { ImageAnnotator, LineDrawing, NativeGraphicsProvider, ThreeViewer } from './src/graphics/index.native'
-export const Preview = () => <NativeGraphicsProvider svg={Svg} path={Path}>
+import { GLView } from 'expo-gl'
+import { createNativeSTLViewer, ImageAnnotator, LineDrawing, NativeGraphicsProvider, ThreeViewer } from './src/graphics/index.native'
+const NativeSTL = createNativeSTLViewer(GLView)
+export const Preview = () => <NativeGraphicsProvider svg={Svg} path={Path} three={NativeSTL}>
   <LineDrawing paths={[{ points: [[0, 0], [3, 2], [2, 4]], closed: true }]} />
   <ThreeViewer src="/part.stl" />
   <ImageAnnotator src="file:///temporary/fixture.png" pixelSpacing={[.1,.12]} />
@@ -89,10 +91,10 @@ export const Preview = () => <NativeGraphicsProvider svg={Svg} path={Path}>
 `)
   const typecheck = spawnSync(process.execPath, [join(host, 'node_modules/typescript/bin/tsc'),
     '--types', 'react', '--noEmit', '--strict', '--skipLibCheck', '--jsx', 'react-jsx',
-    '--target', 'ES2022', '--module', 'ESNext', '--moduleResolution', 'bundler', '--resolveJsonModule', 'native-consumer.tsx'],
+    '--target', 'ES2022', '--module', 'ESNext', '--moduleResolution', 'bundler', '--resolveJsonModule', '--allowImportingTsExtensions', 'native-consumer.tsx'],
   { cwd: host, env, stdio: 'inherit', windowsHide: true })
   assert.equal(typecheck.status, 0, typecheck.error?.message || 'Expo 公开接口类型验收未通过')
-  console.log('Expo React 19 和 react-native-svg 真实类型接入通过')
+  console.log('Expo React 19、react-native-svg 与可选 GLView 真实类型接入通过')
 }
 function verifyNativeBundles(svg) {
   const variant = svg ? 'with-svg' : 'without-svg'

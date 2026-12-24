@@ -1,5 +1,5 @@
 import type { GraphicsCapabilities } from './geometry'
-/** 当前主线的原生实现；轮廓依赖可选的 SVG 宿主，图像编辑使用系统 Image。 */
+/** 当前主线的原生实现；SVG、GLView 均是可选宿主；此查询不会挂载引擎或访问文件。 */
 export function getGraphicsCapabilities():GraphicsCapabilities {
-  return {imageAnnotation:'available',outline:'conditional',modelPreview:'unsupported',surfaceMeasure:'unsupported',stlEdit:'conditional'}
+  return {imageAnnotation:'available',outline:'conditional',modelPreview:'conditional',surfaceMeasure:'conditional',stlEdit:'conditional'}
 }

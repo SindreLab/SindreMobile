@@ -10,7 +10,7 @@ export type ModelProps = {
   height?: number
   /** 单个输入的内存预算，默认 16 MiB，可按宿主内存调整。 */
   maxBytes?: number
-  /** 开启 H5 表面两点直线测量；默认仍是纯查看。 */
+  /** 开启支持此能力的渲染后端的表面两点直线测量；默认仍是纯查看。 */
   measure?: boolean
   /** STL 不自带单位。仅用来标注原始单位，不缩放数据。 */
   modelUnit?: string
