@@ -45,7 +45,7 @@ export function matchMediaPipeAndroidSdk(gradle) {
   return gradle.replace(property,(_m,indent,v)=>indent+'minSdkVersion Math.max(('+v+') as int, 28)')
 }
 
-/** 仅为选装原生 Tasks 的生产宿主保护 Room、Protobuf Lite 与 Flogger 必要的反射/栈帧。 */
+/** 仅为选装原生 Tasks 的生产宿主保护官方 SDK 依赖的 JNI、反射及栈帧契约。 */
 export function configureMediaPipeAndroidSdk(project) {
   const gradleFile=join(project,'app','build.gradle')
   const rulesFile=join(project,'app','proguard-rules.pro')
@@ -65,11 +65,22 @@ export function configureMediaPipeAndroidSdk(project) {
   // 只保留这两个方法对应的类与方法体，不冻结其他日志实现或 MediaPipe 包。
   const caller='-keep class com.google.common.flogger.FluentLogger { public static com.google.common.flogger.FluentLogger forEnclosingClass(); }'
   const finder='-keep class com.google.common.flogger.backend.system.StackBasedCallerFinder { public java.lang.String findLoggingClass(java.lang.Class); }'
+  // MediaPipe v1.5.0 的 framework/proguard.pgcfg 共五条规则，由 Bazel framework 目标提供。
+  // 已确认发布的 Tasks 1.5.0 AAR 只传递 Tasks 自己的规则，未包含这组 JNI 契约。
+  // https://github.com/google-ai-edge/mediapipe/blob/v1.5.0/mediapipe/java/com/google/mediapipe/framework/proguard.pgcfg
+  const framework=[
+    '-keep public interface com.google.mediapipe.framework.* { public *; }',
+    '-keep public class com.google.mediapipe.framework.Packet { public static *** create(***); public long getNativeHandle(); public void release(); }',
+    '-keep public class com.google.mediapipe.framework.PacketCreator { *** releaseWithSyncToken(...); }',
+    '-keep public class com.google.mediapipe.framework.MediaPipeException { <init>(int, byte[]); }',
+    '-keep class com.google.mediapipe.framework.ProtoUtil$SerializedMessage { *; }',
+  ]
   const missing=[
     ['# AndroidX Room / WorkManager reflective constructors (R8 full mode)',room],
     ['# Protobuf Java Lite reflective message fields (R8 full mode)',proto],
     ['# Flogger 0.6 enclosing logger factory stack frame',caller],
     ['# Flogger 0.6 fixed caller-finder stack frame',finder],
+    ...framework.map(rule=>['# MediaPipe v1.5.0 framework JNI contract',rule]),
   ].filter(([,rule])=>!current.includes(rule))
   const rules=missing.length?current.trimEnd()+'\n\n'+missing.map(entry=>entry.join('\n')).join('\n\n')+'\n':current
   writeFileSync(gradleFile,next)

@@ -59,7 +59,7 @@ test('optional official Android SDK raises only the ephemeral host minimum', asy
   assert.throws(()=>matchMediaPipeAndroidSdk('minSdk = hostSdk'),/Expo/)
 })
 
-test('optional Android host preserves shrinking and necessary Room/Protobuf Lite/Flogger members', async()=>{
+test('optional Android host preserves shrinking and necessary SDK JNI/reflection/stack members', async()=>{
   const {configureMediaPipeAndroidSdk}=await import('../cli/mediapipe.mjs')
   const {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync}=await import('node:fs')
   const {join}=await import('node:path')
@@ -88,7 +88,16 @@ test('optional Android host preserves shrinking and necessary Room/Protobuf Lite
     const finder='-keep class com.google.common.flogger.backend.system.StackBasedCallerFinder { public java.lang.String findLoggingClass(java.lang.Class); }'
     assert.equal(keep.split(caller).length,2)
     assert.equal(keep.split(finder).length,2)
-    assert.doesNotMatch(keep,/-dontobfuscate|-dontoptimize|-dontshrink|\b-keep class com\.google\.mediapipe|\b-keep class com\.google\.common\.flogger\.\*\*/)
+    // All five JNI contracts from the pinned SDK's framework/proguard.pgcfg.
+    const framework=[
+      '-keep public interface com.google.mediapipe.framework.* { public *; }',
+      '-keep public class com.google.mediapipe.framework.Packet { public static *** create(***); public long getNativeHandle(); public void release(); }',
+      '-keep public class com.google.mediapipe.framework.PacketCreator { *** releaseWithSyncToken(...); }',
+      '-keep public class com.google.mediapipe.framework.MediaPipeException { <init>(int, byte[]); }',
+      '-keep class com.google.mediapipe.framework.ProtoUtil$SerializedMessage { *; }',
+    ]
+    for(const rule of framework)assert.equal(keep.split(rule).length,2)
+    assert.doesNotMatch(keep,/-dontobfuscate|-dontoptimize|-dontshrink|-keep\s+(?:public\s+)?class\s+com\.google\.(?:mediapipe|common\.flogger)\.(?:framework\.)?\*\*/)
     // Existing Room workaround from a prior host must not prevent adding the field rule,
     // nor should either rule be duplicated when the generated project is prepared again.
     writeFileSync(gradle,template)
@@ -99,6 +108,7 @@ test('optional Android host preserves shrinking and necessary Room/Protobuf Lite
     assert.equal(updated.split(proto).length,2)
     assert.equal(updated.split(caller).length,2)
     assert.equal(updated.split(finder).length,2)
+    for(const rule of framework)assert.equal(updated.split(rule).length,2)
     writeFileSync(gradle,template)
     configureMediaPipeAndroidSdk(dir)
     assert.equal(readFileSync(rules,'utf8'),updated)
