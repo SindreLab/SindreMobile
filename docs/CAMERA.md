@@ -20,7 +20,19 @@ if (picked.ok) setAttachment(picked.value)            // MobileFile，不自动�
 | Android / iOS · 自有 App 未挂宿主 | 明确返回 `unsupported`，可继续手输 | `unsupported` | `unsupported` |
 | H5 | `unsupported`，不误开桌面文件框当作扫码 | `unsupported`，不把图库文件谎报为拍摄 | 支持可取消的原生文件选择器；旧 WebView 缺取消事件则不弹窗 |
 
-首次扫码或拍摄才由平台显示系统授权。相册操作不先请求相机或整库读取权限。扫描不接受其他码制代替本次选择，不自动处理文本；不后台保留摄像头。按钮连点不会叠加窗口，后一次返回 `unavailable`。用户取消是 `cancelled`，权限被拒是 `permission_denied`，不弹循环提示。缺硬件、缺宿主、模拟环境和权限被禁不是成功。暂不提供相册离线识码、闪光灯切换、连续识码、录像编辑或 Android 系统回收整个业务进程后的结果恢复。
+首次扫码或拍摄才由平台显示系统授权。相册操作不先请求相机或整库读取权限。扫描不接受其他码制代替本次选择，不自动处理文本；不后台保留摄像头。按钮连点不会叠加窗口，后一次返回 `unavailable`。用户取消是 `cancelled`，权限被拒是 `permission_denied`，不弹循环提示。缺硬件、缺宿主、模拟环境和权限被禁不是成功。微信官方扫码窗口由平台提供取景及相册入口；独立原生新增补光切换和连续扫码。录像编辑在媒体模块处理，不在相机内重复建设；Android 系统回收整个业务进程后的结果恢复尚未实现。
+
+### 相册识码与连续扫码
+
+```ts
+const fromPhoto = await camera.scanAlbum() // 手工选一张本地图片，仅 QR；Android 可传 'barcode'
+const stopped = await camera.scanContinuous(value => addScannedNumber(value), {
+  kind: 'qr', repeatDelayMs: 1200, signal: cancelController.signal,
+})
+if (stopped.ok) showCount(stopped.value.count)
+```
+
+相册仅使用 Expo 系统选择器选一张，不需要相机授权；Expo SDK 的 iOS 仅支持相片二维码，调用一维条码提前返回 `unsupported`。Android 支持现有条码类型（取决实际硬件和码质）；同一图含多种不同匹配内容时不猜测。连续扫码保持自己可见的相机页，用户可点「开启补光」「完成扫描」或「取消扫描」，支持异步逐条回调、同码去重窗口及提前取消。回调未完成时不会堆积事件；离开前台、取消、卸载释放相机，不在后台采集。完成返回已交给回调的识别数量，取消不伪造成功。微信官方单次 `scanCode` 不承诺连续帧回调，H5 仍无相机宿主；因此两端不以普通单次扫码模拟连续操作。补光取决本机后置相机是否有灯，不代表实体设备已验。
 
 ## 原生：一次接入，其余调用不变
 

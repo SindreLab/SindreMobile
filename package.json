@@ -99,7 +99,8 @@
     "./system/setup": {
       "react-native": "./src/system/setup/index.native.ts",
       "default": "./src/system/setup/index.ts"
-    }
+    },
+    "./automation": "./src/automation/index.ts"
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",

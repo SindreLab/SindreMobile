@@ -43,6 +43,8 @@ const deviceSetting = await permission.openSettings('bluetooth') // 系统设置
 - `{ state, source, next }` 区分 `granted / denied / not_requested / unknown` 及小程序与微信系统授权。`granted` 只代表该来源当前报告的许可，不保证硬件、宿主隐私规则与当次操作都可用。蓝牙系统授权字段官方仅在 iOS 提供；未获得值返回 `unknown`。Wi-Fi 没有通用独立授权 scope，不自动请求位置。
 - 已拒绝时不重复弹窗、不开设置；开发者可以放可选的「去设置」入口由用户触发。系统拒绝可对其他权限传 `{ system: true }`。系统授权页只启动跳转时不报已授权；观察到实际 `hide → show` 后重新读取，未取得返回事件给复检提示。小程序设置页返回后也读一遍实际授权。SDK 不授予权限、不开开关，不绕过微信隐私申报。
 
+批量权限接口 `permission.requestAll(['camera','microphone'])`、用户主动确认设置及返回复检详见 [PERMISSIONS_AUTOMATION.md](PERMISSIONS_AUTOMATION.md)。
+
 ## 兼容矩阵及验收
 
 | 能力 | 微信小程序 | 浏览器 H5 | 独立 Android / iOS |
