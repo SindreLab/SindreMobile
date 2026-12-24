@@ -1,0 +1,8 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'app.sindre.localspeech'
+version = '0.0.1'
+android { namespace 'app.sindre.localspeech' }
+dependencies { implementation 'com.google.mediapipe:tasks-audio:1.5.0' }

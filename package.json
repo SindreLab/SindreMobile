@@ -75,7 +75,15 @@
       "react-native": "./src/ai/vision/trackers.native.tsx",
       "default": "./src/ai/vision/trackers.tsx"
     },
-    "./ai/models-web": "./src/ai/models/web-store.ts"
+    "./ai/models-web": "./src/ai/models/web-store.ts",
+    "./ai/language-audio-native": {
+      "react-native": "./src/ai/language-audio-native.native.ts",
+      "default": "./src/ai/language-audio-native.ts"
+    },
+    "./ai/speech-native": {
+      "react-native": "./src/ai/speech-native.native.ts",
+      "default": "./src/ai/speech-native.ts"
+    }
   },
   "scripts": {
     "dev": "node cli/index.mjs dev",

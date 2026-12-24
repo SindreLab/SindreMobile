@@ -6,6 +6,9 @@ on:
       - '.github/workflows/ai-native-smoke.yml'
       - 'src/ai/**'
       - 'templates/mediapipe/**'
+      - 'templates/mediapipe-language/**'
+      - 'templates/speech/**'
+      - 'cli/stage-speech.mjs'
       - 'cli/mediapipe.mjs'
       - 'qa/ai/*smoke*.mjs'
       - 'tests/ai-native.test.mjs'
@@ -30,6 +33,7 @@ jobs:
     timeout-minutes: 55
     env:
       SINDRE_ANDROID_ABIS: x86_64
+      SINDRE_NATIVE_SPEECH: '1'
       LANG: en_US.UTF-8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -49,6 +53,7 @@ jobs:
           echo "SINDRE_MEDIAPIPE_MODEL=$RUNNER_TEMP/p2-efficientnet.tflite" >> "$GITHUB_ENV"
           node qa/ai/install-task-fixtures.mjs "$RUNNER_TEMP/sindre-vision-models"
           echo "SINDRE_MEDIAPIPE_MODELS=$RUNNER_TEMP/sindre-vision-models" >> "$GITHUB_ENV"
+          echo "SINDRE_MEDIAPIPE_LANGUAGE_MODELS=$RUNNER_TEMP/sindre-vision-models" >> "$GITHUB_ENV"
           node qa/ai/native-smoke.mjs templates/expo/index.js "$RUNNER_TEMP/sindre-vision-models"
       - name: Android toolchain for existing public build entry
         if: matrix.platform == 'android'

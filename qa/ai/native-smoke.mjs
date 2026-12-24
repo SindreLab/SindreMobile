@@ -11,13 +11,25 @@ function chunk(type, data) {
   return Buffer.concat([pack(data.length),t,data,pack(~crc)])
 }
 function image(mode) {
-  const w=24,h=24,rows=[]
+  const w=224,h=224,rows=[]
   for(let y=0;y<h;y++){
-    const row=[0]; for(let x=0;x<w;x++){ const z=((x>>2)^(y>>2))&1;row.push(...(mode?[z*255,128,(1-z)*255]:[200,5,5]))}
+    const row=[0]; for(let x=0;x<w;x++){ const dark=(((x>>4)+(y>>4))%2)===0;row.push(...(mode?(dark?[18,34,26]:[254,254,254]):[9,80,150]))}
     rows.push(...row)
   }
   return [...Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',Buffer.concat([pack(w),pack(h),Buffer.from([8,2,0,0,0])])),
     chunk('IDAT',deflateSync(Buffer.from(rows))),chunk('IEND',Buffer.alloc(0))])]
+}
+// The native bridge does not promise a stable dictionary key order.
+function sameClasses(left,right){
+  const normalize=heads=>heads.map(h=>({
+    index:h.headIndex,name:h.headName??'',categories:h.categories.map(c=>({
+      index:c.index,name:c.categoryName??'',label:c.displayName??'',score:c.score,
+    })).sort((a,b)=>a.index-b.index||a.name.localeCompare(b.name)),
+  })).sort((a,b)=>a.index-b.index||a.name.localeCompare(b.name))
+  const a=normalize(left),b=normalize(right)
+  return a.length===b.length&&a.every((h,i)=>h.index===b[i].index&&h.name===b[i].name&&h.categories.length===b[i].categories.length&&h.categories.every((c,j)=>{
+    const d=b[i].categories[j];return c.index===d.index&&c.name===d.name&&c.label===d.label&&Number.isFinite(c.score)&&Number.isFinite(d.score)&&Math.abs(c.score-d.score)<=1e-5
+  }))
 }
 const host=process.argv[2]
 if (!host) throw Error('usage: node qa/ai/native-smoke.mjs /temporary/Expo/index.js')
@@ -27,10 +39,17 @@ import React, {useEffect,useState} from 'react'
 import {Platform,Settings,Text,View} from 'react-native'
 import {createNativeMediaPipeAI,createNativeVision} from 'sindremobile/ai/mediapipe-native'
 import {HandTracker} from 'sindremobile/ai/trackers'
+import {createNativeLanguageAudio} from 'sindremobile/ai/language-audio-native'
+import {createNativeSpeech} from 'sindremobile/ai/speech-native'
+${sameClasses.toString()}
 const handFixture=${JSON.stringify(fixture)}
 const imageA=Uint8Array.from(${JSON.stringify(image(0))}),imageB=Uint8Array.from(${JSON.stringify(image(1))})
 async function verify(){
   // Explicit, synthetic CI data. No real user or personal media is involved.
+  const voice=createNativeSpeech({allowsUsageMetrics:()=>true}),availability=await voice.getAccess('recognize','en-US')
+  if(!['ready','permission_required','permission_denied','unavailable','unsupported'].includes(availability))throw Error('speech-state')
+  const voiceModule=requireOptionalNativeModule('SindreLocalSpeech');if(!voiceModule)throw Error('speech-module-unavailable')
+  await voice.release()
   const ai=createNativeMediaPipeAI({allowsUsageMetrics:()=>true})
   try{
     const native=requireOptionalNativeModule('SindreMediaPipe')
@@ -46,7 +65,8 @@ async function verify(){
     if(!a.ok||!b.ok||!a2.ok)throw Error('inference')
     if(!a.value.length||!b.value.length||a.value[0].categories.length!==3)throw Error('shape')
     for(const c of a.value[0].categories){if(!Number.isFinite(c.score)||!Number.isInteger(c.index))throw Error('category')}
-    const x=JSON.stringify(a.value);if(x!==JSON.stringify(a2.value)||x===JSON.stringify(b.value))throw Error('output')
+    if(!sameClasses(a.value,a2.value))throw Error('repeat-mismatch')
+    if(sameClasses(a.value,b.value))throw Error('no-sensitivity-to-input')
     const invalid=await ai.vision.classify(Uint8Array.of(0,1,2,3));if(invalid.ok)throw Error('bad-image')
   }finally{if(!(await ai.models.clearCache()).ok)throw Error('release')}
   if(ai.models.getAll()[0].state!=='idle')throw Error('leaked')
@@ -69,6 +89,17 @@ async function verify(){
       const timeout=setTimeout(()=>reject(Error('video-timeout')),15000)
       try{await done}finally{clearTimeout(timeout);clearInterval(tick);live.value.stop();await live.value.finished}
     }finally{await tasks.models.clearCache()}
+    const language=createNativeLanguageAudio({allowsUsageMetrics:()=>true})
+    try{
+      const en=await language.nlp.classify('This is a helpful, positive message.')
+      if(!en.ok||!en.value.classifications?.[0]?.categories?.length)throw Error('native-text-classification')
+      const ev=await language.nlp.embed('A short local example.')
+      const vector=ev.ok?ev.value.embeddings?.[0]?.floatEmbedding:undefined
+      if(!vector||vector.length!==512||!vector.every(Number.isFinite))throw Error('native-text-embedding')
+      // Synthetic silence is only an input to the classifier; this does not exercise a microphone.
+      const av=await language.audio.classify({samples:new Float32Array(32768),sampleRate:16000})
+      if(!av.ok||!av.value.length||!av.value[0]?.classifications?.[0]?.categories?.length)throw Error('native-audio-classification')
+    }finally{await language.models.clearCache()}
   }
 }
 function App(){const [message,set]=useState('AI WAITING');useEffect(()=>{let live=true;verify().then(()=> 'AI VERIFIED',e=>'AI FAILED: '+e.message).then(m=>{if(live){set(m);if(Platform.OS==='ios')Settings.set({sindreNativeAiSmoke:m})}});return()=>{live=false}},[])

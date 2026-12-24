@@ -7,8 +7,8 @@
 | 手、手势、脸、脸部标志点、姿态、物体 | 官方 Tasks 图片/VIDEO；可取景 | 官方 SDK 图片/VIDEO；默认读应用提供的 JPEG/PNG 或受控帧源；真机待验 | 无官方处理桥，返回 unsupported |
 | 分割掩膜、图像向量 | 官方 Tasks | 可选官方视觉桥，真机待验 | 同上 |
 | 手、脸、姿态、物体界面 | 取景/切换/覆盖物/停止；默认不打开相机 | 自定义宿主预览不等于通过真机验收 | 没有原生模型，不伪造结果 |
-| 文本分类/向量、音频分类 | 官方 Text/Audio SDK + 本地模型 | 本批未交付这三项的原生桥 | 未实现 |
-| 语音识别/合成 | 官方 1.5.0 接口，需提供兼容 ASR/TTS 模型；本批未验证模型效果 | 本批未交付 | 未实现 |
+| 文本分类/向量、音频分类 | 官方 Text/Audio SDK + 本地模型 | 可选官方 Tasks；本地文本和单声道 PCM，尚待集中模拟器/真机验收 | 未实现 |
+| 语音识别/合成 | 官方 1.5.0 接口，需提供兼容 ASR/TTS 模型；本批未验证模型效果 | iOS：系统离线识别／已安装语音；Android：官方 Tasks 与自备许可模型；真机及效果待验 | 无默认本地服务，返回 unsupported |
 
 ## H5：最短调用
 
@@ -46,6 +46,39 @@ if (tracking.ok) { tracking.value.stop(); await tracking.value.finished }
 ```
 
 `frames.start(receive, fail, signal)` 只负责应用已经获授权的帧：向 `receive(bytes, timeMs)` 提供 PNG/JPEG 与同一会话递增的毫秒时间戳，返回停止函数。应用也能注入 `capture(signal)` 作为单帧取景入口；若未接入，直接告知不可用，而不是申请其他权限、读取用户媒体或回退云端。图像有大小限制，使用方向元数据并降采样；缺少/撤销宿主实际的 SDK 诊断授权不会开始新推理。对全帧 CameraX/AVCapture 原生零拷贝及真机功耗，不作声明。
+
+## 原生文本与音频的最短调用
+
+把选择的官方模型放入 `SINDRE_MEDIAPIPE_LANGUAGE_MODELS`，例如只放 `yamnet.tflite` 即只打包声音分类权重。CLI 校验大小、摘要后再加入临时宿主；只读取应用显式传入的文本 / 单声道 PCM，不打开麦克风。
+
+```ts
+import {createNativeLanguageAudio} from 'sindremobile/ai/language-audio-native'
+const ai = createNativeLanguageAudio({allowsUsageMetrics: () => settings.mediaPipeAccepted})
+await ai.nlp.classify('一段已经取得的文本')
+await ai.nlp.embed('example')
+await ai.audio.classify({samples: monoPcm, sampleRate: 16_000})
+await ai.models.clearCache()
+```
+
+未选装、未授权和执行错误分别返回，不上传输入。安装多个 Apple Tasks 时保持同一版本的 MediaPipeTasksCommon。测试中使用的英文模型不代表已验证中文准确率。
+
+## 原生离线语音
+
+单独选装：`SINDRE_NATIVE_SPEECH=1 bun run build ios`。iOS 不引入 Google 语音依赖，不打开麦克风，只有用户主动授权后才可用 Apple 的设备端语音识别；所选语言不支持离线识别就返回不可用，不回退网络。合成只使用系统已安装的 Apple 声音，返回 PCM，不自动播放。可用 `SINDRE_SPEECH_USAGE_DESCRIPTION` 自定义系统授权说明。
+
+```ts
+import {createNativeSpeech} from 'sindremobile/ai/speech-native'
+const speech=createNativeSpeech({language:'zh-CN',allowsUsageMetrics:()=>settings.mediaPipeAccepted})
+const state=await speech.getAccess('recognize')       // 只查询，不弹窗
+// 仅在用户点击授权后调用：await speech.requestAccess()
+const transcript=await speech.recognize({samples:monoPcm,sampleRate:16000},{signal})
+const voice=await speech.synthesize('你好',{signal})
+await speech.release()
+```
+
+Android 直接使用官方 AudioTranscriber/TextToSpeech。构建时指定 `SINDRE_SPEECH_MODELS=/本地授权模型目录`，其中的 `speech.json` 按需配置 `recognize`、`synthesize`；各项字段为 `file`（同目录模型文件名）、`size`（真实字节数）、`sha256`（64 位十六进制摘要）及非空 `license`。SDK 要求兼容的本地模型文件，不接受任意音频 TFLite；仓库不捆绑这两种权重。打包及首次解包都校验模型，模型留在应用私有目录，输入 PCM/文本不写盘。未配置模型不做假识别。取消会丢弃 Android 已开始的同步原生推理结果，不能保证立即释放 CPU。录音和按键授权由业务决定。
+
+开发接口和包装用例不能作为 iOS/Android 语音准确率的证明：未使用真实语音、授权实体设备、各语言包或商业权重做统一验收。
 
 ## 音频、文本、模型下载
 
