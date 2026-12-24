@@ -26,19 +26,22 @@ export function createDesk(origin:string) {
     return response.data
   }
   /** 每次查询都读取本会话的服务端权益；不要把 UI 状态或本机时钟当服务端授权。 */
-  const rights=createMembership({status:async()=>{
-    const d=await call<Membership&{serverTime:string}>('/membership')
-    if(!d||typeof d.uploadModel!=='boolean'||typeof d.readOrders!=='boolean')throw Error('会员权益数据无效。')
-    return {tier:d.tier,state:d.state,serverTime:d.serverTime,validUntil:d.until,features:d.uploadModel?['model.upload']:[]} satisfies MembershipStatus
-  }})
+  async function readMembership() {
+    const data=await call<Membership&{serverTime:string}>('/membership')
+    if(!data||typeof data.uploadModel!=='boolean'||typeof data.readOrders!=='boolean')throw Error('会员权益数据无效。')
+    const status:MembershipStatus={tier:data.tier,state:data.state,serverTime:data.serverTime,validUntil:data.until,
+      features:data.uploadModel?['model.upload']:[]}
+    return {data,status}
+  }
+  const rights=createMembership({status:async()=>(await readMembership()).status})
   return {
     rights,
     async login(code:string) {
       const session=await call<{token:string}>('/session','POST',{code})
       if(!session?.token || typeof session.token!=='string' || session.token.length>512) throw Error('登录响应无效。')
-      token=session.token
+      token=session.token;rights.invalidate()
     },
-    async logout() {try {if(token) await call('/session','DELETE')} finally {token=''}},
+    async logout() {try {if(token) await call('/session','DELETE')} finally {token='';rights.invalidate()}},
     async fieldWorkspace() {
       const data=await call<{workspace:string}>('/field')
       if(!data || typeof data.workspace!=='string' || !/^[a-zA-Z0-9_-]{16,96}$/.test(data.workspace)) throw Error('工作区标识无效。')
@@ -64,11 +67,11 @@ export function createDesk(origin:string) {
       return response.data.answer
     },
     async membership(){
-      const data=await call<Membership>('/membership')
-      if(!data || typeof data.tier!=='string' || !['active','expired','guest'].includes(data.state) ||
-        typeof data.readOrders!=='boolean' || typeof data.uploadModel!=='boolean' ||
-        (data.until!==null && (typeof data.until!=='string'||!Number.isFinite(Date.parse(data.until)))))throw Error('会员权益数据格式不正确。')
-      return data
+      const {data,status}=await readMembership()
+      // 复用同一次已鉴权响应，会员中心、SDK 和服务端对到期拥有同一语义。
+      const verified=await createMembership({status:async()=>status}).getStatus()
+      return {tier:verified.tier,state:verified.state,until:verified.validUntil,readOrders:data.readOrders,
+        uploadModel:verified.features.includes('model.upload')} satisfies Membership
     },
     async list() {
       const value=await call<{profile:Profile; orders:Order[]}>('/orders')

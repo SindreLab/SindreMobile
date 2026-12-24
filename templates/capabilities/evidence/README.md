@@ -10,3 +10,11 @@
 | 邻近连接 | 浏览器有 WebRTC，但本机隔离环境不产生可用局域网候选；页面给出原因，未传消息或文件，不作双手机成功记录 | [不可用](04-peer-unavailable-light-390.png) |
 
 见 [浏览器结构化结果](result.json) 和 [复跑脚本](../browser.mjs)。用户真实地图 App、模型权重、同一 Wi-Fi 的手机、生产账号及三方支付均不由本组记录代验。
+
+### 应用基础：实际操作新版本
+
+在 390×844 的 Chromium 实际输入 50.8 mm，保存计算结果，打开[本次计算记录](05-session-history-light-390.png)，返回仍有 2 in；切换英语后再次往返[英文工作台](06-runtime-tools-light-390.png)。[结构化记录](foundation-result.json) 显示零应用错误、零外部请求。
+
+这两张截图来自生成项目源码与 Taro 官方 H5 组件在 Chromium 的真实交互，复跑使用[轻量装配](../../../qa/business-template-render.mjs)与[交互脚本](../foundation-browser.mjs)。此前两页工具版通过 Taro H5 和微信构建；本次最终全量翻译的发行构建在共享主机被系统终止，不能把渲染检查当成最终发行包或真机验收。`SINDRE_BUILD_LOW_MEMORY=1` 可选用现有的 esbuild 压缩器。
+
+另见[本机文件保管及错误恢复实测](browser-security.json)：Chromium 重载后仍能读取该账户自己的文件，其他账户不可读，主动清除密钥需确认；界面错误后可以选择重试。测试未触达生产数据或商户。

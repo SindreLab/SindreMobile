@@ -15,3 +15,5 @@
 `app.getCrashReport()` 只含最近的错误类别、事件和时间；默认不写盘、无法在进程被 OS 杀掉后恢复。若需保留，可在 `createAppErrors({save:...})` 选择应用自己的合规存储。不会吞掉平台异常或上传用户输入；原生 ANR、系统终止和崩溃符号化需另接官方宿主服务。真实设备和原生崩溃采集尚未验收。
 
 工具模板用同一套 API 完成两页切换、计算历史、语言切换、异常边界和最小事件日志。没有 Intl 的宿主能继续展示：复数选 other，数字/日期返回中性文本或 ISO 时间，而不是捏造本地化。词典或语言有变可订阅 `i18n.getVersion()`。
+
+[实测与截图](../templates/capabilities/evidence/README.md)；[React 错误边界实际渲染重试](../templates/capabilities/evidence/browser-security.json)。低内存 Runner 可显式 `SINDRE_BUILD_LOW_MEMORY=1 node cli/index.mjs build h5`（或 weapp），改用现有 Taro 的 esbuild 压缩，不会给包增加依赖。

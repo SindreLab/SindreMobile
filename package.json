@@ -76,8 +76,8 @@
       "default": "./src/membership/index.ts"
     },
     "./membership/gate": {
-      "types": "./src/membership/RequireMembership.tsx",
-      "default": "./src/membership/RequireMembership.tsx"
+      "types": "./src/membership/gate.tsx",
+      "default": "./src/membership/gate.tsx"
     },
     "./state": {
       "types": "./src/state/index.ts",
@@ -102,6 +102,22 @@
     "./app/diagnostics": {
       "types": "./src/app/diagnostics.ts",
       "default": "./src/app/diagnostics.ts"
+    },
+    "./security": {
+      "types": "./src/security/index.ts",
+      "default": "./src/security/index.ts"
+    },
+    "./security/vault": {
+      "types": "./src/security/vault.ts",
+      "default": "./src/security/vault.ts"
+    },
+    "./security/browser-vault": {
+      "types": "./src/security/browser-vault.ts",
+      "default": "./src/security/browser-vault.ts"
+    },
+    "./membership/wechat": {
+      "types": "./src/membership/wechat.ts",
+      "default": "./src/membership/wechat.ts"
     }
   },
   "scripts": {

@@ -1,0 +1,6 @@
+export { createAppLock } from '../app/lock'
+export { createScreenPrivacy } from './privacy'
+export type { ScreenPrivacyHost } from './privacy'
+export { createFileVault, webFileVault, createSessionVault } from './vault'
+export type { OwnedSealedFile } from './vault'
+export { openLocalFileVault } from './browser-vault'

@@ -36,3 +36,13 @@ if (await m.hasAccess('file.upload')) showUpload()
 `readAuthenticatedMembership` 返回 `{tier,state,serverTime,validUntil,features}`；两个时间为带时区的 ISO 时间，永久席位的 validUntil 为 null；访客或过期不授予会员专属权益。普通免费权限仍由应用独立处理。请求失败不使用过期缓存。`sindremobile/membership/gate` 的 `RequireMembership` 只管展示，组件可分别提供 loading、denied、error，不替服务端鉴权。
 
 如果业务已有合规渠道，按需提供服务端 `quote` / `order` 和同一个渠道的 `present(reference)` 作为第二个参数。调用 `m.checkout({planId, channel, confirm})` 时，确认页必须展示服务端报价的金额（最小货币单位）、币种、续费周期及取消方法。服务器必须把 reference 绑定账号、渠道、报价和期限，按 reference 幂等处理；商户密钥及签名留在服务器。支付 SDK 回调不能授予权益；接口只以服务端订单状态为准。等待结果失败会保留 reference、返回 pending，用户可 `getOrder(reference)` 核对，不自动重发。退出/重启请从服务器取得本人的未完成订单。不提供商户账户、真实交易、自动签约/重试；原生微信支付、支付宝、Apple IAP、华为 IAP 的商业接入及真机测试由有资质的应用完成后独立验收。
+
+### 可替换的账户层
+
+`createAccount({login,me,revoke})` 复用业务已有认证服务。只有 `me` 被服务端确认，快照才变为 authenticated。组件订阅的是用户标识/显示名，不含访问令牌；新实例不自动读取普通存储。账号切换会使在途登录过期。退出返回 `{localCleared, serverRevoked}`，即使离线仍清空本地视图，但不会声称服务端已撤销。当前请求收到正式的 401 后可调用 `invalidate()`；有需要时注入宿主真实的注册/账号找回入口。这不是可发短信或邮件的账户后端。禁止把支付/商户凭据塞进前端，真实会员业务仍须逐请求服务端核准。
+
+`rights.invalidate()` 会使在途旧权益响应作废，并立即通知 `RequireMembership` 隐藏旧内容、重新读取；模板在登录和退出时已经调用。服务端收回权益后也可在自己的事件处理里显式调用。UI 仍不能代替资源接口核准。
+
+### 微信小程序收银台（显式按需）
+
+`import {createWechatPaymentPresenter} from 'sindremobile/membership/wechat'`。把宿主已鉴权的 `getTicket(reference)` 交给该适配，再提供给 `createMembership`。它只把服务端为本笔订单签发的参数白名单交给 `wx.requestPayment`；不会向商户代签或接触私钥，不支持时不改跳其他供应商。收银台成功回调仍须查询服务端核过的订单。此 PR 只做了合成参数的桥接测试，**不是商户小程序在线支付验收**。其他渠道需由应用注入自己的官方适配。见[微信支付官方小程序说明](https://pay.wechatpay.cn/doc/v3/merchant/4012791898)。

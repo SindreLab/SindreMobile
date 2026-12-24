@@ -24,3 +24,38 @@ const off = gate.subscribe(state => showPrivateView(state === 'unlocked'))
 ```
 
 新实例总是锁定。离开前台先遮挡视图，到时必须重新验证；验证失败、应用状态不可观察、验证期间进入后台或退出时不予解锁。可绑定宿主的系统身份提示或自己的服务端登录，**不提供、保存或代替口令校验**。页面只在 `unlocked` 渲染受保护内容；这不是 OS 防截屏、设备加密或服务端授权，也不锁其他应用。默认复用 lifecycle：Android/iOS AppState、H5 visibility、微信应用级前后台事件；未见前台事件时保持关闭。需在实际宿主验证身份提示与系统切换，不把接口合同测试当成真机证明。
+
+## 已提供：自有小文件保护
+
+`sindremobile/security` 提供 `webFileVault(openExistingKey)`。只处理当前应用自己保存的 `sindremobile-owned-file/1` 数据。宿主按当前账号和 keyId 提供有权使用的 AES-256-GCM 密钥；Web Crypto 使用不可导出密钥，每份数据生成独立随机 nonce，密钥版本标识参与认证。不会导出密钥、读第三方受保护文档或覆盖原文件。8 MiB 为单次内存预算；建议大文件交给经过验证的原生流式存储模块。
+
+```ts
+import { createSessionVault } from 'sindremobile/security'
+const vault = await createSessionVault()
+if (vault.ok) {
+  const sealed = await vault.value.encryptFile(new TextEncoder().encode('仅本会话的备注'), 'session')
+  if (sealed.ok) {
+    const opened = await vault.value.decryptFile(sealed.value)
+    if (opened.ok) display(opened.value)
+  }
+}
+```
+
+会话示例重启后不能恢复；真实长期文件需提供可靠密钥托管，取不到本人密钥就返回失败，不临时造钥、不降级保存明文。iOS/Android 可给 `createFileVault` 注入原厂 Keystore/Keychain 驱动，**此处没有把宿主提供的持久托管当作已实现**。不支持 Web Crypto 的小程序不偷偷安装 JS 加密。应用整体二进制的签名/真机证明不属于这个文件函数。标准参考：[W3C Web Crypto](https://www.w3.org/TR/WebCryptoAPI/)。
+
+## 已提供：应用窗口保护
+
+```ts
+import { createScreenPrivacy } from 'sindremobile/security'
+import * as ScreenCapture from 'expo-screen-capture' // 由原生应用按需安装
+const privacy = createScreenPrivacy('android', ScreenCapture) // 每个应用复用一个实例
+const active = await privacy.hidePreview()
+// 关闭受保护界面时 await active.value.release()（先判断 active.ok）
+```
+
+Android 委托系统窗口保护，iOS 只请求最近任务的专用遮挡；iOS `preventScreenshot()` 不声称能封锁用户全部截图。H5/小程序在没有受支持系统能力时直接提示。组件同时保护窗口时，最后退出的界面才解除；未确认解除可重试。库不采集截图、不监听相册、不绕开权限。这些是宿主接口实现，不是真机截图防护认证。来源：[Expo ScreenCapture](https://docs.expo.dev/versions/latest/sdk/screen-capture/)。
+
+
+**在 H5 跨重开保存自己的密钥**：显式 `openLocalFileVault(本账户不透明作用域)`，再 `await handle.provision('v1')`，调用同一 handle 的 `encryptFile / decryptFile`。同源 IndexedDB 保存不可导出 CryptoKey，不把密钥序列化进 localStorage；无权限、隐身存储/数据清理、其他浏览器/账号、密钥丢失均不会回退成明文。调用 `forget('v1', confirmIrreversible)` 将令已有加密文件可能永久无法打开；默认不会删除或覆盖密钥。宿主退出时 `close()`。这不是硬件保险箱：同源脚本仍可能在用户会话内请求用钥，不提供跨设备密钥恢复。
+
+[真实 Chromium 记录](../templates/capabilities/evidence/browser-security.json)：同源重载后仍可用原密钥读回合成文件，另账户不可读，取消删除保持原件可读，明确删除后不再能读。React 渲染错误可通过页面重试恢复，诊断结果不含原异常文本；不等于 Android/iOS 窗口防截图实测。

@@ -27,7 +27,7 @@ try{
  await p.goto(s.origin);await see('长度换算');await p.getByLabel('长度（毫米）').fill('50.8');await see('2 in')
  await button('记入本次记录');await see('已加入本次计算记录。');await button('查看计算记录');await see('本次计算记录');await see('50.8 mm → 2 in');await shot('05-session-history-light-390.png')
  await button('返回换算');await see('2 in');await button('中文 / EN');await see('Length conversion')
- await button('查看计算记录');await see('This session');await see('50.8 mm → 2 in');await button('返回换算')
+ await see('Calculated on this device.');await see('Added to this session.');await button('View history');await see('This session');await see('50.8 mm → 2 in');await button('Back to converter')
  await see('Length conversion');await shot('06-runtime-tools-light-390.png');assert.deepEqual(errors,[]);assert.deepEqual(other,[])
  const result={browser:b.version(),registeredScreens:2,historyRoundTrip:true,savedInMemory:'50.8 mm → 2 in',locale:'zh-CN → en',externalOrigins:0,pageErrors:0,physicalDevices:false}
  writeFileSync(join(out,'foundation-result.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result))
