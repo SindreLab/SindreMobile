@@ -8,7 +8,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { Agent, createServer, request } from 'node:https'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createLocalTransfer } from '../src/connect/index.ts'
+import { createLocalTransfer, createLocalReceiver } from '../src/connect/index.ts'
 
 const host = '127.0.0.1'
 const api = '/api/localsend/v2'
@@ -284,4 +284,52 @@ test('受控合成负例校验不符，接收端不提交且发送端不重试',
     assert.deepEqual(b.audit.map(x=>x.stage),['prepare','upload','cancel'])
     assert.deepEqual(b.received,[]);assert.equal(b.sessionCount(),0)
   })
+})
+
+// 这一端使用库的 LocalSend 接收状态机，不是上面的独立协议夹具。仅接受指定回环对端的双向证书。
+test('标准 HTTPS 客户端连接实际 SDK 接收器：明示身份、子集、含内容和未带摘要的文件并发逐字节一致',async()=>{
+  const [from,own]=canonical,received=[],approvals=[]
+  let service;const options={key:own.key,cert:own.cert,ca:from.cert,minVersion:'TLSv1.2',rejectUnauthorized:true,requestCert:true}
+  const server=createServer(options,async(req,res)=>{
+    const tls=req.socket
+    if(!tls.authorized||tls.localAddress!==host||tls.remoteAddress!==host||!service){respond(res,403);return}
+    const controller=new AbortController(),gone=()=>{if(!res.writableFinished)controller.abort()};res.once('close',gone)
+    const incoming={method:req.method,path:req.url,peerCertificate:tls.getPeerCertificate().fingerprint256,signal:controller.signal}
+    try{
+      const path=req.url.split('?')[0]
+      if(path===api+'/upload'){
+        const check=service.prepareUploadBody(incoming);if(check.status!==200){respond(res,check.status);return}
+        incoming.body=await bodyOf(req,check.bytes)
+      }else if(req.method==='POST'){const data=await bodyOf(req,16384);if(data.length)incoming.body=JSON.parse(data)}
+      const out=await service.handle(incoming);respond(res,out.status,out.json)
+    }catch{respond(res,400)}finally{res.off('close',gone)}
+  })
+  server.listen(0,host);await once(server,'listening');const port=server.address().port
+  const out=createLocalReceiver({self:{label:own.alias,port,fingerprint:own.fingerprint},from:{label:from.alias,fingerprint:from.fingerprint},
+    confirm:r=>{approvals.push(r);return r.files.filter(x=>x.name!=='excluded.bin').map(x=>x.id)},onFile:f=>received.push(f)})
+  assert.ok(out.ok);service=out.value
+  // 独立的标准 HTTPS 客户端，不调用 SDK 的发送器；依据官方 v2 规范请求。仍不是官方手机应用。
+  const send=(path,method='POST',body)=>new Promise((resolve,reject)=>{
+    const payload=body===undefined?undefined:Buffer.isBuffer(body)?body:Buffer.from(JSON.stringify(body))
+    const r=request({hostname:host,port,path:api+'/'+path,method,agent:false,cert:from.cert,key:from.key,ca:own.cert,minVersion:'TLSv1.2',rejectUnauthorized:true,
+      headers:payload?{'content-length':payload.length,'content-type':Buffer.isBuffer(body)?'application/octet-stream':'application/json'}:{}},async res=>{
+      try{assert.equal(res.socket.authorized,true);assert.equal(res.socket.getPeerCertificate().fingerprint256,own.fingerprint)
+      const data=await bodyOf(res,8192);resolve({status:res.statusCode,json:data.length?JSON.parse(data):undefined})}catch(e){reject(e)}
+    });r.on('error',reject);r.end(payload)
+  })
+  try{
+    const data1=sample(131089,77),data2=sample(65553,9)
+    const info=(await send('info','GET')).json;assert.equal(info.alias,own.alias)
+    const metadata=(id,name,bytes,withHash)=>({id,fileName:name,size:bytes.length,fileType:'application/octet-stream',sha256:withHash?hash(bytes):null})
+    const reg={alias:'远端自报名',version:'2.2',deviceModel:null,deviceType:'desktop',fingerprint:'ignored',port:53317,protocol:'https',download:false}
+    assert.equal((await send('register','POST',reg)).status,200)
+    const pre=await send('prepare-upload','POST',{info:reg,files:{a:metadata('a','one.bin',data1,true),x:metadata('x','excluded.bin',data1,false),b:metadata('b','two.bin',data2,false)}})
+    assert.equal(pre.status,200);assert.deepEqual(Object.keys(pre.json.files).sort(),['a','b'])
+    assert.equal(approvals.length,1);assert.equal(approvals[0].from,from.alias);assert.equal(received.length,0)
+    const upload=(fileId,body)=>send('upload?'+new URLSearchParams({fileId,sessionId:pre.json.sessionId,token:pre.json.files[fileId]}),'POST',body)
+    const replies=await Promise.all([upload('a',data1),upload('b',data2)]);assert.deepEqual(replies.map(r=>r.status),[200,200])
+    assert.deepEqual(Buffer.from(received.find(x=>x.item.id==='a').bytes),data1);assert.deepEqual(Buffer.from(received.find(x=>x.item.id==='b').bytes),data2)
+    assert.equal((await upload('b',data2)).status,403);assert.equal(received.length,2)
+    console.log('RECEIVE_MTLS: 131089 + 65553 bytes, one excluded; per-file authenticated HTTPS. Non-official protocol client, loopback only.')
+  }finally{service.close();const done=new Promise(resolve=>server.close(resolve));server.closeAllConnections();await done}
 })

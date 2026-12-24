@@ -306,3 +306,5 @@ export type { ChatRoom, CreateRoomOptions, RoomDelivery, RoomMember, RoomRoster,
 export type { ReceiveCache } from './resume.ts'
 export type { NearbyContact, ContactCard, ContactPrompt, ScanSendOptions, TouchSendOptions } from './contact.ts'
 export type { FileBatch, BatchDelivery, ClipboardShareOptions, FileSendOptions } from './sending.ts'
+export { createLocalReceiver } from './receiver.ts'
+export type { LocalReceiveOptions, LocalReceiveItem, LocalReceiveReview, LocalReceiveRequest, LocalReceiveResponse } from './receiver.ts'

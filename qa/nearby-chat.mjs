@@ -6,7 +6,7 @@ import {stripTypeScriptTypes} from 'node:module'
 import {chromium} from 'playwright-core'
 
 // 两个独立浏览器上下文；仅人工信令交换由测试控制器代劳。库仍走公开入口及浏览器自己的 ICE/DTLS/SCTP。
-const approved=new Map([['/connect/sending.ts','../src/connect/sending.ts'],['/connect/contact.ts','../src/connect/contact.ts'],['/connect/resume.ts','../src/connect/resume.ts'],['/connect/room.ts','../src/connect/room.ts'],['/connect/signal-qr.ts','../src/connect/signal-qr.ts'],['/connect/native-discovery.ts','../src/connect/native-discovery.ts'],['/connect/index.ts','../src/connect/index.ts'],['/connect/chat.ts','../src/connect/chat.ts'],
+const approved=new Map([['/connect/receiver.ts','../src/connect/receiver.ts'],['/connect/sending.ts','../src/connect/sending.ts'],['/connect/contact.ts','../src/connect/contact.ts'],['/connect/resume.ts','../src/connect/resume.ts'],['/connect/room.ts','../src/connect/room.ts'],['/connect/signal-qr.ts','../src/connect/signal-qr.ts'],['/connect/native-discovery.ts','../src/connect/native-discovery.ts'],['/connect/index.ts','../src/connect/index.ts'],['/connect/chat.ts','../src/connect/chat.ts'],
   ['/connect/messaging.ts','../src/connect/messaging.ts'],['/connect/wechat-discovery.ts','../src/connect/wechat-discovery.ts'],
   ['/connect/transfer.ts','../src/connect/transfer.ts'],['/platform/capability.ts','../src/platform/capability.ts'],
   ['/platform/wechat.ts','../src/platform/wechat.ts']])
