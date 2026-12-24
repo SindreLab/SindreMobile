@@ -2,7 +2,7 @@ import { AppState, Platform } from '../wireless/runtime.native.ts'
 import { NativeIssue } from '../../platform/wechat.ts'
 import type { Result } from '../../platform/capability.ts'
 import { axes, createSensor, finite, measure, heading, noSensor, type ExpoSensorHost, type SensorData, type SensorKind, type Start } from './core.ts'
-export type { ExpoSensorHost,SensorData,SensorKind,SensorSubscription } from './core.ts'
+export type { ExpoSensorHost,ProximityHost,SensorData,SensorKind,SensorSubscription } from './core.ts'
 
 let host: ExpoSensorHost | undefined
 let activeSources = 0
@@ -16,7 +16,7 @@ const source:Start=async(kind,emit,fail,signal)=>{
   if(!host || !['ios','android'].includes(Platform.OS))throw noSensor()
   if(AppState.currentState!=='active')throw new NativeIssue('unavailable','请在前台读取传感器。')
   const api=host
-  let closed=false, eligible=true, subscription:{remove():void}|undefined
+  let closed=false, eligible=true, subscription:{remove():void|Promise<void>}|undefined
   const check=()=>{if(signal.aborted||!eligible)throw new NativeIssue('cancelled')}
   const guard=<T>(map:(value:T)=>SensorData[SensorKind])=>(value:T)=>{
     if(!closed&&!signal.aborted)try{emit(map(value))}catch(e){fail(e)}
@@ -25,10 +25,10 @@ const source:Start=async(kind,emit,fail,signal)=>{
     if(state==='background'){eligible=false;fail(new NativeIssue('cancelled','应用已进入后台，采样已停止。'))}
   })
   activeSources++
-  const release=()=>{
+  const release=async()=>{
     if(closed)return
     closed=true
-    try{subscription?.remove()}finally{try{sub.remove()}finally{activeSources--}}
+    try{await subscription?.remove()}finally{try{sub.remove()}finally{activeSources--}}
   }
   const gate=async(
     get:(()=>Promise<{status?:string;granted?:boolean}>)|undefined,
@@ -42,7 +42,18 @@ const source:Start=async(kind,emit,fail,signal)=>{
     if(permission.granted!==true && permission.status!=='granted')throw new NativeIssue('permission_denied','传感器权限未获允许。')
   }
   try{
-    if(kind==='compass'){
+    if(kind==='proximity'){
+      const bridge=api.Proximity
+      if(!bridge?.startProximity||!bridge.stopProximity||!bridge.addListener)throw noSensor()
+      let owned=false
+      const listener=bridge.addListener('onSindreProximity',guard((v:{near:boolean})=>{
+        if(typeof v.near!=='boolean')throw new NativeIssue('unavailable','设备没有报告远近。')
+        return {near:v.near}
+      }))
+      subscription={async remove(){try{listener.remove()}finally{if(owned)await bridge.stopProximity()}}}
+      owned=await bridge.startProximity()
+      if(!owned)throw noSensor()
+    }else if(kind==='compass'){
       const loc=api.Location
       if(!loc?.watchHeadingAsync)throw noSensor()
       await gate(()=>loc.getForegroundPermissionsAsync(),()=>loc.requestForegroundPermissionsAsync(),true)
@@ -70,6 +81,6 @@ const source:Start=async(kind,emit,fail,signal)=>{
     }
     check()
     return release
-  }catch(error){release();throw error}
+  }catch(error){await release();throw error}
 }
 export const sensor=createSensor(()=>Platform.OS,source)

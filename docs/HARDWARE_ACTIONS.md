@@ -70,6 +70,7 @@ const rotation = await sensor.getGyroscope()
 const direction = await sensor.getCompass()
 const lux = await sensor.getLight()
 const pressure = await sensor.getPressure()
+// 原生接近传感器：应用在 setExpoSensorHost 时显式传入 Proximity 驱动，见 DEVICE_CONTROLS.md。
 const near = await sensor.getProximity()
 const steps = await sensor.getSteps()
 const changes = await sensor.subscribe('gyroscope', sample => showRotation(sample))
@@ -80,7 +81,7 @@ if (changes.ok) await changes.value.unsubscribe()
 
 | 平台 | 当前适配 | 限制 |
 |---|---|---|
-| 独立 Android / iOS | 加速度、陀螺仪、气压、会话计步用可选 Expo Sensors；指南针用可选 Expo Location | Android 另支持照度；无适配/不具备硬件则不可用。原生未适配距离传感器，指南针只接收有效磁航向，不返回假北向或设备姿态。 |
+| 独立 Android / iOS | 加速度、陀螺仪、气压、会话计步用可选 Expo Sensors；指南针用可选 Expo Location | Android 另支持照度；无适配/不具备硬件则不可用。距离/接近可选本仓库原生模块：Android SensorManager、iOS UIDevice；只在前台输出 near 布尔值，iOS 接近屏幕可能触发系统暂时熄屏，指南针只接收有效磁航向，不返回假北向或设备姿态。 |
 | 微信 | 实现对应 wx 能力时可读加速度、陀螺仪、指南针 | 只读前台；其它类别不可用。轴值按微信平台原值返回，未作跨端单位换算。 |
 | H5 | HTTPS 且浏览器开放相应 Generic Sensor API 时支持加速度、陀螺仪、照度、接近 | 需要前台、浏览器/设备/权限策略允许；不从 UA 推定支持，不用定位轨迹冒充传感器。指南针、气压和计步未接。 |
 

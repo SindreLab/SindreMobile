@@ -6,16 +6,46 @@ public final class MobilePeripheralsModule: Module {
   private var device: AVCaptureDevice?
   private var pending: Promise?
   private var sequence = 0
+  private var proximityObserver: NSObjectProtocol?
+  private var ownsProximity = false
 
   public func definition() -> ModuleDefinition {
     Name("SindreMobilePeripherals")
+    Events("onSindreProximity")
+    AsyncFunction("startProximity") { (reply: Promise) in
+      DispatchQueue.main.async { self.startProximity(reply) }
+    }
+    AsyncFunction("stopProximity") { (reply: Promise) in
+      DispatchQueue.main.async { self.stopProximity(); reply.resolve(nil) }
+    }
     AsyncFunction("setTorch") { (on: Bool, reply: Promise) in
       DispatchQueue.main.async { self.request(on, reply) }
     }
-    OnAppEntersBackground { DispatchQueue.main.async { self.stop() } }
-    OnDestroy { DispatchQueue.main.async { self.stop() } }
+    OnAppEntersBackground { DispatchQueue.main.async { self.stopProximity(); self.stop() } }
+    OnDestroy { DispatchQueue.main.async { self.stopProximity(); self.stop() } }
   }
 
+  private func startProximity(_ p: Promise) {
+    guard UIApplication.shared.applicationState == .active, proximityObserver == nil else {
+      p.reject("ERR_SINDRE_UNAVAILABLE","Proximity is busy or app is inactive"); return
+    }
+    let phone = UIDevice.current
+    ownsProximity = !phone.isProximityMonitoringEnabled
+    if ownsProximity { phone.isProximityMonitoringEnabled = true }
+    guard phone.isProximityMonitoringEnabled else { ownsProximity = false; p.resolve(false); return }
+    proximityObserver = NotificationCenter.default.addObserver(
+      forName: UIDevice.proximityStateDidChangeNotification, object: phone, queue: .main
+    ) { [weak self] _ in
+      guard let owner = self, owner.proximityObserver != nil, phone.isProximityMonitoringEnabled else { return }
+      owner.sendEvent("onSindreProximity", ["near": phone.proximityState])
+    }
+    sendEvent("onSindreProximity", ["near": phone.proximityState]); p.resolve(true)
+  }
+  private func stopProximity() {
+    if let observer = proximityObserver { NotificationCenter.default.removeObserver(observer) }
+    proximityObserver = nil
+    if ownsProximity { UIDevice.current.isProximityMonitoringEnabled = false; ownsProximity = false }
+  }
   private func change(_ d: AVCaptureDevice, to mode: AVCaptureDevice.TorchMode) throws {
     try d.lockForConfiguration()
     defer { d.unlockForConfiguration() }

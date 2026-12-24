@@ -2,7 +2,7 @@ import { NativeIssue, method, native, wechat, type WechatContext } from '../../p
 import { axes, createSensor, measure, heading, noSensor, type SensorData, type SensorKind, type Start } from './core.ts'
 import { capabilityFailure } from '../../platform/capability.ts'
 import type { ExpoSensorHost } from './core.ts'
-export type { ExpoSensorHost,SensorData,SensorKind,SensorSubscription } from './core.ts'
+export type { ExpoSensorHost,ProximityHost,SensorData,SensorKind,SensorSubscription } from './core.ts'
 /** H5/微信使用各自平台 API；不在网页模拟 Expo 原生模块。 */
 export function setExpoSensorHost(_host?:ExpoSensorHost){return capabilityFailure<void>('sensor.bind',wechat().platform,'unsupported','只有原生应用需要绑定 expo-sensors。')}
 type Sample=SensorData[SensorKind]

@@ -39,6 +39,7 @@ if (battery.ok) showPercent(Math.round(battery.value.level * 100))
 | 手电筒 | 可选原生模块，Camera2 | 可选原生模块，AVFoundation | 本入口不抢占页面相机组件；未接独立灯 | 需 HTTPS、安全的视频设备和可读回的 torch 设定 |
 | USB Host | 可选原生模块，Android UsbManager；需 USB Host/OTG、同一选中设备及系统授权 | 没有通用 USB Host 枚举入口，返回 unsupported | 未接通用 USB Host | 需要 WebUSB、HTTPS 和站点设备授权 |
 | 消费级红外 | 可选原生模块，Android ConsumerIrManager；手机须有发射器 | 无内置通用发射入口 | 无通用发射/接收入口 | 无通用红外接口 |
+| 接近传感器 | 可选原生模块，Android SensorManager；支持的近/远设备及实际距离的近区判断 | 可选原生模块，UIDevice；部分设备不具备此能力。开启时靠近屏幕可能触发系统暂时熄屏 | 未接 | 支持 Generic Proximity Sensor 的浏览器及对应权限 |
 | 外置红外接收 | 可注入显式选定设备的单次接收驱动；本库未自带具体厂商驱动 | 同左 | 未接 | 未接 |
 
 不能把浏览器 API 是否存在、应用已构建、合成驱动结果或系统已接受请求，当成真机物理功能通过。亮度/亮屏接管期间不要同时用其它业务代码写同一系统状态。
@@ -46,7 +47,7 @@ if (battery.ok) showPercent(Math.round(battery.value.level * 100))
 ## 原生项目只绑定用到的驱动
 
 1. 在已有 Expo 开发构建里，按所需功能选择安装 `expo-battery`、`expo-haptics`、`expo-brightness`、`expo-keep-awake`、`expo-device`。用 `bunx expo install 包名` 选择匹配宿主 SDK 的版本。不用的项不要导入或安装。
-2. 如需原生手电筒、Android USB 或消费级红外，把仓库的 `native/peripherals` 作为本地 Expo 模块加入你的原生应用依赖。示例：`bun add /path/to/SindreMobile/native/peripherals`。只用 H5/微信不用这一步；Expo Go 不含该自定义模块。
+2. 如需原生接近传感器、手电筒、Android USB 或消费级红外，把仓库的 `native/peripherals` 作为本地 Expo 模块加入你的原生应用依赖。示例：`bun add /path/to/SindreMobile/native/peripherals`。只用 H5/微信不用这一步；Expo Go 不含该自定义模块。
 3. iOS 手电筒需要在应用中提供 `NSCameraUsageDescription`，描述用途；Android USB 按设备弹出系统授权。未读授权决定前不打开 USB。原生模块不采集图像、音频或任何标识。加入模块后按标准 Expo 流程重新生成/构建开发安装包。
 
 ```ts
@@ -57,12 +58,15 @@ import * as Brightness from 'expo-brightness'
 import * as KeepAwake from 'expo-keep-awake'
 import * as Device from 'expo-device'
 import { requireOptionalNativeModule } from 'expo'
+import { setExpoSensorHost, type ProximityHost } from 'sindremobile/hardware/sensor'
 import { setNativeControlHosts } from 'sindremobile/hardware/controls'
 import { setNativePeripheralHost, type NativePeripheralHost } from 'sindremobile/hardware/peripherals'
 
 setNativeControlHosts({battery: Battery, haptics: Haptics, brightness: Brightness, keepAwake: KeepAwake, device: Device})
-const module = requireOptionalNativeModule<NativePeripheralHost>('SindreMobilePeripherals')
+const module = requireOptionalNativeModule<NativePeripheralHost & ProximityHost>('SindreMobilePeripherals')
 setNativePeripheralHost(module ?? undefined)
+// 同时使用加速度等能力时，把已有的 Expo sensor 模块也放入这次绑定。
+if (module) setExpoSensorHost({Proximity: module})
 ```
 
 外置红外接收器用 `setNativePeripheralHost(module ?? undefined, { capture: signal => yourReceiver.captureOnce(signal) })`。由设备驱动自行实现明确授权、真实测量和取消清理；没有匹配外设就不要注册。UWB、LiDAR、深度相机和具体医疗/串口设备 SDK 仍是路线图考察项，不能用此通用 USB 开连接代替它们的业务实现。
@@ -71,4 +75,4 @@ setNativePeripheralHost(module ?? undefined)
 
 开发时用 `node --test tests/device-controls.test.mjs` 从包的公开入口检查微信、H5、Android/iOS 受控适配器：取消/迟到授权、已被占用、重复释放、切后台、恢复亮度和未知电量。TypeScript 主项目与 `qa/native-wireless-tsconfig.json` 可分别检查。原生 Swift/Kotlin、真实用户授权、USB 拔插、与系统手电筒竞争、不同亮度模式、真实红外设备和微信真机必须在集中验收中单独记录；开发用例不能代替这些证据。
 
-依据：[Android USB Host](https://developer.android.com/develop/connectivity/usb/host)、[ConsumerIrManager](https://developer.android.com/reference/android/hardware/ConsumerIrManager)、[CameraManager](https://developer.android.com/reference/android/hardware/camera2/CameraManager)、[Apple AVCaptureDevice](https://developer.apple.com/documentation/avfoundation/avcapturedevice)、Expo [电量](https://docs.expo.dev/versions/latest/sdk/battery/)、[触觉](https://docs.expo.dev/versions/latest/sdk/haptics/)、[亮度](https://docs.expo.dev/versions/latest/sdk/brightness/)、[亮屏](https://docs.expo.dev/versions/latest/sdk/keep-awake/)。
+依据：[Android USB Host](https://developer.android.com/develop/connectivity/usb/host)、[ConsumerIrManager](https://developer.android.com/reference/android/hardware/ConsumerIrManager)、[Android 接近传感器](https://developer.android.com/develop/sensors-and-location/sensors/sensors_position)、[iOS 距离监测](https://developer.apple.com/documentation/uikit/uidevice/isproximitymonitoringenabled)、[CameraManager](https://developer.android.com/reference/android/hardware/camera2/CameraManager)、[Apple AVCaptureDevice](https://developer.apple.com/documentation/avfoundation/avcapturedevice)、Expo [电量](https://docs.expo.dev/versions/latest/sdk/battery/)、[触觉](https://docs.expo.dev/versions/latest/sdk/haptics/)、[亮度](https://docs.expo.dev/versions/latest/sdk/brightness/)、[亮屏](https://docs.expo.dev/versions/latest/sdk/keep-awake/)。

@@ -38,5 +38,14 @@ assert.equal((await background).reason,'cancelled');await tick();assert.equal(da
 AppState.currentState='active'
 assert.equal((await sensor.getGyroscope()).reason,'unsupported')
 assert.equal((await sensor.getProximity()).reason,'unsupported')
+let near,started=0,stopped=0,removed=0
+const proximity={addListener(name,cb){assert.equal(name,'onSindreProximity');near=cb;return {remove(){near=undefined;removed++}}},
+  async startProximity(){started++;return true},async stopProximity(){stopped++}}
+setExpoSensorHost({Accelerometer:accelerometer,Proximity:proximity})
+const p1=sensor.getProximity(),p2=sensor.subscribe('proximity',()=>{})
+await tick();assert.equal(started,1);near({near:false});assert.deepEqual((await p1).value,{near:false})
+const hold=await p2;assert.equal(stopped,0);await hold.value.unsubscribe();assert.equal(stopped,1);assert.equal(removed,1)
+proximity.startProximity=async()=>false
+assert.equal((await sensor.getProximity()).reason,'unsupported');assert.equal(removed,2);assert.equal(stopped,1)
 assert.equal((await sensor.getAcceleration({timeoutMs:10})).reason,'unavailable')
 await tick();assert.equal(data.size,0);assert.equal(listeners.size,0)

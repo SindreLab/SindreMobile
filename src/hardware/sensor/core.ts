@@ -135,7 +135,13 @@ type MotionGate = {
 }
 interface Readings<T> extends MotionGate { addListener(fn:(value:T)=>void):Subscription }
 /** 可直接传入 expo-sensors 的命名导出；指南针另可传入 expo-location。绑定本身不读传感器或请求权限。 */
+export interface ProximityHost {
+  addListener(name:'onSindreProximity',fn:(value:{near:boolean})=>void):Subscription
+  startProximity():Promise<boolean>
+  stopProximity():Promise<void>
+}
 export interface ExpoSensorHost {
+  Proximity?:ProximityHost
   Accelerometer?: Readings<Axes>
   Gyroscope?: Readings<Axes>
   Barometer?: Readings<{pressure:number}>

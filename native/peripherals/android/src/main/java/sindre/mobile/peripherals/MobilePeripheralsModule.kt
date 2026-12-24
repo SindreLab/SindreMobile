@@ -2,6 +2,10 @@ package sindre.mobile.peripherals
 
 import android.content.Context
 import android.hardware.ConsumerIrManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import expo.modules.kotlin.Promise
@@ -20,10 +24,43 @@ class MobilePeripheralsModule : Module() {
   private fun context(): Context = appContext.reactContext?.applicationContext ?: unavailable()
   private fun usb() = usb ?: UsbSessions(context(), ui).also { usb = it }
   private fun ir(): ConsumerIrManager? = context().getSystemService(Context.CONSUMER_IR_SERVICE) as? ConsumerIrManager
-  private fun endSessions() { ui.post { torch?.stop(); usb?.closeAll() } }
+  private var proximityListener: SensorEventListener? = null
+  private var proximityManager: SensorManager? = null
+  private fun stopProximity() {
+    val listener = proximityListener ?: return
+    proximityListener = null
+    proximityManager?.unregisterListener(listener)
+    proximityManager = null
+  }
+  private fun startProximity(): Boolean {
+    if (proximityListener != null) unavailable()
+    val manager = context().getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return false
+    val sensor = manager.getDefaultSensor(Sensor.TYPE_PROXIMITY) ?: return false
+    if (!sensor.maximumRange.isFinite() || sensor.maximumRange <= 0f) return false
+    val listener = object : SensorEventListener {
+      override fun onSensorChanged(event: SensorEvent) {
+        if (proximityListener !== this) return
+        val distance = event.values.firstOrNull() ?: return
+        if (distance.isFinite() && distance >= 0f) {
+          sendEvent("onSindreProximity", mapOf("near" to (distance < minOf(5f, sensor.maximumRange))))
+        }
+      }
+      override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+    proximityListener = listener
+    proximityManager = manager
+    try {
+      if (manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL, ui)) return true
+      stopProximity(); return false
+    } catch (error: Exception) { stopProximity(); throw error }
+  }
+  private fun endSessions() { ui.post { stopProximity(); torch?.stop(); usb?.closeAll() } }
 
   override fun definition() = ModuleDefinition {
     Name("SindreMobilePeripherals")
+    Events("onSindreProximity")
+    AsyncFunction("startProximity") { startProximity() }.runOnQueue(Queues.MAIN)
+    AsyncFunction("stopProximity") { stopProximity() }.runOnQueue(Queues.MAIN)
     AsyncFunction("listUsb") { usb().list() }.runOnQueue(Queues.MAIN)
     AsyncFunction("openUsb") { key: String, reply: Promise -> usb().open(key, reply) }.runOnQueue(Queues.MAIN)
     AsyncFunction("closeUsb") { key: String -> usb?.close(key); Unit }.runOnQueue(Queues.MAIN)

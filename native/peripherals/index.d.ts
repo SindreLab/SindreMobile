@@ -1,3 +1,4 @@
 import type { NativePeripheralHost } from 'sindremobile/hardware/peripherals'
-declare const driver: NativePeripheralHost | null
+import type { ProximityHost } from 'sindremobile/hardware/sensor'
+declare const driver: (NativePeripheralHost & ProximityHost) | null
 export = driver
