@@ -1,7 +1,8 @@
+import { receiveStore, type ReceiveCache, type ResumeLease } from './resume.ts'
 import { attachRoomPort } from './room.ts'
 import { capabilityFailure, type Reason, type Result } from '../platform/capability.ts'
 
-type FileMeta = Readonly<{ name: string; size: number }>
+type FileMeta = Readonly<{ name: string; size: number; resumeBytes?:number; previouslyReceived?:boolean }>
 type FileReceived = Readonly<{ name: string; bytes: Uint8Array }>
 export type ChatHandlers = {
   /** 不提供即不接收；本函数返回成功后才向对端确认送达。 */
@@ -9,10 +10,12 @@ export type ChatHandlers = {
   /** 需要真实的本次接收确认；不提供不会接收文件。 */
   acceptFile?: (file: FileMeta) => boolean | Promise<boolean>
   onFile?: (file: FileReceived) => void | Promise<void>
+  /** 只给已通过独立渠道确认是同一个联系人的会话复用。默认不缓存文件。 */
+  receiveCache?:ReceiveCache
   onClose?: () => void
 }
 export type ChatSendOptions = { signal?: AbortSignal }
-export type ChatFileOptions = ChatSendOptions & { confirm: (file: FileMeta) => boolean | Promise<boolean>; onProgress?: (sent: number, total: number) => void }
+export type ChatFileOptions = ChatSendOptions & { confirm: (file: FileMeta) => boolean | Promise<boolean>; onProgress?: (sent: number, total: number) => void; resume?:boolean; onResume?:(info:Readonly<{offset:number;total:number;alreadyReceived:boolean}>)=>void }
 export type NearbyChat = {
   sendText(text: string, options?: ChatSendOptions): Promise<Result<void>>
   sendFile(file: FileReceived, options: ChatFileOptions): Promise<Result<void>>
@@ -42,16 +45,22 @@ const reasons: Record<Reason,string> = { unsupported:'此端未接入对应消�
 /** 仅供已由双方独立确认的有序、可靠通道调用；发现出来的设备不进入这里。 */
 export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: ChatHandlers, disconnect: () => void, digest=webDigest()): NearbyChat {
   let closed = false, txBusy = false, localChoice = false, rxBusy = false, seq = 0, lastId = 0
-  let rx: { id: string; bytes: Uint8Array<ArrayBuffer>; used: number; name: string; digest: string; verifying: boolean; timer: ReturnType<typeof setTimeout> } | undefined
+  const cache=receiveStore(handlers.receiveCache)
+  let rx: { lease?:ResumeLease;delivering:boolean;id: string; bytes: Uint8Array<ArrayBuffer>; used: number; name: string; digest: string; verifying: boolean; timer: ReturnType<typeof setTimeout> } | undefined
   let cancelChoice: ((reason:Reason)=>void) | undefined
   const rooms=new Map<string,(text:string)=>Promise<void>>()
-  let pending: { id: string; resolve: (kind: string)=>void; reject: (e: ChatFault)=>void } | undefined
+  let pending: { id: string; resolve: (kind: string,ack:Record<string,unknown>)=>void; reject: (e: ChatFault)=>void } | undefined
   // 仅限一个对端、一收一发；没有文件系统访问、公开监听或静默重发。
   const frame = (t: string, id: string, extra: Record<string,unknown> = {}) => dc.send(JSON.stringify({ t, id, ...extra }))
-  function dropRx() { if(rx)clearTimeout(rx.timer); rx=undefined; rxBusy=false }
+  function dropRx(pause=false) {
+    if(rx){clearTimeout(rx.timer)
+      if(pause&&!rx.delivering){if(rx.used&&rx.used<rx.bytes.length)rx.lease?.pause(rx.bytes.subarray(0,rx.used));else rx.lease?.discard()}
+    }
+    rx=undefined;rxBusy=false
+  }
   function close() {
     if(closed)return
-    closed=true;rooms.clear();dropRx();cancelChoice?.('unavailable');pending?.reject(new ChatFault('unavailable'));pending=undefined
+    closed=true;rooms.clear();dropRx(true);cancelChoice?.('unavailable');pending?.reject(new ChatFault('unavailable'));pending=undefined
     dc.removeEventListener('message', got);dc.removeEventListener('close', close);dc.removeEventListener('error', close)
     try {disconnect()} finally {try { handlers.onClose?.() } catch { /* 应用回调不阻塞清理 */ }}
   }
@@ -66,9 +75,11 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
       try {
         if(!digest || await hash(digest,current.bytes)!==current.digest || !handlers.onFile)throw new Error('invalid')
         if(closed||rx!==current)return
+        current.delivering=true
         await handlers.onFile(Object.freeze({name:current.name,bytes:current.bytes}))
+        current.lease?.receivedAll()
         if(!closed&&rx===current)frame('done',current.id)
-      } catch {if(!closed&&rx===current)frame('reject',current.id)}
+      } catch {current.lease?.discard();if(!closed&&rx===current)frame('reject',current.id)}
       finally {if(rx===current)dropRx()}
       return
     }
@@ -77,7 +88,7 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
     if(!x||typeof x!=='object'||typeof x.id!=='string'||!(/^[ab][1-9][0-9]{0,8}$/).test(x.id)){close();return}
     if(x.id[0]===role) {
       if(!['done','reject','next','ready'].includes(x.t)||!pending||pending.id!==x.id){close();return}
-      pending.resolve(x.t);return
+      pending.resolve(x.t,x);return
     }
     const order=Number(x.id.slice(1))
     if(!['text','room','file'].includes(x.t)||order!==lastId+1||rxBusy){close();return}
@@ -93,14 +104,21 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
     }
     try {
       if(!safeName(x.name)||!Number.isSafeInteger(x.size)||x.size<1||x.size>limit||typeof x.hash!=='string'||
-        !/^[0-9a-f]{64}$/.test(x.hash)||!digest||!handlers.acceptFile||!handlers.onFile||
-        await handlers.acceptFile(Object.freeze({name:x.name,size:x.size}))!==true) {
+        !/^[0-9a-f]{64}$/.test(x.hash)||!digest||!handlers.acceptFile||!handlers.onFile) {
         if(!closed)frame('reject',x.id);rxBusy=false;return
       }
+      const store=x.resume===1?cache:undefined,key=JSON.stringify([x.name,x.size,x.hash]),review=store?.peek(key)
+      const meta=review?{name:x.name,size:x.size,resumeBytes:review.received?x.size:review.offset,previouslyReceived:review.received}:{name:x.name,size:x.size}
+      if(await handlers.acceptFile(Object.freeze(meta))!==true){if(!closed)frame('reject',x.id);rxBusy=false;return}
       if(closed)return
-      rx={id:x.id,bytes:new Uint8Array(x.size),used:0,name:x.name,digest:x.hash,verifying:false,timer:setTimeout(close,120000)}
-      frame('ready',x.id)
-    } catch {if(!closed)frame('reject',x.id);dropRx()}
+      const lease=review?store!.start(key,review):undefined
+      if(review&&!lease){frame('reject',x.id);rxBusy=false;return}
+      if(lease?.received){lease.receivedAll();frame('ready',x.id,{offset:x.size,received:true});rxBusy=false;return}
+      const bytes=new Uint8Array(x.size),used=lease?.bytes?.length??0
+      if(used&&lease?.bytes)bytes.set(lease.bytes)
+      rx={id:x.id,bytes,used,lease,delivering:false,name:x.name,digest:x.hash,verifying:false,timer:setTimeout(close,120000)}
+      frame('ready',x.id,used?{offset:used}:{})
+    } catch {rx?.lease?.discard();if(!closed)frame('reject',x.id);dropRx()}
   }
   const got=(e: MessageEvent) => {void receive(e.data).catch(close)}
   dc.binaryType='arraybuffer'
@@ -119,12 +137,15 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
       return fail(reason)}
     finally {signal?.removeEventListener('abort',abort);txBusy=false}
   }
-  function exchange(id: string, expected: string, write:()=>void) {
+  function exchange(id: string, expected: string, write:()=>void, inspect?:(ack:Record<string,unknown>)=>void) {
     if(closed)return Promise.reject(new ChatFault('unavailable'))
     return new Promise<void>((resolve,reject)=>{
       const timer=setTimeout(()=>{end(new ChatFault('unavailable'));close()},60000)
       function end(e?:ChatFault){clearTimeout(timer);pending=undefined;if(e)reject(e);else resolve()}
-      pending={id,resolve:kind=>end(kind===expected?undefined:new ChatFault(kind==='reject'?'permission_denied':'execution_failed')),reject:end}
+      pending={id,resolve:(kind,ack)=>{
+        if(kind!==expected){end(new ChatFault(kind==='reject'?'permission_denied':'execution_failed'));return}
+        try{inspect?.(ack);end()}catch{end(new ChatFault('execution_failed'))}
+      },reject:end}
       try{write()}catch{end(new ChatFault('unavailable'))}
     })
   }
@@ -156,8 +177,19 @@ export function messageSession(dc: RTCDataChannel, role: 'a'|'b', handlers: Chat
       finally{clearTimeout(timer);options.signal?.removeEventListener('abort',stop);cancelChoice=undefined;localChoice=false}
       return send('sendFile',options.signal,async(id)=>{
         const checksum=await hash(digest,bytes)
-        await exchange(id,'ready',()=>frame('file',id,{name,size,hash:checksum}))
-        for(let i=0;i<size;i+=chunk){
+        const resumable=options.resume!==false
+        let offset=0,already=false
+        await exchange(id,'ready',()=>frame('file',id,{name,size,hash:checksum,...(resumable?{resume:1}:{})}),ack=>{
+          const start=ack.offset===undefined?0:ack.offset,done=ack.received===true
+          if((ack.received!==undefined&&typeof ack.received!=='boolean')||typeof start!=='number'||!Number.isSafeInteger(start)||start<0||start>size||(!resumable&&(done||start!==0))||
+            (done?start!==size:(start===size||start%chunk!==0)))throw new ChatFault('execution_failed')
+          offset=start;already=done
+        })
+        if(offset){
+          try{options.onResume?.(Object.freeze({offset,total:size,alreadyReceived:already}));options.onProgress?.(offset,size)}catch{/* UI 不能引发重发 */}
+        }
+        if(already)return
+        for(let i=offset;i<size;i+=chunk){
           const end=Math.min(i+chunk,size)
           await exchange(id,end===size?'done':'next',()=>dc.send(bytes.slice(i,end).buffer))
           try{options.onProgress?.(end,size)}catch{/* 展示回调不能导致重发 */}

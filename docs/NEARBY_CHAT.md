@@ -59,9 +59,32 @@ onLeavePage(() => reader.close())
 ### 收发的实际含义
 
 - 文字最多 4096 字符，收到对端应用的处理确认才报成功，非“已读”。没有接收处理器、用户拒收、断开、等待超时分别返回失败；失败不静默重发。
-- 每端同时最多一发一收。文件一次一个、1 字节至 2 MiB，16 KiB 一片，仅收到上一片回执才继续；双方明确同意并用宿主标准 SHA-256（浏览器 Web Crypto，原生 Expo Crypto） 检查内容后，接收方处理成功才确认完成。大文件、保存到设备、自动重连/断点续传不属于本版本。
+- 每端同时最多一发一收。文件一次一个、1 字节至 2 MiB，16 KiB 一片，仅收到上一片回执才继续；双方明确同意并用宿主标准 SHA-256（浏览器 Web Crypto，原生 Expo Crypto） 检查内容后，接收方处理成功才确认完成。没有默认自动重连和持久保存；同一运行进程可选下述受限续传。
 - 仅接受本服务的数据通道、局域网 host 候选。网络禁用设备直连或宿主拿不到可用候选时返回不可用，而不是尝试外部服务器。关闭/超时不保证对方已回滚已显示的文字或已收下的文件。
 - 没有默认的可信物理身份或持久设备列表。核对码用于双方通过独立可信渠道核对本次会话；显示名字、IP、二维码在不可信渠道转发都不能证明对方是谁。
+
+### 断线后补发剩余字节
+
+默认不保存断点。业务可为**一个经用户确认的联系人**持有单独缓存，在和同一个人重新核对配对码后复用。不要按发现名称、IP 猜测身份，也不要多人共用同一缓存：
+
+```ts
+const receiveCache = nearby.createReceiveCache() // 每个联系人一个；不写磁盘
+// 第一次和重连后的 nearby.chat 都传同一个缓存，仍分别核对新会话，并展示每次接收确认。
+const handlers = {
+  receiveCache,
+  acceptFile: meta => askToReceive(meta.name, meta.size, meta.resumeBytes ?? 0, meta.previouslyReceived ?? false),
+  onFile: ({ name, bytes }) => saveOrDisplayChosenFile(name, bytes),
+}
+await peer.sendFile(file, {
+  confirm: askThisSend,
+  onResume: ({ offset, alreadyReceived }) => showResume(offset, alreadyReceived),
+})
+receiveCache.clear() // 联系人切换/用户清除时调用，抹掉此前暂存的片段及回执
+```
+
+缓存五分钟自动失效，最多暂存最近一个文件（上限 2 MiB），只复用**同名、同大小且 SHA-256 相同**的文件。原接收端确认过的完整 16 KiB 片段可以跳过，最终仍须对整份文件校验。完整接收回执只在应用处理成功后保留；短时间内手动重发并再次确认时可以不重复收件。`resume:false` 可强制完整重发。进程退出、超期、换联系人或手动清空后从头传；不是后台下载、断电恢复或持久的既读凭证。
+
+回环实测：`cd qa/connect && node resume-session.mjs`。真实 WebRTC 传输 131,089 字节，在 32,768 处断开两个端点并重新配对，后一次线上只发 98,321 字节，得到一致文件；再次交互确认未增加线上字节，没有重复调用收件处理器。
 
 ### 三至八人的局域网群聊
 
