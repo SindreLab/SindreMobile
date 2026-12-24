@@ -5,7 +5,7 @@ import {createLocalReceiver} from 'sindremobile/connect'
 const sender='AB'.repeat(32),self='CD'.repeat(32),wrong='EF'.repeat(32),base='/api/localsend/v2/'
 const hash=x=>createHash('sha256').update(x).digest('hex')
 const item=(id,bytes,sum=true)=>({id,fileName:id+'.bin',size:bytes.length,fileType:'application/octet-stream',sha256:sum?hash(bytes).toUpperCase():null})
-const prepared=(items)=>({info:{protocol:'https',version:'2.2',alias:'对方自报姓名',fingerprint:wrong},files:Object.fromEntries(items.map(i=>[i.id,i]))})
+const prepared=(items)=>({info:{protocol:'https',version:'2.2',alias:'对方自报姓名',fingerprint:sender},files:Object.fromEntries(items.map(i=>[i.id,i]))})
 const request=(path,body,peerCertificate=sender)=>({method:'POST',path:base+path,peerCertificate,body})
 const url=(pre,id)=>'upload?'+new URLSearchParams({sessionId:pre.sessionId,fileId:id,token:pre.files[id]})
 function receiver(extra={}){
@@ -41,6 +41,9 @@ test('标准状态：不选择是204，否决是403；摘要不符422不落盘�
  try{
    for(const name of ['../other','CON','other/child','file.']){const bad=structuredClone(raw);bad.files.selected.fileName=name;assert.equal((await p.ep.handle(request('prepare-upload',bad))).status,400)}
    const insecure=structuredClone(raw);insecure.info.protocol='http';assert.equal((await p.ep.handle(request('prepare-upload',insecure))).status,400)
+   const mismatch=structuredClone(raw);mismatch.info.fingerprint=wrong
+   assert.equal((await p.ep.handle(request('register',mismatch.info))).status,403)
+   assert.equal((await p.ep.handle(request('prepare-upload',mismatch))).status,403)
    assert.equal(p.offers.length,0)
    const result=await p.ep.handle(request('prepare-upload',raw));assert.equal((await p.ep.handle(request('prepare-upload',raw))).status,409)
    assert.equal((await p.ep.handle(request(url(result.json,'selected'),Uint8Array.of(1,2,4)))).status,422)
@@ -63,4 +66,34 @@ test('离线/取消/超时与回调失败不能冒充完成：迟到审批不签
  const held=setTimeout(()=>{},300)
  const expired=receiver({ttlMs:6,confirm:()=>new Promise(()=>{})})
  try{assert.equal((await expired.ep.handle(request('prepare-upload',body))).status,409)}finally{expired.ep.close();clearTimeout(held)}
+})
+
+test('流式接收只在逐文件批准后打开；核对总数和真实增量摘要再发布，未提交的数据撤销',async()=>{
+ const piece=new Uint8Array(65536).fill(23),rounds=49,total=piece.length*rounds;
+ const expected=createHash('sha256');for(let i=0;i<rounds;i++)expected.update(piece)
+ const entry={id:'big',fileName:'drawing.bin',size:total,fileType:'application/octet-stream',sha256:expected.digest('hex')}
+ const manifest=()=>prepared([entry]),state={writes:0,opened:0,committed:0,discarded:0}
+ const config={open(){state.opened++;const d=createHash('sha256');return {
+  write(part){d.update(part);state.writes++;assert.ok(part.byteLength<=65536)},sha256(){return d.digest('hex')},
+  commit(){state.committed++},discard(){state.discarded++}}}}
+ const p=receiver({stream:config})
+ async function* parts(count,change=false){for(let i=0;i<count;i++)yield change&&i===2?new Uint8Array(piece.length):piece}
+ try{
+  const pre=(await p.ep.handle(request('prepare-upload',manifest()))).json,addr=request(url(pre,'big'))
+  assert.equal(state.opened,0);assert.equal((await p.ep.handle({...addr,body:new Uint8Array(1)})).status,413)
+  assert.equal((await p.ep.uploadStream({...addr,peerCertificate:wrong},parts(rounds))).status,403)
+  assert.equal(state.opened,0);assert.equal((await p.ep.uploadStream(addr,parts(rounds))).status,200)
+  assert.deepEqual(state,{writes:rounds,opened:1,committed:1,discarded:0});assert.equal(p.received.length,0)
+  for(const [count,changed] of [[rounds,true],[rounds-1,false],[rounds+1,false]]){
+   const id=(await p.ep.handle(request('prepare-upload',manifest()))).json
+   assert.equal((await p.ep.uploadStream(request(url(id,'big')),parts(count,changed))).status,422)
+  }
+  assert.equal(state.committed,1);assert.equal(state.discarded,3)
+  let read=0;const controller=new AbortController()
+  async function* interrupted(){yield piece;read++;controller.abort();yield piece}
+  const again=(await p.ep.handle(request('prepare-upload',manifest()))).json
+  assert.equal((await p.ep.uploadStream({...request(url(again,'big')),signal:controller.signal},interrupted())).status,409)
+  assert.equal(read,1);assert.equal(state.discarded,4);assert.equal(state.committed,1)
+ }finally{p.ep.close()}
+ const buffered=receiver();try{assert.equal((await buffered.ep.handle(request('prepare-upload',manifest()))).status,400)}finally{buffered.ep.close()}
 })

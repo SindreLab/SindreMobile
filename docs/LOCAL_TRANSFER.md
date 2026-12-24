@@ -1,6 +1,6 @@
 # 局域网文件互传：LocalSend HTTPS 收发与实测边界
 
-这是 [设备互联规划](CONNECT.md) 中的 LocalSend v2.2 HTTP 文件上传子集。库已提供可复用的接收状态机，发送器目前只有受控测试适配器；均不能据此宣布官方客户端或实体手机验收完成。没有改变既有的[发现与配对契约](LAN_PAIRING.md)。当前没有设备扫描、自动接收、外网监听、云中转、跨网互传或本地文件访问。
+这是 [设备互联规划](CONNECT.md) 中的 LocalSend v2.2 HTTP 文件上传子集。库提供通用接收器，另有隔离的 Node HTTPS 宿主，支持受认证的文件流式收发；普通移动/H5 入口不加载 Node 库；均不能据此宣布官方客户端或实体手机验收完成。没有改变既有的[发现与配对契约](LAN_PAIRING.md)。没有通过扫描建立信任、自动接收或静默云中转。可选宿主只打开业务明确选中的源或应用私有临时文件，不枚举用户目录。
 
 ## 最简调用
 
@@ -39,7 +39,28 @@ if (result.ok) onLeaveScreen(() => result.value.close())
 
 接收器自身**不监听网络**。将它交给应用已有、已验证对端证书的双向 TLS 宿主：用套接字实际客户端证书的 SHA-256 指纹填入 `peerCertificate`；绝不能从 HTTP 头或请求 JSON 读取。用户界面显示的是已核对的本地联系人名，而不是网络自报名。只处理 `/api/localsend/v2/{info,register,prepare-upload,upload,cancel}`。上传前先用 `prepareUploadBody({ method, path, peerCertificate })` 检查对应文件许可和长度，再读规定字节；元信息宿主应限长（示例 16 KiB）。`handle({ method, path, peerCertificate, body, signal })` 返回应写回的 HTTP 状态和 JSON。接收确认未完成时零文件字节；过期和取消撤销许可。标准 SHA-256 若提供就校验，否则明确标记 `tls_and_size`，不谎称校验过文件摘要。
 
-允许同批选择部分文件、并发上传各自获准的项，每项最多 2 MiB，总计最多 16 MiB。拒收返回 403，全部不需要返回 204；错误摘要返回 422，不能得到成功回执。监听接口、TLS 身份、权限和保存位置属于宿主；默认模板并未启动一个 LocalSend 常驻接收服务。
+允许同批选择部分文件、并发上传各自获准的项。内存入口每项最多 2 MiB，总计 16 MiB；显式配置 stream 后走单独的流式入口，见下节。拒收返回 403，全部不需要返回 204；错误摘要返回 422，不能得到成功回执。监听接口、TLS 身份、权限和保存位置属于宿主；默认模板并未启动一个 LocalSend 常驻接收服务。
+
+## 可选的真实 HTTPS 宿主与大文件
+具备 Node.js 22.18+ HTTPS 和私有文件缓存的宿主可使用专用入口；原生 Hermes、浏览器、微信不能导入此入口。不需要常驻中继，不绑定所有网卡，证书须由应用为每个设备**独立签发/保存并在可信渠道核对**，勿将测试证书、私钥或固定密码放进 App 包内。
+
+```js
+import { createLocalReceiver } from 'sindremobile/connect'
+import { startLocalHttpsReceiver, sendLocalHttpsFile } from 'sindremobile/connect/https-host'
+const stopped = new AbortController()
+const server = await startLocalHttpsReceiver({ createReceiver: createLocalReceiver,
+  identity: myDevice, peer: chosenDevice, address: selectedLocalIP, cacheDirectory: privateCache,
+  confirmListen: showServiceVisibility, confirm: chooseIncomingFiles, onStored: showReceivedFile, signal: stopped.signal })
+// 对端从用户选择的文件生成 { name, size, sha256?, open: signal => AsyncIterable<Uint8Array> }
+await sendLocalHttpsFile({ identity: myDevice, peer: { ...chosenDevice, address: selectedPeerIP, port: remotePort },
+  file: selectedFile, confirm: showRecipientAndFile, signal: stopped.signal })
+// 页面退出或退到后台：
+stopped.abort()
+```
+
+本机及对方的 `cert` 为 PEM 公共证书；只有自己的 `identity.key` 是私钥，切勿传给联系人。默认监听仅回环；开放私网前要选择本机接口并由用户确认，窗口到期自动停止。保留完整的 TLS 验证及精确的对端证书匹配，不接受自报身份或跳转。发送方打开文件流前必须通过两端确认，服务返回 204 时不打开源、零上传。接收暂存只在文件许可后创建、使用随机文件名和私有权限；逐块按背压写入，截断/过量/取消/错误摘要不发布并删除暂存。提供 SHA-256 时必须匹配；未提供时明确标注 `tls_and_size`。实际业务选择长期存储的位置和生命周期。默认每件 512 MiB、每批 1 GiB，均可显式配置；本次实测尺寸不是宣称实机达到该上限。
+
+**SindreLink 是可选的现有网络，不是局域网中断时的自动备线路。** 发送 / 监听可显式提供 `sindreLink:{peer, getManagedRoute}`；此业务适配器须从已有受管隧道获知 `{up,peer,localAddress,peerAddress}`，SDK 只选择匹配的本机虚拟接口和目标 IP，文件仍走以上设备证书校验。不能仅凭号码、IP 前缀、管理页返回 200 判断已联网。未配置或无匹配接口直接返回不可用，不提交邀请码、不向外连接。实际 [SindreLink 受管客户端](https://github.com/SindreLab/SindreLink/blob/73077c4dc2992f72e55ee8a379c4abc0397a091a/internal/mesh/client_other.go) 尚没有可在 Android/iOS 使用的入网宿主；未实现手机开机组网，不承诺跨两张实际网络已验。
 
 ## 验收与边界
 
@@ -50,9 +71,10 @@ if (result.ok) onLeaveScreen(() => result.value.close())
 | 同机回环 A→B、B→A | 131,089 与 65,553 字节；两个独立监听、双方明确同意、双向证书认证，逐字节和 SHA-256 一致。 |
 | 拒绝、取消、校验不符 | 发送拒绝零请求、接收拒绝只准备零上传；接收方以 204 明确无需传输，成功返回零字节且不创建会话；待确认时取消不会因迟到同意而发送；上传后取消回环夹具不提交；校验失败不提交且不重试。 |
 | SDK 新接收器与独立标准 HTTPS 客户端 | 仅回环、双向验证证书；用户 3 选 2，131089 与 65553 字节并发上传，逐字节一致，拒选项不上传；摘要与仅传输完整性区分，重复请求不二次交付。非官方手机应用。 |
+| 流式 HTTPS 宿主 | 真实 Node 双向 TLS、两种发送端：独立标准 HTTPS 客户端及 SDK 发送器。每次 13,104,273 B 逐块落到私有文件后与源 SHA-256 相同；错误摘要不发布且删除暂存，拒收或未入网不读源。仅回环。 |
 | H5 / 微信小程序 | 同一生成项目导入模块并编译；H5 浏览器默认明确降级，不发上传请求。微信设备运行未测。 |
 | Android / iOS | 没有验证真机或设备端传输；没有原生默认驱动。 |
-| 正式 LocalSend 应用 / 路由器 | 未接触。仅验自有夹具与规范第 4 节的直传子集，不声称完整互操作、断点续传、批传、聊天、发现、防火墙穿越或广域传输。 |
+| 正式 LocalSend 应用 / 路由器 | 未接触。仅验自有夹具与规范第 4 节的直传子集，不声称官方客户端互通、LocalSend 断点续传、聊天、发现、防火墙穿越或广域实测。 |
 
 本模块不自动添加互传按钮或进行隐式网络接入。后续真机验收只在已获授权的隔离 Wi‑Fi 用合成文件进行，记录浏览器/微信宿主限制、Android 无 GMS、iOS 本地网络权限和实机双向同意；文件选择可复用项目已有统一文件能力，不在这里另写选择器。
 

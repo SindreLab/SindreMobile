@@ -37,6 +37,7 @@
       "default": "./src/system/permission/index.ts"
     },
     "./connect": "./src/connect/index.ts",
+    "./connect/https-host": {"node":"./src/connect/https-host.mjs"},
     "./media": {
       "react-native": "./src/media/index.native.ts",
       "default": "./src/media/index.ts"
