@@ -37,4 +37,8 @@ Node 22.18+、Bun 1.3.14。生成器只创建新目录，不覆盖已有项目�
 
 ### 连接自己的账户中心（可选）
 
-在会员页选择「连接账户中心」，只在手动登录后读取账户数据；退出将立即清空页面。未配置账户服务时原商品预览和草稿照常可用。部署自己的 HTTPS 服务，或按 orders 模板的步骤使用随工程生成的 `demo/service.mjs` 合成工作区；生产用途请使用自己的认证、账单、计量和会话服务。示例不进行收费，不制造“真实会员”或积分。服务地址可在生成工程 `examples/field-notes/pages/index/workspace/endpoint.ts` 中显式指定。参见 [SDK 调用](https://github.com/SindreLab/SindreMobile/blob/feat/order-desk-template-20261223/docs/MEMBERSHIP.md)。
+在会员页选择「连接账户中心」，只在手动登录后读取账户数据；退出将立即清空页面。未配置账户服务时原商品预览和草稿照常可用。部署自己的 HTTPS 服务，或按 orders 模板的步骤使用随工程生成的 `demo/service.mjs` 合成工作区；生产用途请使用自己的认证、账单、计量和会话服务。示例不收费；受控活动产生的联调积分不能兑换现金。服务地址可在生成工程 `examples/field-notes/pages/index/workspace/endpoint.ts` 中显式指定。参见 [SDK 调用](https://github.com/SindreLab/SindreMobile/blob/feat/order-desk-template-20261223/docs/MEMBERSHIP.md)。
+
+### 试用会员活动（自愿开启）
+
+配置合成工作区时，在**本机服务端**设置环境变量 `SINDRE_DEMO_BENEFITS=1` 再按原命令启动 `demo/service.mjs`。打开会员页 → 连接账户中心 → 登录 → **查看会员活动**。你可以取消或确认签到、领券、登记另一合成账号的邀请码；进入其他会话再返回可从列表明确选择退出哪个设备。服务端限制每个合成账户最多 3 个活跃会话。每笔动作在本次确认前都不会写入；回执不明可点击核对，不自动重试。未开启时，其他账户功能和离线模板仍可用。原生外部商店、真实账号和真钱交易不属于这个本机示例。

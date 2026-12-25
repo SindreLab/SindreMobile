@@ -41,7 +41,7 @@ export function createAlipayPresenter(options: {
       }
       return t.signedOrder
       })
-      active(signal)
+      if(signal?.aborted)throw new CheckoutNotPresented('账号已变更或用户已取消；未打开支付宝。')
       await host!.alipay(signed)
     },
   }
@@ -64,7 +64,8 @@ function hmsHost(value: unknown): Hms | null {
   return object && typeof object.obtainProductInfo === 'function' && typeof object.createPurchaseIntent === 'function' ? object : null
 }
 function huaweiProof(raw: unknown, signature: unknown, alg: unknown, product: string, binding: string) {
-  if (!data(raw,128*1024) || !data(signature,16*1024) || (alg != null && !data(alg,100))) throw Error('缺少原始商店回执。')
+  // 签名覆盖收到的原字符串；允许合法 JSON 中的缩进/换行，绝不重编码用于验票。
+  if (typeof raw!=='string' || !raw.length || raw.length>128*1024 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(raw) || !data(signature,16*1024) || (alg != null && !data(alg,100))) throw Error('缺少原始商店回执。')
   let rec: unknown; try { rec = JSON.parse(raw) } catch { throw Error('商店回执不可读。') }
   // 这里仅筛掉错订单，真正的验签、验 SKU/价格/账户及幂等发货全部由商户服务端完成。
   if(!row(rec) || rec.productId!==product || rec.developerPayload!==binding || !id(rec.orderId) || !data(rec.purchaseToken,8192)) return null
@@ -110,7 +111,7 @@ export function createHuaweiPaymentPresenter(options:{
         throw new CheckoutNotPresented('华为商店价格或商品与确认报价不同。')
       return t
       })
-      active(signal)
+      if(signal?.aborted)throw new CheckoutNotPresented('账号已变更或用户已取消；未打开华为收银台。')
       const r=await h!.createPurchaseIntent({priceType:t.priceType,productId:t.productId,developerPayload:t.binding}); active(signal)
       if(!row(r) || r.returnCode!==0) throw Error('华为收银台未确认。')
       const proof=huaweiProof(r.inAppPurchaseData,r.inAppDataSignature,r.signatureAlgorithm,t.productId,t.binding)

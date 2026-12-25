@@ -259,3 +259,6 @@ export { createMemberCenter } from './center.ts'
 export type { MemberOverview, Plan, Allowance, BillingRow, DeviceSession } from './center.ts'
 export { createSubscription } from './subscription.ts'
 export type { SubscriptionView, SubscriptionAction, SubscriptionIntent, SubscriptionService } from './subscription.ts'
+
+export {createMemberBenefits} from './benefits.ts'
+export type {BenefitsService,BenefitView,Coupon,MemberActionService,MemberIntent,MemberReceipt} from './benefits.ts'

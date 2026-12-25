@@ -72,7 +72,7 @@ export function createTemplate(target, mode='shop') {
     // 生成的是应用工程：用实际业务合同替换只适用于 50 行空白 starter 的示例测试。
     if(orderMode||fieldMode||mode==='assistant'||mode==='map'){
       mkdirSync(join(app,'demo'))
-      for(const file of ['service.mjs','assistant.mjs','service.test.mjs']) cpSync(join(deskSource,file),join(app,'demo',file))
+      for(const file of ['service.mjs','member-benefits.mjs','assistant.mjs','service.test.mjs']) cpSync(join(deskSource,file),join(app,'demo',file))
       if(mode==='map'){
         cpSync(join(root,'tests/map-data.test.mjs'),join(app,'tests/map-data.test.mjs'));cpSync(join(root,'tests/map-template.test.mjs'),join(app,'tests/map-template.test.mjs'))
         writeFileSync(join(app,'tests/core.test.mjs'),"import './map-data.test.mjs'\nimport './map-template.test.mjs'\nimport '../demo/service.test.mjs'\n")
@@ -84,7 +84,7 @@ export function createTemplate(target, mode='shop') {
       cpSync(suite,join(app,'tests/core.test.mjs'))
     } else {
       mkdirSync(join(app,'demo'))
-      for(const n of ['service.mjs','assistant.mjs','service.test.mjs'])cpSync(join(deskSource,n),join(app,'demo',n))
+      for(const n of ['service.mjs','member-benefits.mjs','assistant.mjs','service.test.mjs'])cpSync(join(deskSource,n),join(app,'demo',n))
       cpSync(join(root,'tests/member-center.test.mjs'),join(app,'tests/member-center.test.mjs'))
       const suite = readFileSync(join(template,'contracts.mjs'),'utf8')
       writeFileSync(join(app,'tests/core.test.mjs'),suite + "\nimport * as model from '../examples/field-notes/pages/index/model.ts'\ncontracts(model)\nimport './member-center.test.mjs'\n")

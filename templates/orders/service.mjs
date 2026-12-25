@@ -29,11 +29,12 @@ function live(map,key,now){
 }
 
 /** accountCodes 的键是开发者生成的随机访问码，值为 atelier 或 visitor。无第三方账号、支付或订单写入。 */
-export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,generate,mapData,membershipUntil=now()+30*86400000}){
+export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,generate,mapData,demoBenefits=false,membershipUntil=now()+30*86400000}){
   if(!accountCodes?.size||[...accountCodes].some(([code,role])=>typeof code!=='string'||code.length<20||code.length>128||!['atelier','visitor'].includes(role)))throw Error('请提供随机合成访问码。')
   const assets=dist?await realpath(dist):null,sessions=new Map(),grants=new Map(),files=new Map()
   // 账号有独立主体；同等级只获得相同示例目录，绝不共用工作区、附件或草稿。
   const principals=new Map([...accountCodes].map(([code,role])=>[code,{id:token(),workspace:token(),role}]))
+  const rewards=demoBenefits === true ? (await import('./member-benefits.mjs')).createRewardsSandbox({owners:principals.values(),sessions,grants,now}) : null
   const accountRecord=(owner,id)=>owner.id+':'+id
   const records=new Map(), options={inspection:['正常','需复核','暂停使用'],booking:['上午 09:00','上午 11:00','下午 14:00','下午 16:00']}
   const membership=owner=>{
@@ -58,6 +59,7 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,g
         if(req.headers['content-type']?.split(';')[0]!=='application/json')throw status(415)
         let parsed;try{parsed=JSON.parse((await readBody(req,2048)).toString())}catch(e){throw e.status?e:status(400)}
         const owner=principals.get(parsed?.code);if(!owner)throw status(401)
+        if(rewards && !rewards.allowLogin(owner))throw status(409)
         if(sessions.size>=100)throw status(429)
         const id=token();sessions.set(id,{owner,publicId:token().slice(0,20),created:now(),until:now()+15*60000});audit.sessions++;return send(200,{token:id})
       }
@@ -111,11 +113,25 @@ export async function openDesk({key,cert,dist,accountCodes,port=0,now=Date.now,g
           return send(200,{answer})
         }catch(e){throw e.status?e:status(502)}finally{generating.delete(auth.owner);clearTimeout(timer);res.off('close',close)}
       }
+      if(path.startsWith('/api/member-benefits')){
+        if(!rewards)throw status(404)
+        if(path==='/api/member-benefits'&&method==='GET')return send(200,rewards.status(auth.owner))
+        if(path==='/api/member-benefits/prepare'&&method==='POST'){
+          if(req.headers['content-type']?.split(';')[0]!=='application/json')throw status(415)
+          let op;try{op=JSON.parse((await readBody(req,1024)).toString())}catch(e){throw e.status?e:status(400)}
+          if(!live(sessions,session,now))throw status(401)
+          return send(200,rewards.make(auth.owner,op,session))
+        }
+        const cmd=/^\/api\/member-benefits\/([A-Za-z0-9-]{36})$/.exec(path)
+        if(cmd&&method==='POST'){rewards.apply(auth.owner,cmd[1],session);return send(204)}
+        if(cmd&&method==='GET')return send(200,rewards.receipt(auth.owner,cmd[1]))
+        throw status(404)
+      }
       if(path==='/api/membership'&&method==='GET'){audit.memberships++;return send(200,membership(auth.owner))}
       // 仅查询自己的计量和可显示会话 ID；公开 ID 与 bearer/上游密钥无关。示例没有商户、账单或积分提供方。
       if(path==='/api/member-center' && method==='GET'){
         const owned=orderSeeds.filter(o=>o.role===auth.owner.role)
-        return send(200,{serverTime:new Date(now()).toISOString(),plans:null,points:null,orders:null,
+        return send(200,{serverTime:new Date(now()).toISOString(),plans:null,points:rewards?rewards.status(auth.owner).points:null,orders:null,
           usage:[{id:'order.models',title:'已交付模型',used:owned.filter(o=>files.has(accountRecord(auth.owner,o.id))).length,limit:owned.length,unit:'份'}],
           sessions:[...sessions.entries()].filter(([,v])=>v.owner===auth.owner).map(([t,v])=>({
             id:v.publicId,title:t===session?'当前访问':'其他访问',current:t===session,
@@ -163,6 +179,6 @@ if(process.argv[1]&&fileURLToPath(import.meta.url)===resolve(process.argv[1])){
   const code=(await readFile(codePath,'utf8')).trim()
   const generate=process.env.SINDRE_LOCAL_MODEL?localGenerator(process.env.SINDRE_LOCAL_MODEL):undefined
   const mapData=process.env.SINDRE_AMAP_KEY?(await import('sindremobile/map/server')).createAmapDataServer({key:process.env.SINDRE_AMAP_KEY}):undefined
-  const s=await openDesk({dist,generate,mapData,cert:await readFile(certPath),key:await readFile(keyPath),accountCodes:new Map([[code,'atelier']])})
+  const s=await openDesk({dist,generate,mapData,demoBenefits:process.env.SINDRE_DEMO_BENEFITS==='1',cert:await readFile(certPath),key:await readFile(keyPath),accountCodes:new Map([[code,'atelier']])})
   console.log('本机联调服务：'+s.origin+'；访问码在你指定的文件中。仅合成数据。')
 }

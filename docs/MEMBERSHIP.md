@@ -83,3 +83,20 @@ await pay.checkout({planId, channel: selectedChannel, confirm: showFullPriceAndR
 * **华为 IAP（可选 Android HMS）**：业务选择 [HMS 官方 React Native 插件](https://github.com/HMS-Core/hms-react-native-plugin/tree/master/react-native-hms-iap)，把它的 IAP 模块传入 `host`；未加载时不显示此渠道，不影响其他端。核对已选 SKU、绑定、价格及续订属性后打开系统收银台，向服务端原样提交签名数据。只有收到匹配的已履约回执才消耗可消耗商品；`huawei.recoverOrder(reference)` 分页核对本单购买记录，不重新购买。
 * **取消、断线、切账号**：技术可用性由宿主检测，可卖哪些商品由商户及商店决定。确认后发现商品或金额变化会在弹收银台前报错；已交给厂商但结果未知时只核对原单。不要将“已提交”显示成“已付款”。退出或换用户后调用 `pay.invalidate()` 并丢弃本账户的恢复任务。
 * **验收边界**：接口测试只用本机服务与模拟厂商回执；未使用商户证书、苹果/华为/微信账号，未完成厂商沙箱或真机购买、续费、退款的端到端验收。本库不签发支付订单、实现收据验证后端或自动部署商户服务。
+
+### 会员活动、设备限制与删除账号
+
+```ts
+import { createMemberBenefits } from 'sindremobile/membership'
+const activity = createMemberBenefits(currentUser.id, api.myRewards)
+const view = await activity.getStatus()
+const receipt = await activity.checkIn(i => showConfirm(i.title, i.explanation))
+// receipt.state === 'applied' 才能提示成功；余额重读 getStatus()，不在客户端 +1。
+activity.close() // 退出登录或切换用户
+```
+
+`getStatus()` 一次取得当前账号的积分、签到、券、邀请码及活跃设备数量与上限。未开通的单项为 `null`；可选的动作有 `claimCoupon(券ID,confirm)`、`acceptInvitation(对方邀请码,confirm)` 和 `revokeDeviceSession(公开会话ID,confirm)`。不读取通讯录、不群发邀请、不把访问令牌当设备号。**真正的设备上限由登录服务在签发会话前执行**；客户端只展示和请求撤销。结果不明保留 `getPending()?.ticket`，用 `getReceipt(ticket)` 查证，不自动重复。跨进程恢复从自己的已鉴权服务列出待办；公开编号不构成授权。
+
+服务实现 `status/prepare/apply/receipt`：准备时不写；在后台把账号、动作、目标、有效期和一次性 ticket 绑定，提交与发奖幂等，核对回执再读最新视图。仓库内 `templates/orders/member-benefits.mjs` 是可选择的**合成 HTTPS 回环沙箱**，验证一次签到、体验券、邀请码与设备会话上限，进程退出即清空；不是商业积分系统。真实业务的邀请奖励、防刷、跨账户访问控制、积分台账/过期、服务持久化必须在后台执行。
+
+`createAccount` 的可选 `deletion(token)` 返回同样的准备／幂等执行／查询服务。调用 `account.deleteAccount(intent=>showConfirm(intent.title,intent.explanation))`，取消不写，待审核或掉线不显示已删除，只有本人后端返回 `applied` 才清除客户端会话。原单可 `getDeletionReceipt(ticket)`，服务端应按自身合规要求重新验证身份、处理已撤销会话的后续通知；本库不在手机上冒充删除云端数据。

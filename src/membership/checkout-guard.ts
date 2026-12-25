@@ -16,6 +16,8 @@ export function matchOffer(q:Readonly<Offer>|undefined,t:{reference:string;planI
     t.reference!==q.reference||t.planId!==q.planId||t.currency!==q.currency||renew!==q.autoRenew||
     !/^(?:0|[1-9]\d{0,15})(?:\.\d{1,6})?$/.test(price))throw new CheckoutNotPresented('商品与用户确认的报价不同。')
   const [whole,frac='']=price.split('.')
-  if(/[^0]/.test(frac.slice(digits)) || BigInt(whole)*10n**BigInt(digits)+BigInt(frac.slice(0,digits).padEnd(digits,'0')||'0')!==BigInt(q.amountMinor))
+  // 比较最小单位十进制文本，不要求旧版 JS 宿主支持 BigInt。
+  const units=(whole+frac.slice(0,digits).padEnd(digits,'0')).replace(/^0+(?=\d)/,'')
+  if(/[^0]/.test(frac.slice(digits)) || units!==String(q.amountMinor))
     throw new CheckoutNotPresented('渠道金额与用户确认的报价不同。')
 }

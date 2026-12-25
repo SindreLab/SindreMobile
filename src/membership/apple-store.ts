@@ -1,5 +1,5 @@
 import type { Offer,PaymentPresenter } from './index.ts'
-import { beforePresentation,matchOffer } from './checkout-guard.ts'
+import { beforePresentation,matchOffer,CheckoutNotPresented } from './checkout-guard.ts'
 
 type ProductKind = 'consumable' | 'non-consumable' | 'auto-renewable' | 'non-renewable'
 export interface AppleTicket {
@@ -70,7 +70,7 @@ export function createApplePaymentPresenter(options:AppleStoreOptions) {
       return {t,handle}
       })
       let r:unknown
-      try { check(signal); r=await h!.purchase(handle,t.accountToken) }
+      try { if(signal?.aborted)throw new CheckoutNotPresented('账号已变更或用户已取消；未打开 App Store。'); r=await h!.purchase(handle,t.accountToken) }
       finally { try { await h!.discard(handle) } catch { /* 原生句柄亦有过期时间。 */ } }
       check(signal)
       if(obj(r)&&(r.state==='pending'||r.state==='cancelled'))return
