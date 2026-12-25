@@ -76,9 +76,37 @@ if(getGraphicsCapabilities().stlEdit!=='unsupported') {
 ```
 
 - 图像输入为 `{width,height,data}`（RGBA，不预乘 alpha）。编辑顺序为裁剪、翻转、90° 整角度旋转，可选灰度。图层从下至上合成，支持负偏移、透明度、隐藏；默认单次输出上限 16,777,216 像素，可通过 `maxPixels` 调整。纯数值能力不负责平台相册授权/解码。
-- 数值网格输入为一维 `positions` 和 `indices`（每 3 个一组），仅支持已列出的仿射变换和按面编号删除；镜像时修正三角面绕序。未实现雕刻、布尔等完整 CAD 功能。Android、iOS、微信和 H5 的同一条 `await editSTL(bytes, options)` 可以直接编辑**二进制 STL**。无需 WebGL、SVG、网络、文件系统或可选图形库；传入宿主已读取的 ArrayBuffer。输出是新副本，保留文件头和留下三角面的两字节属性，不写原文件。按变换后的顶点重新计算法向，默认 64 MiB 上限，可显式传 `maxBytes`。H5 的文本 STL 仍按需使用 Three.js 官方 STLLoader/STLExporter；原生/微信遇到文本格式明确返回 `unsupported_format`，损坏或预算超限单独报错。可编辑字节不代表能渲染或已在实体设备验过。
+- 数值网格输入为一维 `positions` 和 `indices`（每 3 个一组），支持局部拖拽笔刷、仿射变换和按面编号删除；镜像时修正三角面绕序。闭合实体布尔另通过下方可选工厂提供。Android、iOS、微信和 H5 的同一条 `await editSTL(bytes, options)` 可以直接编辑**二进制 STL**。无需 WebGL、SVG、网络、文件系统或可选图形库；传入宿主已读取的 ArrayBuffer。输出是新副本，保留文件头和留下三角面的两字节属性，不写原文件。按变换后的顶点重新计算法向，默认 64 MiB 上限，可显式传 `maxBytes`。H5 的文本 STL 仍按需使用 Three.js 官方 STLLoader/STLExporter；原生/微信遇到文本格式明确返回 `unsupported_format`，损坏或预算超限单独报错。可编辑字节不代表能渲染或已在实体设备验过。
 - `getGraphicsCapabilities()` 只给能力入口状态，**不创建场景，不证明当前设备已经加载**。例如 H5 有 WebGL2 时 `modelPreview` 仍为 `conditional`。支持二进制编辑的平台将 `stlEdit` 标作 `conditional`（取决于格式和预算）；微信/原生三维预览仍由渲染适配决定；图片远程权限、格式及设备可用性仍要处理。
 - 模型量的是两个最前方可见表面点之间的**直线**，不是沿曲面距离，不是屏幕像素，也不是临床精度认证。默认不启用。在 H5 或微信小程序用 `<ThreeViewer src={file} measure modelUnit="mm" onMeasure={save}/>`。STL 本身没有单位；未知时不要指定 mm，默认显示“模型单位”。回调给原 STL 坐标 `{from:[x,y,z],to:[x,y,z],distance}`。点击空白不会造出测量点；测距和旋转互不抢手势。
+
+### 局部雕刻与实体布尔
+
+只移动现有顶点时，使用球形拖拽笔刷；不需要渲染器、实体内核或网络。中心顶点获得完整位移，半径边缘平滑衰减到零。中心和半径使用**输入模型坐标和单位**。如果同次传入 `matrix`，先笔刷后仿射；位置相同的 STL 角点位移相同，不会因文件拆点而开缝。该笔刷不细分三角形、不重网格化，也不修复自相交。
+
+```ts
+import { editBinarySTL, editTriangleMesh } from 'sindremobile/graphics/mesh'
+const brush = { center: [0, 0, 3], radius: 2, offset: [0, 0, -0.3] } as const
+const shaped = await editBinarySTL(selectedSTL, { brush })  // 新 ArrayBuffer，原文件不变
+const edited = editTriangleMesh({ positions, indices }, { brush })
+```
+
+需要在闭合实体之间求并、交、差时，在**业务宿主**按需安装 `manifold-3d@4.0.0`。只使用笔刷或查看器不安装它。底层使用 [Manifold](https://github.com/elalish/manifold) 的双精度网格接口；引擎初始化一次，同一个函数可反复调用。运算同步执行，较大模型请在宿主可用的 Worker/工作线程中执行，不要阻塞界面。普通 RN Hermes 或微信没有可用的对应 WASM/原生适配时，不启用布尔功能；这不影响笔刷与基础编辑。
+
+```ts
+import { createMeshBoolean } from 'sindremobile/graphics/mesh'
+import loadManifold from 'manifold-3d' // 仅在需要实体编辑的宿主/工作线程加载
+const boolean = createMeshBoolean(await loadManifold())
+const cut = boolean('subtract', selectedSTL, cutterSTL, { maxFaces: 50_000 })
+if (cut !== null) await saveSTL(cut) // saveSTL 由业务宿主提供
+```
+
+- `union` 合并，`intersect` 取公共体积，`subtract` 用右实体切左实体。输入可混用 `{positions, indices}` 或二进制 STL；返回类型随左操作数。没有剩余体积返回 `null`，不会生成伪造的空 STL。
+- 需要闭合、朝外的有效实体。诊断区分开口、方向、面数超额或格式错误；不暗中封口或用容差合并几乎重合的点。输入数组和文件均不修改。布尔结果拓扑已变，输出 STL 使用空描述、置零面属性并重算法向；写回 float32 后再次核对闭合性。需要尽量保留精度时，将数值网格作为左操作数。
+- 默认两输入面数之和和结果面数分别不超过 `50_000`，可调；不保证峰值内存或吞吐。Web 打包时须让引擎能找到随包分发的 `manifold.wasm`，也可通过初始化器的 `locateFile` 指向自托管文件，不要求使用公共 CDN。
+- 开发验证使用包的实际导出、正式 WASM 和预览页同一份 768 面偏心通孔样件。在三个不同截面求交和差，逐条边检查写出的 STL 是否闭合，并检查分割前后体积守恒。另以 Chromium 158 打开只使用这两个公开接口的最小宿主页，实际选择二进制 STL、点击雕刻及切割、保存并重读下载文件。桌面验证不代表 Android、iPhone 或微信真机通过。
+
+复测：在 `qa/` 运行 `bun install --frozen-lockfile`。已安装 Chromium 时，执行 `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/path/to/chromium SINDRE_CAD_BROWSER=1 node --test mesh-cad.mjs`。全部使用仓库合成件；不上传模型。
 
 ### 微信三维：不需要额外渲染依赖
 

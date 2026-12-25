@@ -14,6 +14,20 @@ export function binaryFacetCount(bytes: ArrayBuffer): number | null {
   return 84 + count*50 === bytes.byteLength ? count : null
 }
 
+/** 写入一个新建/编辑后的三角面，重新计算最终 float32 法向。 */
+export function writeBinaryFacet(target: DataView, to: number, triangle: Float32Array, attribute: number) {
+  // 用最终写入的 float32 顶点重算法向，非均匀缩放和镜像也正确。退化面保留，法向置零。
+  const ux=triangle[3]-triangle[0], uy=triangle[4]-triangle[1], uz=triangle[5]-triangle[2]
+  const vx=triangle[6]-triangle[0], vy=triangle[7]-triangle[1], vz=triangle[8]-triangle[2]
+  const x=uy*vz-uz*vy, y=uz*vx-ux*vz, z=ux*vy-uy*vx
+  const length = Math.hypot(x,y,z)
+  target.setFloat32(to,length ? x/length : 0,true)
+  target.setFloat32(to+4,length ? y/length : 0,true)
+  target.setFloat32(to+8,length ? z/length : 0,true)
+  for (let j=0; j<9; j++) target.setFloat32(to+12+j*4,triangle[j],true)
+  target.setUint16(to+48,attribute,true)
+}
+
 /** 内存中的已知长度二进制 STL -> 新副本。保留 80 字节描述和保留面的两字节属性。 */
 export function copyBinaryFacets(bytes: ArrayBuffer, count: number, options: STLEdit): ArrayBuffer {
   const {gone, mirrored, transform} = prepareMeshEdit(count, options)
@@ -29,16 +43,7 @@ export function copyBinaryFacets(bytes: ArrayBuffer, count: number, options: STL
       const pos = from + 12 + k*12, dst = (mirrored && k !== 0 ? 3-k : k)*3
       transform(source.getFloat32(pos,true),source.getFloat32(pos+4,true),source.getFloat32(pos+8,true),triangle,dst)
     }
-    // 用最终写入的 float32 顶点重算法向，非均匀缩放和镜像也正确。退化面保留，法向置零。
-    const ux=triangle[3]-triangle[0], uy=triangle[4]-triangle[1], uz=triangle[5]-triangle[2]
-    const vx=triangle[6]-triangle[0], vy=triangle[7]-triangle[1], vz=triangle[8]-triangle[2]
-    const x=uy*vz-uz*vy, y=uz*vx-ux*vz, z=ux*vy-uy*vx
-    const length = Math.hypot(x,y,z)
-    target.setFloat32(to,length ? x/length : 0,true)
-    target.setFloat32(to+4,length ? y/length : 0,true)
-    target.setFloat32(to+8,length ? z/length : 0,true)
-    for (let j=0; j<9; j++) target.setFloat32(to+12+j*4,triangle[j],true)
-    target.setUint16(to+48,source.getUint16(from+48,true),true)
+    writeBinaryFacet(target,to,triangle,source.getUint16(from+48,true))
     to+=50
   }
   return out

@@ -5,11 +5,14 @@
     "": {
       "name": "sindremobile-browser-qa",
       "devDependencies": {
+        "manifold-3d": "4.0.0",
         "playwright-core": "1.66.1",
       },
     },
   },
   "packages": {
+    "manifold-3d": ["manifold-3d@4.0.0", "", {}, "sha512-6N7Deai6HFLLBGp/wUiXgnj3FqWyRi0+H3iLKXM2IjnDjzQmSZnr2UgpR0iKNskxdWAj3R0Uh1sstOKi5rwv0w=="],
+
     "playwright-core": ["playwright-core@1.66.1", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg=="],
   }
 }

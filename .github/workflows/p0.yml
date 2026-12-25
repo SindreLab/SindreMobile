@@ -35,6 +35,7 @@ jobs:
           if [ -z "$PLAYWRIGHT_CHROMIUM_EXECUTABLE" ]; then
             node node_modules/playwright-core/cli.js install --only-shell chromium
           fi
+          SINDRE_CAD_BROWSER=1 node --test mesh-cad.mjs
           bun run browser
           if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1 || \
              ! git diff --quiet HEAD^1 HEAD -- ':(top)src/network' ':(top)src/platform' ':(top)src/index.ts' \

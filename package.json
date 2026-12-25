@@ -58,6 +58,7 @@
       "react-native": "./src/storage/index.native.ts",
       "default": "./src/storage/index.ts"
     },
+    "./graphics/mesh": "./src/graphics/mesh.ts",
     "./graphics": {
       "react-native": "./src/graphics/index.native.tsx",
       "default": "./src/graphics/index.ts"
