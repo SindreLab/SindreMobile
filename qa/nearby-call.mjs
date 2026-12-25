@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -97,11 +98,26 @@ try{
   }
   async function start(p){await p.bringToFront();await p.click('#start');await p.waitForFunction(()=>captureResult!==undefined);return p.evaluate(()=>captureResult)}
   async function received(p,kinds){
-    await p.waitForFunction(async kinds=>{
-      const stats=[...(await pc.getStats()).values()].filter(r=>r.type==='inbound-rtp')
-      return kinds.every(k=>stats.some(r=>r.kind===k&&r.packetsReceived>0&&(k!=='video'||r.framesDecoded>0)))
-    },kinds,{timeout:10000})
-    return p.evaluate(async()=>[...(await pc.getStats()).values()].filter(r=>r.type==='inbound-rtp').map(r=>({kind:r.kind,packets:r.packetsReceived,frames:r.framesDecoded??0})))
+    // 在 Node 侧等待每一份真实异步 getStats 报告。断言与日志复用同一份快照，
+    // 不把 Promise 的 truthy 值或随后另一次尚无数据的报告误当作媒体证据。
+    const deadline=Date.now()+15000
+    const complete=rows=>kinds.every(k=>rows.some(r=>r.kind===k&&r.packets>0&&(k!=='video'||r.frames>0)))
+    let snapshot
+    do{
+      snapshot=await p.evaluate(async()=>{
+        const stats=await pc.getStats()
+        return {connection:pc.connectionState,ice:pc.iceConnectionState,
+          senders:pc.getSenders().map(s=>({kind:s.track?.kind??null,state:s.track?.readyState??null})),
+          tracks:pc.getReceivers().map(r=>({kind:r.track.kind,state:r.track.readyState,muted:r.track.muted})),
+          inbound:[...stats.values()].filter(r=>r.type==='inbound-rtp').map(r=>({kind:r.kind,packets:r.packetsReceived??0,frames:r.framesDecoded??0})),
+          outbound:[...stats.values()].filter(r=>r.type==='outbound-rtp').map(r=>({kind:r.kind,packets:r.packetsSent??0,frames:r.framesEncoded??0}))}
+      })
+      if(complete(snapshot.inbound))break
+      await sleep(150)
+    }while(Date.now()<deadline)
+    for(const kind of kinds)assert.ok(snapshot.inbound.some(r=>r.kind===kind&&r.packets>0&&(kind!=='video'||r.frames>0)),
+      '缺少真实入站 '+kind+' RTP/解码证据：'+JSON.stringify(snapshot))
+    return snapshot.inbound
   }
   async function stopped(p){await p.waitForFunction(()=>session.state==='closed');assert.equal(await p.evaluate(()=>captured.every(t=>t.readyState==='ended')),true)}
   const declined=await pair('video',false);assert.equal(declined[1],'permission_denied');assert.notEqual(declined[0],'paired')
@@ -112,9 +128,12 @@ try{
     assert.equal(await start(a),'ok');assert.equal(await start(b),'ok')
     const kinds=mode==='video'?['audio','video']:[mode==='audio'?'audio':'video']
     const inbound=await received(b,kinds)
-    if(mode!=='screen')await received(a,kinds)
-    else {assert.deepEqual(await count(b),before[1]);assert.equal((await count(a)).display,before[0].display+1);assert.equal((await count(a)).user,before[0].user)}
-    console.log(mode+'：双方配对前零采集；接收端实际 RTP / 解码统计 '+JSON.stringify(inbound))
+    const reverse=mode!=='screen'?await received(a,kinds):null
+    if(mode==='screen'){
+      assert.deepEqual(await count(b),before[1]);assert.equal((await count(a)).display,before[0].display+1);assert.equal((await count(a)).user,before[0].user)
+      assert.ok(await b.evaluate(()=>pc.getSenders().every(s=>s.track===null)))
+    }
+    console.log(mode+'：双方配对前零采集；实际 RTP / 解码统计 '+JSON.stringify({guest:inbound,caller:reverse}))
     await b.click('#stop');await Promise.all(pages.map(stopped))
   }
   // 用户在操作系统授权框尚未返回时结束，迟到的轨道必须释放；不得重新激活通话。
