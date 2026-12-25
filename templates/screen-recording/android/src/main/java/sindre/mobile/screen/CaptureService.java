@@ -33,11 +33,16 @@ public final class CaptureService extends Service {
   private final Runnable tick = new Runnable() {
     @Override public void run() {
       if (!running || session == null) return;
-      if (!notificationAvailable(CaptureService.this)) { end(false, CaptureSession.DENIED); return; }
-      NotificationManager nm = getSystemService(NotificationManager.class);
       boolean visible = false;
-      if (nm != null) for (android.service.notification.StatusBarNotification item : nm.getActiveNotifications()) {
-        if (item.getId() == NOTICE) { visible = true; break; }
+      try {
+        if (!notificationAvailable(CaptureService.this)) { end(false, CaptureSession.DENIED); return; }
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm != null) for (android.service.notification.StatusBarNotification item : nm.getActiveNotifications()) {
+          if (item.getId() == NOTICE) { visible = true; break; }
+        }
+      } catch (RuntimeException noVisibility) {
+        // 无法核实用户仍有可见的停止入口时，不继续后台采集。
+        end(false, CaptureSession.UNAVAILABLE); return;
       }
       if (visible) sawNotice = true;
       // 发布通知是异步的；已公开的停止入口一旦被用户移除，就结束并丢弃片段。

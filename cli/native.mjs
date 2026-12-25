@@ -106,6 +106,10 @@ export function prepareNativeProject(root, host, env, { install = true } = {}) {
     cpSync(join(root,'templates','screen-recording'),join(host,'modules','sindre-screen-recording'),
       {recursive:true,force:false,errorOnExist:true,filter:isStarterSource})
   }
+  if (env.SINDRE_NATIVE_PERIPHERALS === '1') {
+    cpSync(join(root, 'native', 'peripherals'), join(host, 'modules', 'sindremobile-peripherals'),
+      { recursive: true, force: false, errorOnExist: true, filter: isStarterSource })
+  }
   const speechSelected=stageSpeech(root,host,env)
   const languageSelected=stageMediaPipeLanguage(root, host, env.SINDRE_MEDIAPIPE_LANGUAGE_MODELS)
   stageMediaPipe(root, host, env.SINDRE_MEDIAPIPE_MODEL, env.SINDRE_MEDIAPIPE_MODELS,languageSelected)

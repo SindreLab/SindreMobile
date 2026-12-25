@@ -4,6 +4,8 @@ import { AppState, NativeModules, PermissionsAndroid, Platform } from 'react-nat
 import Zeroconf from 'react-native-zeroconf'
 import { setNativeActionHosts } from 'sindremobile/system/actions'
 import { configureNativeNearby, configureNativeChat, configureNativeHttps } from 'sindremobile/connect'
+import { setNativePeripheralHost } from 'sindremobile/hardware/peripherals'
+import { setExpoSensorHost } from 'sindremobile/hardware/sensor'
 import { setScreenRecordingHost } from 'sindremobile/hardware/controls'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { CameraHost } from 'sindremobile/hardware/camera/expo'
@@ -20,6 +22,15 @@ if (Platform.OS === 'android' || Platform.OS === 'ios') configureNativeNearby({
     if (s === 'background') stop()
   }); return () => listener.remove() },
 })
+
+// 只登记模块；首次启动不点亮手电筒、不访问外设，也不开始传感器采样。
+if (Platform.OS === 'android' || Platform.OS === 'ios') {
+  const device = require('expo-modules-core').requireOptionalNativeModule('SindreMobilePeripherals')
+  if (device) {
+    setNativePeripheralHost(device)
+    setExpoSensorHost({ Proximity: device })
+  }
+}
 
 // 显式选装才有原生模块。此处只读取能力，不弹窗、不录音、不采集屏幕。
 if (Platform.OS === 'android') {

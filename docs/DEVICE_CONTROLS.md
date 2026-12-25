@@ -44,7 +44,11 @@ if (battery.ok) showPercent(Math.round(battery.value.level * 100))
 
 不能把浏览器 API 是否存在、应用已构建、合成驱动结果或系统已接受请求，当成真机物理功能通过。亮度/亮屏接管期间不要同时用其它业务代码写同一系统状态。
 
-## 原生项目只绑定用到的驱动
+## 一键构建可选外设
+
+生成项目后，Android 用 `SINDRE_NATIVE_PERIPHERALS=1 bun run build android`，iOS 用 `SINDRE_NATIVE_PERIPHERALS=1 bun run build ios`；PowerShell 先设 `$env:SINDRE_NATIVE_PERIPHERALS='1'`。构建会自动链接并注册本地 Expo 外设模块。启动不扫描、不亮灯、不采样，不依赖录屏开关；未显式选装的项目不打包此外设模块。选装后普通业务直接调用上表 API。Android 专有的通用 USB Host／红外发射不因此变成 iOS 能力，仍需相应物理设备。
+
+## 自备原生宿主或需要其它 Expo 模块时
 
 1. 在已有 Expo 开发构建里，按所需功能选择安装 `expo-battery`、`expo-haptics`、`expo-brightness`、`expo-keep-awake`、`expo-device`。用 `bunx expo install 包名` 选择匹配宿主 SDK 的版本。不用的项不要导入或安装。
 2. 如需原生接近传感器、手电筒、Android USB 或消费级红外，把仓库的 `native/peripherals` 作为本地 Expo 模块加入你的原生应用依赖。示例：`bun add /path/to/SindreMobile/native/peripherals`。只用 H5/微信不用这一步；Expo Go 不含该自定义模块。

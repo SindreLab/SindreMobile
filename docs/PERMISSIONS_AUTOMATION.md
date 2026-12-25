@@ -24,6 +24,19 @@ if (result.ok) await openScanner()
 
 回调必须由业务展示实际授权说明和「去设置」操作，用户确认才返回 true。设置页实际返回后重新读状态，仍未允许就终止，不循环弹窗。取消只中止未来步骤，正在由操作系统展示的授权弹窗仍由用户关闭，库不代点。微信小程序根据 scope 或系统授权设置入口处理；独立 Android 使用系统权限，iOS 可绑定权限宿主。CLI 默认 Expo CameraHost 已复用 Camera 的相机和麦克风权限函数，检查不会开启摄像头/麦克风。蓝牙和定位按现有 [WIRELESS.md](WIRELESS.md) 配置。H5 未统一实现这些系统授权入口，保留浏览器自身授权与页面提示。
 
+## 系统辅助偏好与设置
+
+```ts
+import { accessibility } from 'sindremobile'
+const prefs = await accessibility.getStatus()
+if (prefs.ok && prefs.value.reduceMotion === true) useReducedMotion()
+
+// 在用户点击“系统无障碍设置”后调用；真实离开并返回应用后才返回最新偏好。
+const updated = await accessibility.openSettings()
+```
+
+Android / iOS 可读取系统公开的屏幕阅读器和减少动效偏好，两项中未报告的一项为 `null`，不是关闭。H5 只在浏览器支持时返回减少动效；微信不猜测系统偏好。打开**系统无障碍页**仅限能处理该 Intent 的前台 Android；iOS / H5 / 微信返回 `unsupported`。可传 `{signal, timeoutMs}` 取消等待或设置上限，不会自动重开设置页。这里不读取服务名称、没有系统辅助服务、不代替用户开启任何权限。依据：[RN AccessibilityInfo](https://reactnative.dev/docs/accessibilityinfo)、[Android 公开设置 Intent](https://developer.android.com/reference/android/provider/Settings#ACTION_ACCESSIBILITY_SETTINGS)。
+
 ## 应用内辅助操作
 
 `automation` 适于本应用自己的业务控件和明确注册的操作，不搜索任意系统页面，不注入屏幕点击。支持控件 ID 或已测量范围中唯一控件的坐标。业务无需写第二套操作算法，直接注册已有点击、滑动、导航、普通输入处理函数：
