@@ -2,7 +2,8 @@ import { NativeIssue } from '../../platform/wechat.ts'
 
 /** 系统往返所需的最小宿主能力；不会让公共的无原生依赖类型检查要求安装 RN。 */
 export type SettingsAppState = {
-  currentState: string | null
+  // RN 0.88 在原生状态尚未初始化时还可能返回 undefined；未知仍不视为前台。
+  currentState: string | null | undefined
   addEventListener(type: 'change', listener: (next: string) => void): { remove(): void }
 }
 

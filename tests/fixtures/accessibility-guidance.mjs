@@ -21,8 +21,10 @@ else {
   AccessibilityInfo.isScreenReaderEnabled=async()=>{throw Error('physical unavailable')}
   assert.deepEqual(await accessibility.getStatus(),{ok:true,value:{screenReader:null,reduceMotion:true}})
   AccessibilityInfo.isScreenReaderEnabled=screen
-  move('background')
-  assert.equal((await accessibility.openSettings()).reason,'unavailable')
+  for (const state of ['background','inactive',null,undefined]) {
+    move(state)
+    assert.equal((await accessibility.openSettings()).reason,'unavailable')
+  }
   move('active')
   assert.deepEqual(calls,[])
   assert.equal((await accessibility.openSettings({timeoutMs:0})).reason,'execution_failed')
