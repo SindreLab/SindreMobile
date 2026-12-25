@@ -47,6 +47,6 @@ export function buildAssetStore(platform:string,supported:()=>boolean,digest:(a:
   }
   async function remove(id:string){const a=registered.get(id);if(!a)return false
     registered.delete(id);return supported()?serial(()=>storage.remove(a)):false}
-  return {register,download,remove,getAll:()=>[...registered.values()].map(({id,version,sha256,size,license})=>({id,version,sha256,size,license})),
+  return {isSupported:supported,register,download,remove,getAll:()=>[...registered.values()].map(({id,version,sha256,size,license})=>({id,version,sha256,size,license})),
     clearCache:async()=>{epoch++;return supported()?serial(clearDisk):false}}
 }

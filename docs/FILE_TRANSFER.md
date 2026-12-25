@@ -61,3 +61,5 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE=/path/to/chromium node qa/file-transfer.mjs
 `native-file-local.mjs` 从原生子入口跑本机 HTTPS + 真实临时磁盘，使用合成系统选择器和 65,553 字节夹具，覆盖取消、超时、重定向、截断响应及零上传/零写请求。它不打开真实系统对话框。另一个写入用例覆盖 65,553 字节上传、同键重试、冲突、取消、超大文件和跨会话伪引用，均不使用用户文件。
 
 最后一项通过正式 CLI 创建隔离示例，从用户的 `sindremobile` 入口编译 H5/微信。Chromium 对只监听回环地址的临时 HTTPS 服务上传和下载无隐私的固定二进制，校对实际字节、字段、文件名和进度，并检查非 2xx、取消和超时。使用本机 OpenSSL 创建临时测试证书；不安装证书，不访问业务服务器。
+
+需在重新打开应用后继续，请使用 [`download.resumable(url, {resumeKey})`](SYNC_RESUME_STREAM.md)。它从已确认块续传，与一次性 `http.download` 和 tus 上传分别处理。

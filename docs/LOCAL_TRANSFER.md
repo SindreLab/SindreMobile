@@ -128,3 +128,5 @@ if (picked.ok) {
 - Android 用系统授权的 `content://` 引用或选取器专用缓存文件，通过系统 HTTPS 逐块上传；iOS 优先使用安全作用域或系统选取副本，确认后做有界的私有文件快照再由 URLSession 上传（需要约一份文件大小的临时空间）。退后台、取消、超时和网络改变会停止，不入后台队列，不跨网，不自动重试。大文件断点续传不是 LocalSend v2.2 这个接口的承诺。
 - H5/微信不冒充原生直传；可走配对后的 WebRTC 小文件或用户主动系统分享。拒收、无需传输和真正送达有三个不同结果，取消后不保证对方尚未收到。身份固定是关键；不允许关掉 TLS 验证来代替配对。
 - 定向命令分别是 `SINDRE_NANOHTTPD_SOURCE=/…/NanoHTTPD.java node qa/android-local-receive.mjs` 和在装有 Xcode 的 macOS 上 `node qa/android-local-receive.mjs apple`，测试只使用两端临时身份、合成数据和同机回环。真实官方客户端及物理手机仍待集中验证。
+
+手机“已连接”不得根据前缀推断。上游 [Linux 受管驱动](https://github.com/SindreLab/SindreLink/blob/73077c4dc2992f72e55ee8a379c4abc0397a091a/internal/mesh/client_linux.go) 依赖桌面系统服务和外部可执行文件，[其他平台回退](https://github.com/SindreLab/SindreLink/blob/73077c4dc2992f72e55ee8a379c4abc0397a091a/internal/mesh/client_other.go) 不建立连接。本库没有调用 Android VpnService 或 iOS Network Extension 自动入网；上述 Node 宿主的已有隧道选择、附近设备通话，都不是移动 VPN。

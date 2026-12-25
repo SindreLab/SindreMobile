@@ -7,7 +7,8 @@ import { randomBytes } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { openDesk } from '../orders/service.mjs'
-const [project, output] = process.argv.slice(2)
+const [project, output, option] = process.argv.slice(2)
+const rewards = option === '--benefits'
 if (!output) throw Error('node templates/shop/member-browser.mjs <生成的 member 渲染目录> <截图目录>')
 const { chromium } = createRequire(new URL('../../qa/package.json', import.meta.url))(
   'playwright-core',
@@ -42,6 +43,7 @@ try {
   )
   s = await openDesk({
     dist: resolve(project, 'dist/h5'),
+    demoBenefits: rewards,
     key: readFileSync(key),
     cert: readFileSync(cert),
     accountCodes: new Map([[code, 'atelier']]),
@@ -81,21 +83,33 @@ try {
   await p.getByLabel('工作室访问码').fill(code)
   assert.deepEqual(calls,[])
   await click('登录并查看账户')
-  await see('已交付模型');await see('当前访问');await see('积分未接入');await see('付费方案未接入');await see('账单未接入')
+  await see('已交付模型');await see('当前访问');await see(rewards?'积分余额：0':'积分未接入');await see('付费方案未接入');await see('账单未接入')
   assert.deepEqual(calls,['POST /api/session','GET /api/member-center'])
   await p.getByText('已交付模型',{exact:true}).scrollIntoViewIfNeeded()
   await p.screenshot({path:join(output,'08-live-member-center-390.png'),animations:'disabled'})
+  if(rewards){
+    await click('查看会员活动');await see('会员活动');await click('今日签到');await see('确认此操作')
+    await click('不执行');await see('已取消，未提交。')
+    assert.equal(calls.filter(x=>x.startsWith('POST /api/member-benefits/')&&!x.endsWith('/prepare')).length,0)
+    await click('今日签到');await click('确认此操作');await see('今日已签到');await see('积分余额：1')
+    await click('领取：联调体验券（无现金价值）');await click('确认此操作');await see('已领取')
+    await click('刷新活动');await see('积分余额：1')
+    await p.getByText('会员活动',{exact:true}).first().scrollIntoViewIfNeeded()
+    await p.screenshot({path:join(output,'09-member-benefits-390.png'),animations:'disabled'})
+  }
   await click('刷新账户资料');await see('已交付模型')
   const closed=p.waitForResponse(r=>new URL(r.url()).pathname==='/api/session'&&r.request().method()==='DELETE'&&r.status()===204)
   await click('退出账户中心');await see('已清除本页账户信息。');await closed
   assert.equal(await p.getByText('当前访问',{exact:true}).count(),0)
-  assert.deepEqual(calls,['POST /api/session','GET /api/member-center','GET /api/member-center','DELETE /api/session'])
+  if(!rewards)assert.deepEqual(calls,['POST /api/session','GET /api/member-center','GET /api/member-center','DELETE /api/session'])
+  else assert.equal(calls.filter(x=>x.startsWith('POST /api/member-benefits/')&&!x.endsWith('/prepare')).length,2)
   assert.deepEqual(external,[]);assert.deepEqual(exceptions,[])
   const result = {
     browser: b.version(),
     viewport: '390×844',
     requestsBeforeExplicitLogin: 0,
-    authenticatedReads: 2,
+    authenticatedReads: calls.filter(x=>x.startsWith('GET /api/member')).length,
+    rewardsSandbox: rewards,
     localAccountService: true,
     merchantPayments: 0,
     externalCalls: 0,

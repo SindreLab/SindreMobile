@@ -1,4 +1,6 @@
 import { native, NativeIssue, wechat } from '../../platform/wechat.ts'
+import type { Accessibility } from './accessibility.ts'
+export type { AccessibilityPreferences } from './accessibility.ts'
 import { capabilityFailure } from '../../platform/capability.ts'
 import { localPath, makeActions, type ActionHost, type NativeActionHosts } from './core.ts'
 export type { SharedFile, NativeActionHosts } from './core.ts'
@@ -59,4 +61,23 @@ export const { phone, clipboard, share } = makeActions(current)
 /** 非原生端使用平台 API；不绑定 Expo 依赖。 */
 export function setNativeActionHosts(_hosts: NativeActionHosts = {}) {
   return capabilityFailure<void>('system.actions.bind', wechat().platform, 'unsupported', '只有原生宿主需要绑定 Expo 模块。')
+}
+
+/** 网页只读公开的减少动效媒体查询；微信和无页面环境不假定系统偏好。 */
+export const accessibility: Accessibility = {
+  async getStatus() {
+    const platform = wechat().platform
+    if (platform !== 'WEAPP' && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+        const normal = window.matchMedia('(prefers-reduced-motion: no-preference)')
+        if (reduced.matches || normal.matches)
+          return { ok: true, value: {screenReader: null, reduceMotion: reduced.matches} }
+      } catch {}
+    }
+    return capabilityFailure('accessibility.getStatus', platform, 'unsupported', '此平台无法读取系统辅助偏好。')
+  },
+  async openSettings() {
+    return capabilityFailure('accessibility.openSettings', wechat().platform, 'unsupported', '此平台不支持打开系统无障碍设置。')
+  },
 }

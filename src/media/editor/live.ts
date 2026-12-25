@@ -97,24 +97,26 @@ export function openWebCamera(preview:HTMLVideoElement,options:Options&{audio?:b
   })
 }
 type Callbacks={success?:(r:object)=>void;fail?:(r:object)=>void}
-type WxLive={onCameraFrame(cb:(f:{width:number;height:number;data:ArrayBuffer})=>void):{start(options:Callbacks):void;stop(options?:Callbacks):void};
+type WxLive={onCameraFrame?(cb:(f:{width:number;height:number;data:ArrayBuffer})=>void):{start(options:Callbacks):void;stop(options?:Callbacks):void};
   startRecord?(options:Callbacks&{timeoutCallback:(r:{tempVideoPath:string})=>void}):void;
   stopRecord?(options:{success:(r:{tempVideoPath:string})=>void;fail:()=>void}):void}
-type ExpoLive={resumePreview():Promise<void>;pausePreview():Promise<void>;recordAsync(o:{maxDuration:number;maxFileSize:number}):Promise<{uri:string}|undefined>;stopRecording():void}
+type ExpoLive={resumePreview():Promise<void>;pausePreview():Promise<void>;recordAsync?(o:{maxDuration:number;maxFileSize:number}):Promise<{uri:string}|undefined>;stopRecording?():void}
 /** 已获微信相机权限且 camera 设置了 frame-size；关闭会通知宿主卸载组件，释放摄像头。 */
 export function openWeChatCamera(context:WxLive,unmount:()=>void,options:Options={}){
   return open('weapp',options,async(emit)=>{
-    if(!context?.onCameraFrame||typeof unmount!=='function')throw new MediaError('unsupported','小程序相机上下文不可用')
-    let listener:ReturnType<WxLive['onCameraFrame']>|undefined,disposed=false
+    if(!context||typeof unmount!=='function')throw new MediaError('unsupported','小程序相机上下文不可用')
+    if(options.onFrame&&typeof context.onCameraFrame!=='function')throw new MediaError('unsupported','当前微信宿主不支持相机帧')
+    let listener:ReturnType<NonNullable<WxLive['onCameraFrame']>>|undefined,disposed=false
     const close=()=>{if(disposed)return;disposed=true;try{listener?.stop()}finally{unmount()}}
-    try{if(options.onFrame){listener=context.onCameraFrame(f=>emit(()=>{
+    try{if(options.onFrame){
+      listener=context.onCameraFrame!(f=>emit(()=>{
       if(!Number.isSafeInteger(f.width)||!Number.isSafeInteger(f.height)||f.width<1||f.height<1||f.width*f.height>16777216||f.data.byteLength!==f.width*f.height*4)throw new Error('frame')
       return {width:f.width,height:f.height,rgba:new Uint8Array(f.data.slice(0)),timeMs:Date.now()}}))
       await new Promise<void>((resolve,reject)=>{const onAbort=()=>reject(new MediaError('cancelled','已取消'));if(options.signal?.aborted)return onAbort()
         options.signal?.addEventListener('abort',onAbort,{once:true})
         const done=()=>options.signal?.removeEventListener('abort',onAbort)
         try{listener!.start({success:()=>{done();resolve()},fail:e=>{done();reject(e)}})}catch(e){done();reject(e)}})}
-      return {platform:'weapp',close,...(context.startRecord && context.stopRecord && {begin:(seconds:number,done:Outcome)=>{
+      return {platform:'weapp',close,...(typeof context.startRecord==='function' && typeof context.stopRecord==='function' && {begin:(seconds:number,done:Outcome)=>{
         let started=false,requested=false,ending=false,dropped=false,finished=false
         let timer:ReturnType<typeof setTimeout>|undefined
         const complete=(out?:{tempVideoPath:string})=>{if(finished)return;finished=true;if(timer)clearTimeout(timer)
@@ -130,17 +132,26 @@ export function openWeChatCamera(context:WxLive,unmount:()=>void,options:Options
 /** Expo CameraView 的 onCameraReady 之后绑定；有原生预览与录制，没有伪造的 JS 逐帧能力。 */
 export function openExpoCamera(view:ExpoLive,unmount:()=>void,options:Options&{releaseFile?:(uri:string)=>void|Promise<void>}={}){
   return open('native',options,async()=>{
-    if(!view?.resumePreview||typeof unmount!=='function'||options.onFrame)throw new MediaError('unsupported','当前 Expo 预览不提供通用 JS 逐帧数据')
-    await view.resumePreview()
-    return {platform:'native',close:()=>{try{void view.pausePreview().catch(()=>{})}finally{unmount()}},
-      begin:(seconds,done)=>{let dropped=false;const stop=()=>{try{view.stopRecording()}catch{/* 已结束 */}}
-        void view.recordAsync({maxDuration:seconds,maxFileSize:128*1024*1024}).then(r=>{
+    if(typeof unmount!=='function'||typeof view?.resumePreview!=='function'||typeof view.pausePreview!=='function')
+      throw new MediaError('unsupported','当前宿主没有可绑定的 Expo 预览')
+    if(options.onFrame)throw new MediaError('unsupported','当前 Expo 预览不提供通用 JS 逐帧数据')
+    let disposed=false
+    // 宿主授权并挂好后才传入。在启动期间离页要立即卸载；拒绝或迟到事件不能留下相机。
+    const close=()=>{if(disposed)return;disposed=true;options.signal?.removeEventListener('abort',close)
+      try{void Promise.resolve(view.pausePreview()).catch(()=>{})}finally{unmount()}}
+    try{
+      options.signal?.addEventListener('abort',close,{once:true})
+      await view.resumePreview();check(options.signal)
+    }catch(error){close();throw error}
+    return {platform:'native',close,
+      ...(typeof view.recordAsync==='function' && typeof view.stopRecording==='function' && {begin:(seconds:number,done:Outcome)=>{let dropped=false;const stop=()=>{try{view.stopRecording!()}catch{/* 已结束 */}}
+        void view.recordAsync!({maxDuration:seconds,maxFileSize:128*1024*1024}).then(r=>{
           if(!r?.uri)done(new MediaError('cancelled','录制已取消'));else {
             const uri=r.uri,clip=outputFile(uri,()=>options.releaseFile?.(uri))
             if(dropped){void clip.release().catch(()=>{});done(new MediaError('cancelled','录制已取消'))}else done(clip)
           }
         },e=>done(e instanceof Error?e:new Error('capture')))
         return {stop,cancel(){dropped=true;stop()}}
-      }}
+      }})}
   })
 }

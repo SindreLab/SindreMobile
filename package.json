@@ -58,6 +58,7 @@
       "react-native": "./src/storage/index.native.ts",
       "default": "./src/storage/index.ts"
     },
+    "./graphics/mesh": "./src/graphics/mesh.ts",
     "./graphics": {
       "react-native": "./src/graphics/index.native.tsx",
       "default": "./src/graphics/index.ts"
@@ -72,6 +73,10 @@
     "./system/actions": {
       "react-native": "./src/system/actions/index.native.ts",
       "default": "./src/system/actions/index.ts"
+    },
+    "./hardware/camera/scan-host": {
+      "weapp": "./src/hardware/camera/scan-host.weapp.tsx",
+      "default": "./src/hardware/camera/scan-host.tsx"
     },
     "./hardware/camera/expo": {
       "react-native": "./src/hardware/camera/expo.native.tsx",
@@ -95,6 +100,7 @@
       "react-native": "./src/ai/vision/trackers.native.tsx",
       "default": "./src/ai/vision/trackers.tsx"
     },
+    "./ai/models-wechat": "./src/ai/models/wechat-store.ts",
     "./ai/models-web": "./src/ai/models/web-store.ts",
     "./ai/language-audio-native": {
       "react-native": "./src/ai/language-audio-native.native.ts",
@@ -218,6 +224,20 @@
     "./map/fence": {
       "types": "./src/map/fence.ts",
       "default": "./src/map/fence.ts"
+    },
+    "./security/device": {
+      "types": "./src/security/device.ts",
+      "react-native": "./src/security/device.native.ts",
+      "default": "./src/security/device.ts"
+    },
+    "./membership/channels": {
+      "types": "./src/membership/channels.ts",
+      "default": "./src/membership/channels.ts"
+    },
+    "./membership/apple": {
+      "types": "./src/membership/apple.ts",
+      "react-native": "./src/membership/apple.native.ts",
+      "default": "./src/membership/apple.ts"
     }
   },
   "scripts": {
@@ -236,7 +256,8 @@
     "@tarojs/shared": "4.3.3",
     "@tarojs/helper": "4.3.3",
     "@tarojs/react": "4.3.3",
-    "qrcode-generator": "2.0.4"
+    "qrcode-generator": "2.0.4",
+    "@noble/hashes": "2.0.1"
   },
   "devDependencies": {
     "@types/react": "18.3.20",

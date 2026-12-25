@@ -43,7 +43,7 @@ if (vault.ok) {
 }
 ```
 
-会话示例重启后不能恢复；真实长期文件需提供可靠密钥托管，取不到本人密钥就返回失败，不临时造钥、不降级保存明文。iOS/Android 可给 `createFileVault` 注入原厂 Keystore/Keychain 驱动，**此处没有把宿主提供的持久托管当作已实现**。不支持 Web Crypto 的小程序不偷偷安装 JS 加密。应用整体二进制的签名/真机证明不属于这个文件函数。标准参考：[W3C Web Crypto](https://www.w3.org/TR/WebCryptoAPI/)。
+会话示例重启后不能恢复；真实长期文件需提供可靠密钥托管，取不到本人密钥就返回失败，不临时造钥、不降级保存明文。需要持久原生设备密钥时使用下节的 `openDeviceFileVault`，不要把普通 SecureStore 字符串读回 JS 充当不可导出的密钥。不支持 Web Crypto 的小程序不偷偷安装 JS 加密。应用整体二进制的签名/真机证明不属于这个文件函数。标准参考：[W3C Web Crypto](https://www.w3.org/TR/WebCryptoAPI/)。
 
 ## 已提供：应用窗口保护
 
@@ -67,3 +67,29 @@ Android 委托系统窗口保护，iOS 只请求最近任务的专用遮挡；iO
 - `const r=await checkIntegrity(appAssetBytes, expectedSha256)`：从 `sindremobile/security` 导入，使用系统 Web Crypto SHA-256，比对自己应用资源与**已经通过可信渠道获得**的清单；成功读取结果仍需判断 `r.value.matches`。可选注入 Expo Crypto 官方 `digest` 以适配原生。只校验指定字节，不证明 APK 签名、开发者身份或整部手机无风险。
 - 原生业务需官方应用实例证明时才配置 `createDeviceCheck({platform,native,server,...})`；其中 `native` 可为 SDK 58 的 [Expo AppIntegrity](https://docs.expo.dev/versions/v58.0.0/sdk/app-integrity/)。在用户主动操作时 `await device.checkDevice('model.download',()=>requestConsent())`，调用前会说明并确认。Android 需开发者自己的 Cloud Project、已开通 Play Integrity 及合规流程；iOS 需已由本人后台验证注册的 App Attest key ID，模拟器不能冒充真实实例。先取与账号/请求绑定的一次性 challenge，拿到官方证明后送回该应用自己的后端独立核验；客户端不记录 challenge、证明、密钥或指纹，查询结果仅包含范围、服务端核验时间及其策略结论。Android 无 GMS、iOS 未注册或其他平台不得降级为“可信”。
 - 证据边界：资源摘要在本机标准库上跑过，Android/iOS **协议调用及回执取自明确标注的合成宿主**。没有在真实 Google/Apple 账户上发起证明，也不提供通用越狱/Root 探测。具体后台挑战绑定、重放防护、Google 服务端验票、Apple 一次注册和断言核对由应用自己的服务实施；SDK 不销售或签发证明。iOS App Attest 针对应用实例，不是对整台设备安全的背书。
+
+## 设备绑定的小文件托管（原生宿主）
+
+```ts
+import { openDeviceFileVault } from 'sindremobile/security/device'
+const result = await openDeviceFileVault(account.opaqueId)
+if (result.ok) {
+  const vault = result.value
+  const key = await vault.provision('v1') // 幂等；只有这步会创建密钥
+  if (key.ok) {
+    const output = await vault.encryptFile(myBytes, 'v1')
+    if (output.ok) saveAppFile(output.value) // 自己决定是否写盘，不覆盖原件
+  }
+  vault.close() // 释放本账户句柄，不删除密钥
+}
+```
+
+使用新生成的 Expo 宿主即可调用；已有原生项目把 `templates/expo/modules/sindre-device-vault` 作为 Expo 本地模块加入并重建。没有 Expo 的宿主可在平台无关入口显式提供等价驱动。密钥按**应用＋不透明账户作用域＋版本**隔开，文件只在原设备、对应账户密钥存在时可解。作用域是命名空间，不代替用户登录。单次上限 8 MiB；只处理自己的 `sindremobile-device-file/1`，不接受浏览器保险箱或第三方格式。过期、被删除的密钥不会自动重建；显式 `forget('v1',confirm)` 可能导致文件永久不可读。不要在不同进程或扩展里并发管理同一密钥，也不应在日志里写数据。
+
+| 平台 | 系统路径 | 限制 |
+|---|---|---|
+| Android | [AndroidKeyStore](https://developer.android.com/privacy-and-security/keystore) 内生成 AES-256；系统 Cipher AES-GCM、随机 IV，密钥不离开该服务 | 不承诺所有设备有 StrongBox；卸载、清除存储或失去原密钥不恢复。 |
+| iOS | [Secure Enclave 私钥](https://developer.apple.com/documentation/security/protecting-keys-with-the-secure-enclave)＋[Security.framework ECIES](https://developer.apple.com/documentation/security/using-keys-for-encryption)，Keychain 仅本机解锁可用，私钥不导出 | 不支持 Secure Enclave/算法或设备锁定即不可用，不静默生成软件密钥。 |
+| 微信/H5 | 不冒充系统密钥库 | H5 如只需要浏览器本地保护可显式选择 `openLocalFileVault`。 |
+
+源码和合成宿主测试不证明实体设备托管、锁屏及卸载行为；须在合包验收时独立记录。

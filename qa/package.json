@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "scripts": { "browser": "node browser.mjs" },
-  "devDependencies": { "playwright-core": "1.66.1" }
+  "devDependencies": { "manifold-3d": "4.0.0", "playwright-core": "1.66.1" }
 }

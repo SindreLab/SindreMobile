@@ -14,7 +14,9 @@ import type {ModelAsset} from './index.ts'
 type WebVision=ReturnType<typeof createWebVision>
 type NativeVision=ReturnType<typeof bindNativeVisionTasks>
 type WebLanguage=ReturnType<typeof createWebLanguageAudio>
-type AssetStore=ReturnType<typeof buildAssetStore>
+type BuiltAssetStore=ReturnType<typeof buildAssetStore>
+// 已经自行实现离线仓库的宿主无需补写可选的可用性检查。
+type AssetStore=Omit<BuiltAssetStore,'isSupported'>&{isSupported?:BuiltAssetStore['isSupported']}
 /** 在宿主入口绑定已选择的本地 SDK；未选的能力不会引入依赖、申请权限或改变网络策略。 */
 export type MobileAIHost=(
   |{platform:'h5';vision?:WebVision;classifier?:ReturnType<typeof createMediaPipeAI>;language?:WebLanguage}
@@ -118,10 +120,17 @@ export function createAIWorkspace(){
     /** 默认仅释放内存，明确指定 persistent 才会同时删除此应用的离线缓存。 */
     async clearCache(options:{persistent?:boolean}={}):AsyncResult<void>{
       const h=host
-      if(!h||h.platform==='weapp')return missing('ai.models.clearCache',h?.platform??'UNBOUND')
-      if(options.persistent&&!h.assets)return missing('ai.models.clearCache',h.platform,'尚未绑定离线模型仓库。')
-      try{const values=await Promise.all([h.vision?.models.clearCache(),h.classifier?.models.clearCache(),h.language?.models.clearCache()])
-        for(const result of values)if(result&&!result.ok)return result
+      if(!h||h.platform==='weapp'&&!h.assets)return missing('ai.models.clearCache',h?.platform??'UNBOUND')
+      try{
+        // 先核对请求的磁盘能力，避免要求清磁盘时只清了引擎却报告成功。
+        if(options.persistent&&(!h.assets||h.assets.isSupported?.()===false))
+          return missing('ai.models.clearCache',h.platform,'当前宿主未提供可用的离线模型仓库。')
+        if(h.platform!=='weapp'){
+          const values=await Promise.all([h.vision?.models.clearCache(),h.classifier?.models.clearCache(),h.language?.models.clearCache(),
+            h.platform==='native'?h.speech?.release():undefined])
+          for(const result of values)if(result&&!result.ok)return result
+        }
+        // 支持的缓存不存在本来就是空；幂等清理成功，不把 false 当作删除失败。
         if(options.persistent)await h.assets!.clearCache()
         return {ok:true,value:undefined}
       }catch{return capabilityFailure('ai.models.clearCache',h.platform,'execution_failed','无法完成清理。')}

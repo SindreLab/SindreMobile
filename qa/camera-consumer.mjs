@@ -22,7 +22,7 @@ try {
     assert.ok(js.includes('camera.scanQRCode'));assert.ok(!js.includes('ExponentCamera')&&!js.includes('ExpoImagePicker'))
     if(target==='weapp'){
       const conf=JSON.parse(await readFile(join(out,'app.json'),'utf8'));assert.ok((await stat(join(out,conf.pages[0]+'.wxml'))).size)
-      for(const name of ['scanCode','chooseMedia','qrCode','barCode'])assert.ok(js.includes(name),name)
+      for(const name of ['scanCode','chooseMedia','qrCode','barCode','camera.mode.scanCode','camera.scanContinuous'])assert.ok(js.includes(name),name)
     }
   }
   const out=join(app,'dist/h5')
@@ -52,9 +52,9 @@ try {
     if(process.env.CAMERA_GALLERY_SCREENSHOT)await page.screenshot({path:process.env.CAMERA_GALLERY_SCREENSHOT})
     await choose({name:'not-a-photo.txt',mimeType:'text/plain',buffer:Buffer.from('test')});await page.getByText(/^execution_failed：/).waitFor()
     await choose([]);await page.getByText(/^cancelled：/).waitFor()
-    for (const name of ['扫二维码','扫条码','拍照','录像']){await page.getByRole('button',{name,exact:true}).click();await page.getByText(/^unsupported：/).waitFor()}
+    for (const name of ['扫二维码','扫条码','连续扫码','拍照','录像']){await page.getByRole('button',{name,exact:true}).click();await page.getByText(/^unsupported：/).waitFor()}
     assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);assert.equal(await page.locator('input[type=file]').count(),0)
-    console.log('CAMERA_H5',JSON.stringify({publicCalls:5,pngBytes:pixel.length,fileRejected:true,cancelled:true,hardwareOpened:0,actionRequests:0,physicalDevice:false}))
+    console.log('CAMERA_H5',JSON.stringify({publicCalls:6,pngBytes:pixel.length,fileRejected:true,cancelled:true,hardwareOpened:0,actionRequests:0,physicalDevice:false}))
   } finally {try{await browser?.close()}finally{server.closeAllConnections();server.close()}}
 } finally {await rm(work,{recursive:true,force:true})}
 

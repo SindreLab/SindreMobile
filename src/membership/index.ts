@@ -1,3 +1,4 @@
+import { CheckoutNotPresented } from './checkout-guard.ts'
 /** 服务端权威的会员状态。界面可据此展示，但受限资源仍必须在服务端重新鉴权。 */
 export interface MembershipStatus {
   tier: string
@@ -40,7 +41,9 @@ export interface MembershipServer {
 export interface PaymentPresenter {
   /** 由宿主按平台/商品/地区选择合规的原厂渠道并处理 UI。不是验证回执或开通权益的入口。 */
   channel: Channel
-  present(reference: string, signal?: AbortSignal): Promise<void>
+  /** 只检查宿主是否可用，不拉起收银台或探测个人账号。未声明表示已显式注册。 */
+  isAvailable?(): boolean | Promise<boolean>
+  present(reference: string, signal?: AbortSignal, confirmedOffer?: Readonly<Offer>): Promise<void>
 }
 const channels: readonly Channel[] = ['wechat-pay', 'alipay', 'apple-iap', 'huawei-iap', 'custom']
 const id = (s: unknown) => typeof s === 'string' && /^[a-zA-Z0-9._:-]{1,160}$/.test(s)
@@ -108,14 +111,26 @@ function offer(q: Offer, planId: string, channel: Channel): Readonly<Offer> {
 /** 默认不绑定支付渠道、无自动购买/续费/补单。账号切换时使用新的实例。
  * 例：const membership=createMembership({status:readServerStatus}); await membership.hasAccess('file.upload')。
  */
-export function createMembership(server: MembershipServer, presenter?: PaymentPresenter) {
+export function createMembership(server: MembershipServer, presenters?: PaymentPresenter | readonly PaymentPresenter[]) {
   if (!server || typeof server.status !== 'function') throw Error('请提供当前账号的会员状态查询。')
+  const registered = new Map<Channel, PaymentPresenter>()
+  for (const p of Array.isArray(presenters) ? presenters : presenters ? [presenters as PaymentPresenter] : []) {
+    if (!p || !channels.includes(p.channel) || typeof p.present !== 'function' || registered.has(p.channel))
+      throw Error('支付渠道无效或重复注册。')
+    registered.set(p.channel, p)
+  }
+  async function enabled(p: PaymentPresenter) {
+    try { return !p.isAvailable || (await p.isAvailable()) === true } catch { return false }
+  }
+  let checkoutSignal: AbortController | null = null
   let busy: symbol | null = null,
     unsettled: string | null = null,
     revision = 0
   const listeners = new Set<() => void>()
   function invalidate() {
     revision++
+    checkoutSignal?.abort()
+    checkoutSignal = null
     busy = null
     unsettled = null
     for (const cb of [...listeners])
@@ -155,6 +170,11 @@ export function createMembership(server: MembershipServer, presenter?: PaymentPr
   return {
     getStatus,
     getOrder,
+    /** 只列本宿主已配置且有桥的渠道。实际可购买商品仍由当前账户、地区及商店规则决定。 */
+    async getChannels(): Promise<readonly Channel[]> {
+      const ready = await Promise.all([...registered.values()].map(async p => (await enabled(p)) ? p.channel : null))
+      return Object.freeze(ready.filter((v): v is Channel => v !== null))
+    },
     invalidate,
     getRevision: () => revision,
     subscribe(listener: () => void) {
@@ -172,16 +192,24 @@ export function createMembership(server: MembershipServer, presenter?: PaymentPr
       return (await getStatus(signal)).features.includes(feature)
     },
     /** 已交接但回执未知只返回 pending；不会重新扣款、自动切渠道或在客户端发放权益。 */
-    async checkout({ planId, channel, confirm, signal }: PurchaseRequest) {
+    async checkout({ planId, channel, confirm, signal: callerSignal }: PurchaseRequest) {
       if (!id(planId) || !channels.includes(channel) || typeof confirm !== 'function')
         throw Error('需明确计划、渠道与确认操作。')
-      if (!server.quote || !server.order || !presenter || presenter.channel !== channel)
+      const presenter = registered.get(channel)
+      if (!server.quote || !server.order || !presenter)
         throw Error('该渠道未开放；不会切换其他支付方式。')
-      abort(signal)
+      abort(callerSignal)
       if (busy || unsettled) throw Error('请先核对上次操作状态，不重复发起。')
-      const generation = revision, action = Symbol('checkout')
+      const generation = revision, action = Symbol('checkout'), controller = new AbortController()
+      const cancel = () => controller.abort()
+      const signal = controller.signal
       busy = action
+      checkoutSignal = controller
+      callerSignal?.addEventListener('abort', cancel, {once:true})
       try {
+        if (presenter.isAvailable && !(await enabled(presenter))) throw Error('该设备不可用此支付渠道，不会切换其他方式。')
+        sameAccount(generation)
+        abort(signal)
         const q = offer(await server.quote(planId, channel, signal), planId, channel)
         sameAccount(generation)
         abort(signal)
@@ -195,8 +223,13 @@ export function createMembership(server: MembershipServer, presenter?: PaymentPr
           throw Error('报价已过期。请重新查看。')
         unsettled = q.reference
         try {
-          await presenter.present(q.reference, signal)
-        } catch {
+          await presenter.present(q.reference, signal, q)
+        } catch (error) {
+          if (error instanceof CheckoutNotPresented) {
+            sameAccount(generation)
+            if (unsettled === q.reference) unsettled = null
+            throw error
+          }
           /* 展示异常也可能服务端已受理，仅查询服务器。 */
         }
         sameAccount(generation)
@@ -207,6 +240,8 @@ export function createMembership(server: MembershipServer, presenter?: PaymentPr
           return { reference: q.reference, state: 'pending' as const }
         }
       } finally {
+        callerSignal?.removeEventListener('abort', cancel)
+        if (checkoutSignal === controller) checkoutSignal = null
         if (busy === action) busy = null
       }
     },
@@ -224,3 +259,6 @@ export { createMemberCenter } from './center.ts'
 export type { MemberOverview, Plan, Allowance, BillingRow, DeviceSession } from './center.ts'
 export { createSubscription } from './subscription.ts'
 export type { SubscriptionView, SubscriptionAction, SubscriptionIntent, SubscriptionService } from './subscription.ts'
+
+export {createMemberBenefits} from './benefits.ts'
+export type {BenefitsService,BenefitView,Coupon,MemberActionService,MemberIntent,MemberReceipt} from './benefits.ts'

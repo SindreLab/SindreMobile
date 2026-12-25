@@ -1,5 +1,9 @@
 import {createResumeDownload,createBlobDownloadStore,type ResumeDownload} from './resume.ts'
 import Taro from '@tarojs/taro'
+import {webDurable} from './durable-web.ts'
+import {wxDurable} from './durable-weapp.ts'
+import type {ResumableOptions} from './durable.ts'
+export type {ResumableOptions} from './durable.ts'
 import type { MobileFile } from '../../storage/file'
 import { blobSource, tusUpload } from './tus'
 import { webTransfer } from './browser'
@@ -33,7 +37,8 @@ function downloadOnce(url: string, options: TransferOptions = {}): TransferTask<
   })
 }
 
-export const download=Object.assign(downloadOnce,{resumable:(url:string,config?:{maxBytes?:number})=>createResumeDownload(url,{
+export const download=Object.assign(downloadOnce,{resumable:(url:string,config:ResumableOptions={})=>
+ config.resumeKey!==undefined ? (process.env.TARO_ENV==='weapp' ? wxDurable(url,config,Taro) : process.env.TARO_ENV==='h5' ? webDurable(url,config) : createResumeDownload(url,{platform:'UNKNOWN'},config)) : createResumeDownload(url,{
  platform:process.env.TARO_ENV==='h5'?'H5':'WEAPP',fetcher:process.env.TARO_ENV==='h5'&&typeof fetch==='function'?fetch:undefined,
  createStore:process.env.TARO_ENV==='h5'&&typeof Blob!=='undefined'?async()=>createBlobDownloadStore():undefined},config),resume:(task:ResumeDownload,options?:TransferOptions)=>task.resume(options)})
 export type {ResumeDownload,ResumeSnapshot,ResumeState} from './resume.ts'

@@ -4,6 +4,9 @@ export type { Battery, Strength, NativeControlHost, DeviceInfo } from './core.ts
 
 /** 原生驱动仅由独立 App 配置。 */
 export function setNativeControlHosts(_host?:import('./core.ts').NativeControlHost) { return {ok:false as const,reason:'unsupported' as const,message:'此端没有原生设备控制驱动。'} }
+export type { ScreenClip, ScreenRecordOptions, ScreenRecordingHost } from './recording.ts'
+/** 非原生端不接受 Android 宿主，不假装支持全屏录制。 */
+export function setScreenRecordingHost(_host?: import('./recording.ts').ScreenRecordingHost) { return }
 function driver(): ControlDriver {
   const ctx = wechat()
   if(ctx.platform === 'WEAPP') {
