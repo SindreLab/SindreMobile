@@ -125,9 +125,9 @@ function binary(mesh: IndexedMesh): ArrayBuffer {
 
 /** 注入官方 manifold-3d 模块一次。基础入口不静态加载 WASM，所有内核实体在操作结束时释放。 */
 export function createMeshBoolean<M extends Mesh64,S extends Solid<M>>(kernel: MeshKernel<M,S>): MeshBoolean {
-  if (!kernel || typeof kernel.setup!=='function') throw new TypeError('请提供已加载的 manifold-3d 模块。')
+  if (!kernel || typeof kernel.setup!=='function') throw Object.assign(new TypeError('请提供已加载的 manifold-3d 模块。'),{code:'unsupported'})
   kernel.setup()
-  if (typeof kernel.Mesh64!=='function' || typeof kernel.Manifold!=='function') throw new TypeError('需要支持 Mesh64 的实体布尔内核。')
+  if (typeof kernel.Mesh64!=='function' || typeof kernel.Manifold!=='function') throw Object.assign(new TypeError('需要支持 Mesh64 的实体布尔内核。'),{code:'unsupported'})
 
   const operate=(operation:Operation,left:Operand,right:Operand,{maxFaces=50_000}:MeshBooleanOptions={}) => {
     if (operation!=='union' && operation!=='subtract' && operation!=='intersect') throw new RangeError('未知实体布尔操作。')

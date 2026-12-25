@@ -98,7 +98,9 @@ test('远离原点的数值网格不丢掉模型单位，输入尺度不同不�
 })
 test('缺内核、开口、反向、重叠三角、坏索引、截断 STL 与超额明确报错',()=>{
   const a=cube()
-  assert.throws(()=>createMeshBoolean({}),TypeError)
+  assert.throws(()=>createMeshBoolean({}),{name:'TypeError',code:'unsupported'})
+  assert.throws(()=>createMeshBoolean({setup(){}}),{name:'TypeError',code:'unsupported'})
+  assert.deepEqual([...editTriangleMesh(a).indices],a.indices) // 缺内核不破坏基础编辑
   assert.throws(()=>boolean('invalid',a,a),RangeError)
   assert.throws(()=>boolean('union',{...a,indices:a.indices.slice(3)},a),RangeError)
   assert.throws(()=>boolean('union',{...a,indices:[...a.indices].reverse()},a),RangeError)

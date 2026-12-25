@@ -106,6 +106,13 @@ if (cut !== null) await saveSTL(cut) // saveSTL 由业务宿主提供
 - 默认两输入面数之和和结果面数分别不超过 `50_000`，可调；不保证峰值内存或吞吐。Web 打包时须让引擎能找到随包分发的 `manifold.wasm`，也可通过初始化器的 `locateFile` 指向自托管文件，不要求使用公共 CDN。
 - 开发验证使用包的实际导出、正式 WASM 和预览页同一份 768 面偏心通孔样件。在三个不同截面求交和差，逐条边检查写出的 STL 是否闭合，并检查分割前后体积守恒。另以 Chromium 158 打开只使用这两个公开接口的最小宿主页，实际选择二进制 STL、点击雕刻及切割、保存并重读下载文件。桌面验证不代表 Android、iPhone 或微信真机通过。
 
+| 环境 | 球形笔刷 | 实体布尔 |
+| --- | --- | --- |
+| H5 | 纯数值/二进制；Chromium 158 已实际操作 | 注入官方 WASM 后实测；不需要 WebGL |
+| Expo Android/iOS | 相同的 JS 编辑代码；该笔刷未验手机真机 | 默认不装内核。只有宿主提供兼容模块时启用，未验手机真机 |
+| 微信小程序 | 相同的 JS 编辑代码；待 AppID 真机验证 | 未交付微信专用 WASM 适配，不作为内置能力 |
+| 无内核的业务 | 照常使用拖拽笔刷、变换和按面删减 | 缺少模块或 Mesh64 接口给出 `code: 'unsupported'`；可禁用布尔工具，不上传模型或假造结果 |
+
 复测：在 `qa/` 运行 `bun install --frozen-lockfile`。已安装 Chromium 时，执行 `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/path/to/chromium SINDRE_CAD_BROWSER=1 node --test mesh-cad.mjs`。全部使用仓库合成件；不上传模型。
 
 ### 微信三维：不需要额外渲染依赖
