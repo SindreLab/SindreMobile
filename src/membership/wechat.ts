@@ -29,6 +29,10 @@ export function createWechatPaymentPresenter(options: {
     throw Error('收银回调超时配置无效。')
   return {
     channel: 'wechat-pay',
+    isAvailable() {
+      const h = options.host ?? (globalThis as typeof globalThis & { wx?: WechatPaymentHost }).wx
+      return typeof h?.requestPayment === 'function'
+    },
     async present(reference, signal) {
       const h = options.host ?? (globalThis as typeof globalThis & { wx?: WechatPaymentHost }).wx
       if (!h || typeof h.requestPayment !== 'function')

@@ -223,6 +223,15 @@
       "types": "./src/security/device.ts",
       "react-native": "./src/security/device.native.ts",
       "default": "./src/security/device.ts"
+    },
+    "./membership/channels": {
+      "types": "./src/membership/channels.ts",
+      "default": "./src/membership/channels.ts"
+    },
+    "./membership/apple": {
+      "types": "./src/membership/apple.ts",
+      "react-native": "./src/membership/apple.native.ts",
+      "default": "./src/membership/apple.ts"
     }
   },
   "scripts": {
