@@ -9,7 +9,7 @@ import { arch } from 'node:os'
 import { androidSdk, findProgram, inspectToolchains, NATIVE_ANDROID } from './doctor.mjs'
 import getSampleEndpoint from '../config/sample-endpoint.cjs'
 
-export const EXPO_HOST_FILES = ['package.json', 'bun.lock', 'app.json', 'index.js', 'babel.config.js', 'metro.config.js']
+export const EXPO_HOST_FILES = ['package.json', 'bun.lock', 'app.json', 'index.js', 'babel.config.js', 'metro.config.js', 'with-call-projection.cjs']
 
 const generated = new Set(['node_modules', 'dist', '.expo', '.taro', '.swc', '.git', '.cache', 'test-results'])
 /** 生成 starter 时仅保存源码，不携带本机依赖、产物或环境配置。 */

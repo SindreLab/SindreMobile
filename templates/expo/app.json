@@ -11,7 +11,11 @@
     "android": {
       "package": "dev.sindremobile.fieldnotes",
       "permissions": [
-        "android.permission.ACCESS_LOCAL_NETWORK"
+        "android.permission.ACCESS_LOCAL_NETWORK",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
       ]
     },
     "ios": {
@@ -27,8 +31,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "点击扫码或拍摄后才使用相机。",
-          "microphonePermission": "点击有声录像后才使用麦克风。",
+          "cameraPermission": "点击扫码、拍摄或开启视频通话时才使用相机。",
+          "microphonePermission": "点击有声录像或开启语音／视频通话时才使用麦克风。",
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
@@ -36,11 +40,12 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "点击扫码或拍摄后才使用相机。",
-          "microphonePermission": "点击有声录像后才使用麦克风。",
+          "cameraPermission": "点击扫码、拍摄或开启视频通话时才使用相机。",
+          "microphonePermission": "点击有声录像或开启语音／视频通话时才使用麦克风。",
           "photosPermission": "仅打开用户选择的图像。"
         }
-      ]
+      ],
+      "./with-call-projection.cjs"
     ]
   }
 }

@@ -52,9 +52,10 @@ jobs:
           fi
           if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1 || \
              ! git diff --quiet HEAD^1 HEAD -- ':(top)src/connect' ':(top)src/index.ts' ':(top)src/platform' \
-               ':(top)package.json' ':(top)bun.lock' ':(top)qa/nearby-consumer.mjs' ':(top)qa/nearby-chat.mjs' ':(top)qa/connect' ':(top)cli' ':(top)config' ':(top).github/workflows/p0.yml'; then
+               ':(top)package.json' ':(top)bun.lock' ':(top)qa/nearby-consumer.mjs' ':(top)qa/nearby-chat.mjs' ':(top)qa/nearby-call.mjs' ':(top)qa/connect' ':(top)cli' ':(top)config' ':(top).github/workflows/p0.yml'; then
             node nearby-consumer.mjs --browser
             (cd connect && bun install --frozen-lockfile && node peer-session.mjs)
             node nearby-chat.mjs
+            node nearby-call.mjs
           fi
           node storage.mjs

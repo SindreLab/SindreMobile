@@ -3,7 +3,7 @@ import { registerRootComponent } from 'expo'
 import { AppState, NativeModules, PermissionsAndroid, Platform } from 'react-native'
 import Zeroconf from 'react-native-zeroconf'
 import { setNativeActionHosts } from 'sindremobile/system/actions'
-import { configureNativeNearby, configureNativeChat, configureNativeHttps } from 'sindremobile/connect'
+import { configureNativeNearby, configureNativeChat, configureNativeCall, configureNativeHttps } from 'sindremobile/connect'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { CameraHost } from 'sindremobile/hardware/camera/expo'
 import FieldNotes from './examples/field-notes/pages/index/index'
@@ -31,6 +31,17 @@ if (Platform.OS === 'android' || Platform.OS === 'ios') configureNativeChat({
   available: () => !!NativeModules.WebRTCModule,
   createConnection: config => { const { RTCPeerConnection } = require('react-native-webrtc'); return new RTCPeerConnection(config) },
   sha256: bytes => { const { digest, CryptoDigestAlgorithm } = require('expo-crypto'); return digest(CryptoDigestAlgorithm.SHA256, bytes) },
+})
+
+// 仅显式进入通话才访问官方 WebRTC。接收屏幕不需要相机/麦克风；iOS 不假装已安装 Broadcast Extension。
+if (Platform.OS === 'android' || Platform.OS === 'ios') configureNativeCall({
+  available: () => !!NativeModules.WebRTCModule,
+  foreground: () => AppState.currentState === 'active',
+  onBackground: stop => { const sub = AppState.addEventListener('change', s => { if (s === 'background') stop() }); return () => sub.remove() },
+  createStream: tracks => { const { MediaStream } = require('react-native-webrtc'); return new MediaStream(tracks) },
+  captureUser: constraints => require('react-native-webrtc').mediaDevices.getUserMedia(constraints),
+  ...(Platform.OS === 'android' ? {captureDisplay: () => require('react-native-webrtc').mediaDevices.getDisplayMedia({video:true})} : {}),
+  release: (stream, owned) => stream.release(owned),
 })
 
 // Android / iOS 前台收件桥：只登记工厂。不在首屏生成证书、请求网络权限或开启端口。
