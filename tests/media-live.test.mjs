@@ -39,3 +39,29 @@ test('等待微信监听启动时中止，不遗留监听或活动相机',async(
   const p=openWeChatCamera({onCameraFrame:()=>({start(o){late=o},stop(){stops++}})},()=>unmount++,{onFrame:()=>{},signal:c.signal})
   c.abort();assert.equal((await p).reason,'cancelled');await new Promise(r=>setTimeout(r,0));assert.deepEqual([stops,unmount],[1,1]);late.success({})
 })
+
+test('微信帧订阅是可选的；无帧接口的可见相机仍可预览录制，纯预览不冒充录像',async()=>{
+  let finish,unmounted=0
+  const ctx={startRecord(o){o.success({})},stopRecord(o){finish=o.success}}
+  const s=(await openWeChatCamera(ctx,()=>unmounted++)).value
+  const recording=s.record(3);s.stopRecording();finish({tempVideoPath:'wxfile://preview-only-host.mp4'})
+  assert.deepEqual((await recording).value.uri,'wxfile://preview-only-host.mp4')
+  s.stop();assert.equal(unmounted,1)
+  const p=(await openWeChatCamera({},()=>unmounted++)).value
+  assert.equal((await p.record()).reason,'unsupported');p.stop()
+  const r=await openWeChatCamera(ctx,()=>unmounted++,{onFrame:()=>assert.fail('不能伪造逐帧能力')})
+  assert.equal(r.reason,'unsupported');assert.equal(unmounted,2)
+})
+test('Expo 不将单独的已挂载预览当成录像机；拒绝恢复和启动中止均只释放一次',async()=>{
+  let resumed=0,paused=0,removed=0,resolve
+  const unmount=()=>removed++
+  const v={async resumePreview(){resumed++},async pausePreview(){paused++}}
+  const p=await openExpoCamera(v,unmount)
+  assert.equal(p.ok,true);assert.equal((await p.value.record()).reason,'unsupported');p.value.stop()
+  const error=await openExpoCamera({...v,async resumePreview(){throw Object.assign(Error(),{name:'NotAllowedError'})}},unmount)
+  assert.equal(error.reason,'permission_denied');assert.deepEqual([paused,removed],[2,2])
+  const ctrl=new AbortController()
+  const pending=openExpoCamera({...v,resumePreview:()=>new Promise(r=>resolve=r)},unmount,{signal:ctrl.signal})
+  ctrl.abort();assert.equal((await pending).reason,'cancelled');assert.deepEqual([paused,removed],[3,3])
+  resolve();await new Promise(r=>setImmediate(r));assert.deepEqual([paused,removed],[3,3]);assert.equal(resumed,1)
+})

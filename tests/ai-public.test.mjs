@@ -57,3 +57,26 @@ test('registered-but-not-warm is observable, disk is opt-in, and the loader is r
  await w.models.clearCache();assert.equal(disk.size,1);await w.models.clearCache({persistent:true});assert.equal(counts.clear,1)
  assert.equal((await w.models.remove('my-model')).value,false);assert.deepEqual(w.models.getAll(),[])
 })
+test('微信已配置的离线仓库可独立下载与释放；没有暗中调用推理/权限/公网',async()=>{
+ const w=createAIWorkspace(),disk=new Map();let saves=0
+ const assets=buildAssetStore('weapp-test',()=>true,async(a,b)=>assert.equal(a.size,b.length),{
+   get:async a=>disk.get(a.id),put:async(a,b)=>{saves++;disk.set(a.id,b)},remove:async a=>disk.delete(a.id)},
+   async()=>{const some=disk.size>0;disk.clear();return some})
+ w.configure({platform:'weapp',assets})
+ const asset={id:'hand',version:'local',license:'fixture',size:1,sha256:'a'.repeat(64),load:async()=>Uint8Array.of(1)}
+ assert.equal(w.models.register(asset).ok,true);assert.equal((await w.models.download('hand')).ok,true)
+ assert.equal((await w.models.preload('hand')).reason,'unsupported')
+ assert.equal((await w.models.clearCache()).ok,true);assert.equal(disk.size,1)
+ assert.equal((await w.models.clearCache({persistent:true})).ok,true);assert.equal(disk.size,0)
+ assert.equal((await w.models.clearCache({persistent:true})).ok,true)
+ assert.equal((await w.models.download('hand')).value.cached,false);assert.equal(saves,2)
+})
+test('磁盘不可用时不报告成功，也不先清除内存；主动释放包含已装配的原生语音',async()=>{
+ const w=createAIWorkspace(),counts={release:0,disk:0}
+ const assets=buildAssetStore('unavailable',()=>false,async()=>{},{
+   get:async()=>undefined,put:async()=>{},remove:async()=>false},async()=>{counts.disk++;return false})
+ w.configure({platform:'native',assets,speech:{release:async()=>{counts.release++}}})
+ assert.equal((await w.models.clearCache({persistent:true})).reason,'unsupported')
+ assert.deepEqual(counts,{release:0,disk:0})
+ assert.equal((await w.models.clearCache()).ok,true);assert.equal(counts.release,1)
+})

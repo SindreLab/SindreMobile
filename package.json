@@ -73,6 +73,10 @@
       "react-native": "./src/system/actions/index.native.ts",
       "default": "./src/system/actions/index.ts"
     },
+    "./hardware/camera/scan-host": {
+      "weapp": "./src/hardware/camera/scan-host.weapp.tsx",
+      "default": "./src/hardware/camera/scan-host.tsx"
+    },
     "./hardware/camera/expo": {
       "react-native": "./src/hardware/camera/expo.native.tsx",
       "default": "./src/hardware/camera/expo.ts"

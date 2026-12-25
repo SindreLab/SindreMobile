@@ -3,6 +3,7 @@ import type { MobileFile } from '../../storage/file/picker.ts'
 import { chooseBrowserFile } from '../../storage/file/browser.ts'
 import { createCameraMedia, localFile } from './access.ts'
 import { CameraIssue } from './scan.ts'
+import { currentWeChatScan } from './wechat-scan.ts'
 
 type TaroCamera = Pick<typeof Taro,'canIUse'|'scanCode'|'chooseMedia'>
 export function taroCamera(platform: string | undefined, api: TaroCamera) {
@@ -18,6 +19,7 @@ export function taroCamera(platform: string | undefined, api: TaroCamera) {
   }))
   if (platform !== 'weapp') return createCameraMedia('UNKNOWN', () => undefined)
   return createCameraMedia('WEAPP', () => ({
+    scanContinuous: currentWeChatScan(),
     async scan(kind) {
       if (!api.canIUse?.('scanCode') || typeof api.scanCode !== 'function') throw new CameraIssue('unsupported')
       return api.scanCode({ scanType:[kind === 'qr' ? 'qrCode' : 'barCode'] })

@@ -32,7 +32,7 @@ const stopped = await camera.scanContinuous(value => addScannedNumber(value), {
 if (stopped.ok) showCount(stopped.value.count)
 ```
 
-相册仅使用 Expo 系统选择器选一张，不需要相机授权；Expo SDK 的 iOS 仅支持相片二维码，调用一维条码提前返回 `unsupported`。Android 支持现有条码类型（取决实际硬件和码质）；同一图含多种不同匹配内容时不猜测。连续扫码保持自己可见的相机页，用户可点「开启补光」「完成扫描」或「取消扫描」，支持异步逐条回调、同码去重窗口及提前取消。回调未完成时不会堆积事件；离开前台、取消、卸载释放相机，不在后台采集。完成返回已交给回调的识别数量，取消不伪造成功。微信官方单次 `scanCode` 不承诺连续帧回调，H5 仍无相机宿主；因此两端不以普通单次扫码模拟连续操作。补光取决本机后置相机是否有灯，不代表实体设备已验。
+相册仅使用 Expo 系统选择器选一张，不需要相机授权；Expo SDK 的 iOS 仅支持相片二维码，调用一维条码提前返回 `unsupported`。Android 支持现有条码类型（取决实际硬件和码质）；同一图含多种不同匹配内容时不猜测。连续扫码保持自己可见的相机页，用户可点「开启补光」「完成扫描」或「取消扫描」，支持异步逐条回调、同码去重窗口及提前取消。回调未完成时不会堆积事件；离开前台、取消、卸载释放相机，不在后台采集。完成返回已交给回调的识别数量，取消不伪造成功。微信单次 `scanCode` 与连续扫码是两条真实入口。连续扫码的页面放置一次 `<ContinuousScanHost />`（`sindremobile/hardware/camera/scan-host`），用户点按钮时仍调用同一个 `camera.scanContinuous()`。它只在点击后挂载微信原生 [Camera](https://docs.taro.zone/docs/components/media/camera) 的 `mode="scanCode"`，读取 `onScanCode` 报告的码制与文本；没有挂宿主或基础库不支持时明确返回 `unsupported`。离页、系统打断、取消均卸载预览，结束后不自动访问码中的地址。补光需设备支持。H5 保持不支持，不循环打开单次扫码窗口冒充持续识码。微信实体机和真实 AppID 上的权限弹窗、光照和码制识别率仍待验。补光取决本机后置相机是否有灯，不代表实体设备已验。
 
 ## 原生：一次接入，其余调用不变
 
