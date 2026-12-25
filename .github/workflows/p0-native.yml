@@ -6,6 +6,8 @@ on:
       - cli/**
       - config/sample-endpoint.cjs
       - templates/expo/**
+      - templates/screen-recording/**
+      - native/peripherals/**
       - examples/field-notes/**
       - src/**/*.native.*
       - src/theme/tokens.css
@@ -18,11 +20,18 @@ permissions:
 
 jobs:
   android-apk:
+    name: ${{ matrix.profile == 'default' && 'android-apk' || 'android-opt-in-apk' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [default, device-tools]
     if: github.repository_id == '1504432766' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     env:
       SINDRE_ANDROID_ABIS: arm64-v8a
+      SINDRE_SCREEN_RECORD: ${{ matrix.profile == 'device-tools' && '1' || '0' }}
+      SINDRE_NATIVE_PERIPHERALS: ${{ matrix.profile == 'device-tools' && '1' || '0' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -64,7 +73,23 @@ jobs:
         run: |
           bun run build android
           node -e 'const a=require("./dist/compatibility.json").android; if(a.status!=="built" || a.kind!=="debug-key-apk" || a.deviceVerified || !a.embeddedJs) process.exit(1)'
+      - name: Verify the assembled APK contains only the selected recording and peripheral capabilities
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=$(node -p '"dist/android/" + require("./dist/compatibility.json").android.artifact')
+          manifest="$RUNNER_TEMP/sindre-android-manifest.txt"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml > "$manifest"
+          node --input-type=module - "$manifest" <<'JS'
+          import assert from 'node:assert/strict'
+          import {readFileSync} from 'node:fs'
+          const xml=readFileSync(process.argv[2],'utf8'), on=process.env.SINDRE_SCREEN_RECORD==='1'
+          for (const id of ['sindre.mobile.screen.CaptureConsentActivity','sindre.mobile.screen.CaptureService','android.permission.TRANSMIT_IR'])
+            assert.equal(xml.includes(id),on,id+' does not match this build profile')
+          console.log('Compiled APK checked; screen recording + hardware permissions present:',on,'(not a device test)')
+          JS
       - name: Verify source parity on Android and iOS Hermes and generated projects
+        if: matrix.profile == 'default'
         run: node qa/native-bundles.mjs
 
   ios-simulator:

@@ -1,5 +1,3 @@
-import {sha256} from '@noble/hashes/sha2.js'
-import {bytesToHex} from '@noble/hashes/utils.js'
 import {capabilityFailure, type Reason, type Result} from '../../platform/capability.ts'
 import type {MobileFile} from '../../storage/file/reference.ts'
 import {downloadName, type TransferOptions} from './task.ts'
@@ -81,40 +79,50 @@ function checkResponse(r: RangeReply, start: number, end: number, old: Header | 
   return {schema: 1, source, etag, total}
 }
 /** data 后附 SHA-256；只将完整并校验过的块交付为文件。不向日志写 URL、文件内容或用户键。 */
-function seal(data: Uint8Array): Uint8Array {
+type Digest = (data:Uint8Array)=>Uint8Array
+function seal(data: Uint8Array, sha256:Digest): Uint8Array {
   const out = new Uint8Array(data.byteLength + 32)
   out.set(data); out.set(sha256(data), data.byteLength); return out
 }
-function unseal(data: Uint8Array, expected: number): Uint8Array {
+function unseal(data: Uint8Array, expected: number, sha256:Digest): Uint8Array {
   if (data.length !== expected + 32) return issue('execution_failed')
   const body = data.subarray(0, expected), digest = sha256(body)
   if (digest.some((v,i) => v !== data[expected+i])) return issue('execution_failed')
   return body
 }
 /** 采用可逆的 UTF-16 码元序列作为标准摘要的输入，无需微信全局 TextEncoder。 */
-function identifier(value:string):string {
+function identifier(value:string,sha256:Digest):string {
   const bytes=new Uint8Array(value.length*2)
   for(let i=0;i<value.length;i++){const c=value.charCodeAt(i);bytes[i*2]=c>>>8;bytes[i*2+1]=c&255}
-  return bytesToHex(sha256(bytes))
+  return Array.from(sha256(bytes),v=>v.toString(16).padStart(2,'0')).join('')
 }
 export function createDurableDownload(url: string, config: ResumableOptions, host: DurableHost): ResumeDownload {
   const max = config.maxBytes ?? 268435456, key = config.resumeKey
   const valid = typeof key === 'string' && /^[a-z0-9._:-]{1,128}$/i.test(key) && typeof url === 'string' &&
     url.length <= 16384 && /^https:\/\/[^/?#\s@\\]+(?:[/?][^\s#\\]*)?$/i.test(url) && !/[\x00-\x1f\x7f]/.test(url) &&
     Number.isSafeInteger(max) && max > 0 && max <= 4294967296
-  const id = valid ? identifier('sindremobile.download.1:' + key) : '', source = valid ? identifier(url) : ''
   let state: ResumeState = 'idle', received = 0, total: number | undefined, complete: MobileFile | undefined
   let flight: Promise<Result<Success>> | undefined, stop: (() => void) | undefined, clearing = false
   const fail = <T>(e: unknown): Result<T> => {
     const reason = e instanceof ResumeIssue ? e.reason : 'execution_failed'
     return capabilityFailure('download.resume', host.platform, reason, messages[reason])
   }
-  async function runLocked<T>(work: (store: JobStore) => Promise<T>) {
+  async function runLocked<T>(work: (store: JobStore,sha256:Digest,source:string) => Promise<T>) {
     if (!valid) return issue('unavailable')
     if (!host.withStore || !host.fetchRange) return issue('unsupported')
-    if (active.has(id)) return issue('unavailable')
-    active.add(id)
-    try {return await host.withStore(id, work)} finally {active.delete(id)}
+    // 在任何异步模块加载前占用当前进程中的任务键；不会因加载期间交错而放行重复请求。
+    const pendingKey=key!
+    if (active.has(pendingKey)) return issue('unavailable')
+    active.add(pendingKey)
+    try {
+      // 普通会话下载不加载持久化专用依赖；仅在 resume/discard 使用完整 SHA-256。
+      // WeChat 由 webpack 打包，eager 防止生成需浏览器动态加载的异步 chunk。
+      const module = await import(/* webpackMode: "eager" */ '@noble/hashes/sha2.js').catch(() => undefined)
+      if (!module || typeof module.sha256 !== 'function') return issue('unsupported')
+      const sha256:Digest=module.sha256
+      const id=identifier('sindremobile.download.1:'+pendingKey,sha256),source=identifier(url,sha256)
+      return await host.withStore(id,store=>work(store,sha256,source))
+    } finally {active.delete(pendingKey)}
   }
   async function run(options: TransferOptions): Promise<Result<Success>> {
     const timeout = options.timeout ?? 60000
@@ -128,7 +136,7 @@ export function createDurableDownload(url: string, config: ResumableOptions, hos
     const timer = setTimeout(() => cancel('unavailable'), timeout)
     stop = onAbort; options.signal?.addEventListener('abort', onAbort, {once:true})
     try {
-      return await runLocked(async store => {
+      return await runLocked(async (store,sha256,source) => {
         state = 'downloading'; received = 0; total = undefined; abort.check()
         let record = checkedHeader(await store.header(), source, max), index = 0
         if (record) {
@@ -152,7 +160,7 @@ export function createDurableDownload(url: string, config: ResumableOptions, hos
             if (data.length !== n) return issue('execution_failed')
             abort.check()
             if (!record) {await store.init(next); record = next; total = next.total}
-            if (n) {await store.put(index++, seal(data)); received += n}
+            if (n) {await store.put(index++, seal(data,sha256)); received += n}
             options.onProgress?.({loaded:received, total, percent:total ? 100*received/total : 100})
           } finally {try {await response.close()} finally {abort.bind(undefined)}}
         }
@@ -161,7 +169,7 @@ export function createDurableDownload(url: string, config: ResumableOptions, hos
         async function* parts() {
           for (let pos=0,i=0; pos<expected; i++) {
             abort.check(); const n = Math.min(blockBytes,expected-pos)
-            yield unseal(await store.read(i),n); pos += n
+            yield unseal(await store.read(i),n,sha256); pos += n
           }
           abort.check()
         }
@@ -185,7 +193,7 @@ export function createDurableDownload(url: string, config: ResumableOptions, hos
       clearing = true
       try {
         stop?.(); if (flight) await flight
-        await runLocked(async store => {
+        await runLocked(async (store,_sha256,source) => {
           // 仅清理显式指定的任务；不能用一个旧地址删除同名新任务。损坏记录本身允许显式清除。
           let raw: Partial<Header> | undefined
           try {raw = await store.header() as Partial<Header> | undefined} catch(e) {if (!(e instanceof SyntaxError)) throw e}

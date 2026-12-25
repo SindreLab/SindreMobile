@@ -14,7 +14,7 @@
 | 可编辑应用模板 | 文档 12 类：shop、chat、transfer、assistant、device、camera、media、tools、dashboard、booking、form、map；另有 orders 和 member，共 14 个生成入口。| 生成可用不等于都在所有手机实测。邻近消息和传输依赖通信批次，不把系统分享当作对端收件；扫码≠通用视觉识别；本机模型未装不会假装有回答。|
 | 订单、离线记录 | 登录→订单→手动选文件确认上传→重新读取服务端 STL；分账户草稿、恢复、显式版本同步、冲突不覆盖。| [订单实测](../templates/orders/evidence/README.md)。预约模板目前收集时段意向，不占用真实商户时段；商城本地草稿不创建实付订单；未部署生产后端。|
 
-同仓构建/平台实测需在最后的组合版本集中进行。当前分支不包含其他小组的完整原生驱动、官方商户配额或用户真机。参见[应用基础](APP_FOUNDATION.md)、[账户与会员](MEMBERSHIP.md)、[地图](MAP_LOCATION.md)、[应用安全](APP_SECURITY.md)及[模板](APP_TEMPLATES.md)。
+本表列出业务模块自身的证据，组合版本的源码与平台边界见[文档验收矩阵](CAPABILITY_ACCEPTANCE.md)。本地沙箱与原生构建均不替代用户真机、商户沙箱或生产支付验收。参见[应用基础](APP_FOUNDATION.md)、[账户与会员](MEMBERSHIP.md)、[地图](MAP_LOCATION.md)、[应用安全](APP_SECURITY.md)及[模板](APP_TEMPLATES.md)。
 
 ### 本批公开入口证据（源码 `db361c35`）
 
