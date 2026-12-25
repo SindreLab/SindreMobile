@@ -9,7 +9,10 @@ export function move(state){AppState.currentState=state;for(const l of listeners
 `)
 registerHooks({resolve(name,ctx,next){return name==='react-native'?{url:rn,shortCircuit:true}:next(name,ctx)}})
 const {accessibility}=await import('sindremobile/system/actions')
-const {Platform,AccessibilityInfo,AppState,Linking,move,calls,listeners}=await import('react-native')
+const runtime=await import('react-native')
+const {Platform,AccessibilityInfo,AppState,Linking,move,calls,listeners}=runtime
+// Metro 的惰性 require 通过本子进程受控宿主映射；不访问真实设备。
+globalThis.require=name=>{assert.equal(name,'react-native');return runtime}
 assert.deepEqual(await accessibility.getStatus(),{ok:true,value:{screenReader:false,reduceMotion:true}})
 assert.deepEqual(calls,[])
 if(Platform.OS==='ios')assert.equal((await accessibility.openSettings()).reason,'unsupported')

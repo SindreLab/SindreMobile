@@ -139,7 +139,7 @@ async function request(name: PermissionName) {
 }
 async function open(name: PermissionName, options: { timeoutMs?: number; signal?: AbortSignal }) {
   valid(name)
-  return afterSettingsReturn(() => Linking.openSettings(), () => read(name), options)
+  return afterSettingsReturn(AppState, () => Linking.openSettings(), () => read(name), options)
 }
 const port = { read, request, open }
 function guided(options: PermissionOptions): PermissionOptions {

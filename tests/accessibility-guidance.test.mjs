@@ -30,3 +30,9 @@ for (const os of ['ios','android']) {
     assert.equal(r.status,0,[r.stdout,r.stderr,r.error].join('\n'))
   })
 }
+
+test('不安装 RN 的 SDK 消费者仍可导入原生动作，只有实际调用才降级',()=>{
+  const entry=fileURLToPath(new URL('./fixtures/accessibility-no-native.mjs',import.meta.url))
+  const r=spawnSync('node',['--conditions=react-native',entry],{env:process.env,encoding:'utf8',timeout:15000})
+  assert.equal(r.status,0,[r.stdout,r.stderr,r.error].join('\n'))
+})
