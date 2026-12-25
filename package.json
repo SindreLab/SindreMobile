@@ -218,6 +218,11 @@
     "./map/fence": {
       "types": "./src/map/fence.ts",
       "default": "./src/map/fence.ts"
+    },
+    "./security/device": {
+      "types": "./src/security/device.ts",
+      "react-native": "./src/security/device.native.ts",
+      "default": "./src/security/device.ts"
     }
   },
   "scripts": {
