@@ -35,4 +35,5 @@ function downloadOnce(url: string, options: TransferOptions = {}): TransferTask<
 }
 
 export const download=Object.assign(downloadOnce,{resumable:nativeResume,resume:(task:ResumeDownload,options?:TransferOptions)=>task.resume(options)})
+export type {ResumableOptions} from './durable.ts'
 export type {ResumeDownload,ResumeSnapshot,ResumeState} from './resume.ts'

@@ -236,7 +236,8 @@
     "@tarojs/shared": "4.3.3",
     "@tarojs/helper": "4.3.3",
     "@tarojs/react": "4.3.3",
-    "qrcode-generator": "2.0.4"
+    "qrcode-generator": "2.0.4",
+    "@noble/hashes": "2.0.1"
   },
   "devDependencies": {
     "@types/react": "18.3.20",

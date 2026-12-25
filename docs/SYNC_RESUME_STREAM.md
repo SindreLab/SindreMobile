@@ -16,8 +16,30 @@ if(result.ok&&result.value.done) useNewFile(result.value.file!)
 
 - 原有 `await http.download(url)` 一次性下载不变；也可通过 http.download.resumable/resume 调用本批。
 - 强 ETag、Content-Length、未压缩表示、HTTP 206 Content-Range 起点/结束/总量，逐项核对后才追加；Range 使用 If-Range 防止版本改变。服务返回200整文件、弱验证器、无 CORS 可读验证头、长度错误或版本改变时明确提示，不用重新下载伪装续传。
-- H5 Blob 会话保存已读局部字节（默认最大256MiB，可配置 maxBytes）；原生复用锁定 Expo fetch/FileHandle 的 offset 在应用私有缓存追加，最终经现有授权链路交付 MobileFile 而非任意路径。微信默认缺少验证过的流式追加宿主，返回 unsupported。句柄保持在同一应用会话；应用进程退出后的自动持久恢复未实现。若不再需要局部数据，请显式 `await task.discard()`；暂停不删除，完整交付后不可通过任务删除业务文件。
+- H5 Blob 会话保存已读局部字节（默认最大256MiB，可配置 maxBytes）；原生复用锁定 Expo fetch/FileHandle 的 offset 在应用私有缓存追加，最终经现有授权链路交付 MobileFile 而非任意路径。不传 `resumeKey` 时只保留会话内进度；此模式在微信不支持。跨启动和微信请用下面的持久任务。若不再需要局部数据，请显式 `await task.discard()`；暂停不删除，完整交付后不可通过任务删除业务文件。
 - HTTP 服务必须支持 Range、强 ETag 和身份一致的内容。H5 跨源服务需暴露 ETag/Content-Length/Content-Range/Content-Encoding，并允许 Range/If-Range。未具备这些条件建议明确使用原一次性下载而非自动回退。
+
+## 关闭应用后继续（明确选择，不默认持久化）
+
+```ts
+import {download} from 'sindremobile'
+const task = download.resumable(authorizedHTTPSURL, {resumeKey: accountScopedAssetKey})
+const result = await task.resume() // 每次应用重新打开，重新创建句柄并执行这一行
+if (result.ok && result.value.done) {
+  await useFile(result.value.file!)
+  await task.discard() // 只删断点和临时块，不删已经交付的文件
+}
+```
+
+- 任务键由业务选择，一个账户的一份资源对应一个键；可用 1–128 个字母、数字及 `._:-`，不要用令牌、姓名或病历号。仅在调用 `resume()` 时读取本地进度、发起请求，创建句柄本身不联网。同一任务不能并发写入。可用 `pause()` 或 `AbortSignal` 暂停。
+- 按 1 MiB 区间发送 HTTPS GET；每块确认 `206 / Content-Range / 强 ETag`，其后用 `If-Range`。只承认完整提交的块，最后一个未提交块会重取，已确认前缀不重下。版本变了、续传收到 200 或偏移错误均保留旧任务，不拼错数据。小于一个块、具有明确大小和强验证器的文件允许首次 200；空表示另支持 `416 + bytes */0`。哈希只用于源标识及本机块完整性，不取代服务端身份或签名。
+- 任务绑定**完全相同的 URL**，完整 URL 和任务键不写日志或清单。签名链接或查询参数改变时，即便键相同也不复用旧数据：用旧地址的句柄显式丢弃后换新地址，或为新地址指定新键。应用退出登录/不再需要任务时主动清理。私有沙箱/浏览器同源存储不等于加密；不要未经授权缓存敏感资料。
+- 默认上限 256 MiB，可通过 `maxBytes` 调整（持久模式最大 4 GiB，设备或微信实际配额可能更低）。落盘前核对总大小，导出时逐块复核长度和 SHA‑256。存储不足或数据损坏则明确失败；交付/丢弃分开，设备需留出临时块和完整文件的空间。再次打开已完整的任务可以重新交付，成功消费后应立即清理断点。
+- **H5**：IndexedDB 事务保存块、Web Locks 防多页并写；需安全上下文和这两项浏览器能力。清站点数据、无痕模式或宿主驱逐可能丢失任务。  
+  **Expo Android/iOS**：需项目版本锁定的文件系统和 Expo fetch；完整块先写临时文件，再在应用私有目录内改名提交；完整结果授予当前会话独立的应用缓存文件。  
+  **微信**：使用合法 downloadFile 域名、小程序 DownloadTask 的响应头事件和用户目录 FileSystemManager，按范围下载至临时文件、检查真实大小后提交。该模式不要求全局 Fetch、ReadableStream 或 AbortController。没有相应能力/配额则明确失败。
+- 这是一项**重新打开后主动继续**的能力，不是后台常驻。iOS 用户强制退出、Android 杀进程或小程序关闭不会承诺在后台发送数据。不会自动恢复附近设备的配对、LocalSend 或其他上传协议，也不会因恢复下载而启动业务同步。
+- 公开 H5 入口的实测脚本为 `node qa/durable-download-browser.mjs`（仓库锁定的 QA Playwright、Chromium、OpenSSL）。`tests/durable-download.test.mjs` 另验证 Expo/微信文件契约及重建同步实例后的同一变更 ID 重放；Node 文件系统契约不是实体 Android/iPhone/微信 AppID 验收。
 
 ## 业务离线同步
 

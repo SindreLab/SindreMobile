@@ -1,6 +1,8 @@
 import {createResumeDownload,type DownloadStore} from './resume.ts'
 import {grantFile,loadExpoFiles,type CacheFile,type ExpoFiles} from '../../storage/file/expo-files.ts'
 import {loadExpoFetch} from '../http/expo-fetch.ts'
+import type {ResumableOptions} from './durable.ts'
+import {nativeDurable} from './durable.native.ts'
 let sequence=0
 /** 原生只读写本模块创建的 app-cache 文件，偏移沿用官方 FileHandle.offset。 */
 export async function createNativeResumeStore(fs:ExpoFiles):Promise<DownloadStore>{
@@ -15,7 +17,8 @@ export async function createNativeResumeStore(fs:ExpoFiles):Promise<DownloadStor
    async discard(){target.delete()},
  }
 }
-export function nativeResume(url:string,config?:{maxBytes?:number}){
+export function nativeResume(url:string,config:ResumableOptions={}){
+ if(config.resumeKey!==undefined)return nativeDurable(url,config)
  const fs=loadExpoFiles(),fetcher=loadExpoFetch()
  return createResumeDownload(url,{platform:'RN',fetcher,createStore:fs?()=>createNativeResumeStore(fs):undefined},config)
 }
