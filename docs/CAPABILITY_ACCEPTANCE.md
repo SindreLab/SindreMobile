@@ -43,6 +43,10 @@
 | [WIRELESS](WIRELESS.md) | [Wi-Fi/蓝牙及权限](../src/hardware)、[权限恢复](../src/system/permission) | 连接 SDK 设备等于系统配对；普通应用可无提示切换任意网络 |
 | [graphics](graphics.md) | [STL、测量和几何](../src/graphics)、[基础网格编辑](../src/graphics/mesh-edit.ts) | 仿射/删面等于任意实体布尔；合成模型帧率代表真实牙模 |
 
+### 本批独立开发自检（不是集中验收）
+
+实际经 CLI 创建消费工程，微信和 H5 构建成功。Chromium 158 在 390×844 视口点击 6 个相机/图库入口：选取 68 字节合成 PNG、拒绝文本、取消、检查不支持的硬件入口；0 次设备开启/操作网络请求及页异常。见[实际 H5 手机视口截图](../qa/evidence/camera/wechat-host-h5-fallback-390x844.png)。它不是微信扫码截图；点击真实相机、微信扫码回调及系统授权须由对应真机单独记录。
+
 ## 如何交验
 
 1. 汇齐各候选到同一提交，再从同一提交跑 Node/Bun 全套、严格 TypeScript 和 CLI 生成的真实业务页面。单个候选的定向自检不替代集中验收。

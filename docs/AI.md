@@ -42,7 +42,7 @@ export default function App() {
 ```
 
 ## 模型管理
-默认参数、按需预热、显式离线下载与完整性校验、已选模型实例复用。H5 默认 CPU，可选择 GPU；原生目前使用 CPU，尚不声称按设备自动选取最优后端。支持预打包离线模型及下载进度、取消、版本和许可检查。包根 API：ai.models.download/getAll/remove/preload/register/clearCache。preload 按任务名（如 hand、text、classifier），download/remove 按已注册资产 id。register 在已绑定的 assets 仓库返回 Result 包裹的可缓存 ModelAsset，将它交给所选引擎才能使用该权重。clearCache 默认只清内存；需要同时清应用专属磁盘缓存时传 {persistent:true}。默认本地推理，不擅自上传图像或音频。微信没有内置 MediaPipe 后端；应用若显式注入自己的已校验离线仓库，可独立注册、下载、清理资产。清空仓库不等于微信已能本地推理。未绑定或平台不支持磁盘时返回 `unsupported`，不会误报已清理；重复清空已空仓库可安全重试。
+默认参数、按需预热、显式离线下载与完整性校验、已选模型实例复用。H5 默认 CPU，可选择 GPU；原生目前使用 CPU，尚不声称按设备自动选取最优后端。支持预打包离线模型及下载进度、取消、版本和许可检查。包根 API：ai.models.download/getAll/remove/preload/register/clearCache。preload 按任务名（如 hand、text、classifier），download/remove 按已注册资产 id。register 在已绑定的 assets 仓库返回 Result 包裹的可缓存 ModelAsset，将它交给所选引擎才能使用该权重。clearCache 默认只清内存；需要同时清应用专属磁盘缓存时传 {persistent:true}。默认本地推理，不擅自上传图像或音频。微信没有内置 MediaPipe 后端；应用可显式绑定 [微信离线模型仓库](AI_TASKS.md#微信只保存模型不假装有本地推理后端) 或自己的已校验仓库，独立注册、下载、清理资产。清空仓库不等于微信已能本地推理。未绑定或平台不支持磁盘时返回 `unsupported`，不会误报已清理；重复清空已空仓库可安全重试。
 
 ## 性能与验收
 原生层尽量直接处理摄像头帧，减少跨 JS 桥数据传输；自动跳帧和背压，按设备调整频率，安全共享摄像头，退出自动释放。验证三端构建、真机帧率/延迟/内存/耗电、模型大小、权限拒绝、离线、取消及降级；视觉组件须真实截图验收。

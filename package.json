@@ -99,6 +99,7 @@
       "react-native": "./src/ai/vision/trackers.native.tsx",
       "default": "./src/ai/vision/trackers.tsx"
     },
+    "./ai/models-wechat": "./src/ai/models/wechat-store.ts",
     "./ai/models-web": "./src/ai/models/web-store.ts",
     "./ai/language-audio-native": {
       "react-native": "./src/ai/language-audio-native.native.ts",

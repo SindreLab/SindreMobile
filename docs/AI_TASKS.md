@@ -120,3 +120,21 @@ node --test tests/ai-*.test.mjs
 ```
 
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 可指定已安装浏览器。该检查只允许本机回环地址，使用 Google 公开的双手图、由该图生成的视频流及合成音频，不会开启物理摄像头。Edge 159 的一次集中开发自检：真检出 2 只手、每手 21 点，VIDEO 连续 2 帧；分割与向量均得到输出，音频分类返回 3 个片段，文本输出 2 类并生成 512 维向量。脸/姿态在手图上只检查 SDK 调用和结构，不作为人脸/姿态准确率证据。模型下载第二次命中离线缓存。ASR/TTS 效果、Android/iOS 最新构建与物理手机性能、权限、隐私及耗电仍应按目标平台补验。
+
+
+### 微信：只保存模型，不假装有本地推理后端
+
+```ts
+import { ai } from 'sindremobile'
+import { createWeChatModelStore } from 'sindremobile/ai/models-wechat'
+// sha256 是业务已采用的标准 SHA-256 摘要器：(bytes: Uint8Array) => Promise<64位十六进制字符串>。
+// 宿主已经提供 Web Crypto SHA-256 时，可以不传。没有摘要能力不降级到 MD5 或 SHA-1。
+const assets = createWeChatModelStore({sha256})
+ai.configure({platform:'weapp', assets})
+ai.models.register(authorizedModel)             // 只登记应用有权使用的模型权重
+const downloaded = await ai.models.download(authorizedModel.id)
+if (!downloaded.ok) console.warn(downloaded.message) // 如配额不足
+await ai.models.clearCache({persistent:true}) // 只删 SDK 的模型目录
+```
+
+使用[官方文件管理器](https://docs.taro.zone/docs/apis/files/FileSystemManager)异步读写应用私有目录；应用再启动需重新注册相同模型元数据，校验磁盘后无需重新下载。下载与读取时核对字节数及 SHA-256，只有写完才改成正式文件名。平台存储配额以设备为准。没有可用文件系统或摘要器时返回 `unsupported`，不会转用网络推理。这个接口不提供微信 MediaPipe 桥；微信真机 AppID 和真实模型配额需单独验收。
