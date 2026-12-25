@@ -54,7 +54,7 @@ jobs:
              ! git diff --quiet HEAD^1 HEAD -- ':(top)src/connect' ':(top)src/index.ts' ':(top)src/platform' \
                ':(top)package.json' ':(top)bun.lock' ':(top)qa/nearby-consumer.mjs' ':(top)qa/nearby-chat.mjs' ':(top)qa/nearby-call.mjs' ':(top)qa/connect' ':(top)cli' ':(top)config' ':(top).github/workflows/p0.yml'; then
             node nearby-consumer.mjs --browser
-            (cd connect && bun install --frozen-lockfile && node peer-session.mjs)
+            (cd connect && bun install --frozen-lockfile && node peer-session.mjs && node call-session.mjs)
             node nearby-chat.mjs
             node nearby-call.mjs
           fi

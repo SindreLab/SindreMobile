@@ -94,6 +94,7 @@ export async function call(options:NearbyCallOptions):Promise<Result<NearbyCall>
   const kinds=callKinds(mode),role=caller?'caller':'guest',control=new AbortController()
   let state:State='ready',closed=false,pc:RTCPeerConnection|undefined,peer:NearbyChat|undefined
   let owned:MediaStream|undefined,remote:MediaStream|null=null,off:undefined|(()=>void),done!:()=>void
+  const negotiated=new Map<string,RTCRtpTransceiver>()
   const ended=new Promise<void>(resolve=>{done=resolve})
   function release(stream:MediaStream,local:boolean){
     if(local)for(const track of stream.getTracks()){try{track.stop()}catch{/* 尽量释放其余轨道。 */}}
@@ -120,14 +121,14 @@ export async function call(options:NearbyCallOptions):Promise<Result<NearbyCall>
           if(['disconnected','failed','closed'].includes(connection.iceConnectionState))stop()
         })
         const direction=mode==='screen'?(offering?'sendonly':'recvonly'):'sendrecv'
-        if(offering)for(const kind of kinds)connection.addTransceiver(kind,{direction})
+        if(offering)for(const kind of kinds)negotiated.set(kind,connection.addTransceiver(kind,{direction}))
         else {
           const transceivers=connection.getTransceivers()
           if(transceivers.length!==kinds.length)throw Error('unexpected tracks')
           for(const kind of kinds){
             const t=transceivers.find(x=>x.receiver.track?.kind===kind)
             if(!t)throw Error('missing track')
-            t.direction=direction
+            t.direction=direction;negotiated.set(kind,t)
           }
         }
       }
@@ -156,7 +157,8 @@ export async function call(options:NearbyCallOptions):Promise<Result<NearbyCall>
       if(tracks.some(t=>t.readyState!=='live')){stop();return fail('unavailable')}
       for(const t of tracks){
         if(closed)return fail('cancelled')
-        const transceiver=pc!.getTransceivers().find(x=>x.receiver.track?.kind===t.kind)
+        // 单向发送时不依赖接收轨道；沿用协商该媒体类型时保留的收发器。
+        const transceiver=negotiated.get(t.kind)
         if(!transceiver){stop();return fail('execution_failed')}
         await transceiver.sender.replaceTrack(t)
         if(closed)return fail('cancelled')

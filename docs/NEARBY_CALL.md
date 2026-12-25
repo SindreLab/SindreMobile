@@ -38,4 +38,6 @@ void session.ended.then(clearRemoteView)
 
 默认 Expo 项目无需自行注册；自建宿主按模板登记 `configureNativeChat` 和 `configureNativeCall`（均只登记工厂），硬件仍由系统授权。自建 iOS 宿主只有在已正确配置并签名 ReplayKit 广播上传扩展、App Group、系统选择器和可停止的广播后，才可向 `captureDisplay` 提供该能力。绝不能改用背景截图或假装有授权。Android 模板的 Expo 插件仅登记已锁定版本提供的 MediaProjection 前台服务，不在启动时开启它。参考[原生 WebRTC 平台文档](https://github.com/react-native-webrtc/react-native-webrtc/tree/155.0.2/Documentation)和[浏览器屏幕采集规范](https://www.w3.org/TR/screen-capture/)。
 
+安装 qa/connect 的锁定依赖后，运行 `node qa/connect/call-session.mjs` 验证两个仅绑定 127.0.0.1 的独立 WebRTC 实例：三种模式的远端 RTP 标志、拒绝前零采集和结束后释放。它不采集真实设备，也不声称验证音质或解码。
+
 在已安装本仓及 qa/ 锁定依赖的环境运行 `node qa/nearby-call.mjs`（可用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定 Chromium）。用两个独立的本机浏览器上下文、静音与合成画面验证真实 RTP 到达和解码，检查双端拒绝 / 停止，和系统授权迟到后的释放。模拟设备和浏览器不替代 Android/iPhone 实际相机、扬声器、系统选屏等验收。不是跨网手机 VPN：已有受管隧道的可选接入及缺失的手机数据面另见 [SindreLink 边界](LOCAL_TRANSFER.md)。
