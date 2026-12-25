@@ -1,0 +1,50 @@
+{
+  "testedCode": "db361c35ab3a04f16e4f0eb90ebfba2fa7090fd7",
+  "template": "member",
+  "strictTypeScript": "passed",
+  "platformBuilds": {
+    "h5": "passed",
+    "weapp": "passed (compile only)"
+  },
+  "targetTests": {
+    "node": "26/26",
+    "bun": "26/26"
+  },
+  "disabled": {
+    "browser": "158.0.8127.0",
+    "viewport": "390×844",
+    "requestsBeforeExplicitLogin": 0,
+    "authenticatedReads": 2,
+    "rewardsSandbox": false,
+    "localAccountService": true,
+    "merchantPayments": 0,
+    "externalCalls": 0,
+    "errors": 0,
+    "realDevice": false
+  },
+  "enabled": {
+    "browser": "158.0.8127.0",
+    "viewport": "390×844",
+    "requestsBeforeExplicitLogin": 0,
+    "authenticatedReads": 11,
+    "rewardsSandbox": true,
+    "localAccountService": true,
+    "merchantPayments": 0,
+    "externalCalls": 0,
+    "errors": 0,
+    "realDevice": false
+  },
+  "screenshot": "09-member-benefits-390.png",
+  "screenshotSHA256": "7111b7aa2e07be2f75de084bacbb3017cf6a2b1ff655f20fe39dbf9c621f4843",
+  "notVerified": [
+    "Physical Android Keystore and iPhone Secure Enclave",
+    "Native bridge compilation in Android SDK/Xcode and on-device runtime",
+    "Merchant sandbox/real StoreKit, Alipay, Huawei IAP and WeChat merchant credentials; no purchase or payment",
+    "Physical WeChat Mini Program with real AppID; only generated build"
+  ],
+  "reproduce": [
+    "node cli/index.mjs create <empty-dir> --template member",
+    "bun install --frozen-lockfile && bun run build h5",
+    "node templates/shop/member-browser.mjs <generated-dir> <evidence-dir> --benefits"
+  ]
+}

@@ -15,3 +15,9 @@
 | 订单、离线记录 | 登录→订单→手动选文件确认上传→重新读取服务端 STL；分账户草稿、恢复、显式版本同步、冲突不覆盖。| [订单实测](../templates/orders/evidence/README.md)。预约模板目前收集时段意向，不占用真实商户时段；商城本地草稿不创建实付订单；未部署生产后端。|
 
 同仓构建/平台实测需在最后的组合版本集中进行。当前分支不包含其他小组的完整原生驱动、官方商户配额或用户真机。参见[应用基础](APP_FOUNDATION.md)、[账户与会员](MEMBERSHIP.md)、[地图](MAP_LOCATION.md)、[应用安全](APP_SECURITY.md)及[模板](APP_TEMPLATES.md)。
+
+### 本批公开入口证据（源码 `db361c35`）
+
+- [合成活动开启后的真实 H5 画面](../templates/capabilities/evidence/09-member-benefits-390.png) / [两种模式的测量记录](../templates/capabilities/evidence/member-benefits-sandbox.json)。CLI 生成会员模板、严格 TypeScript、H5 与微信构建通过；微信仅编译，无真实 AppID 或手机验收。
+- Chromium 390×844 实际点击打开 → 取消不提交 → 确认签到 → 余额刷新为 1 → 领取与刷新体验券 → 退出；未选连接前 0 个 API 调用，页面异常、对外调用、真实支付均为 0。沙箱另验证另一账户接受邀请码、每账号 3 个会话、撤销指定会话后返回 401。界面图不是原生或物理设备。
+- 6 个定向测试文件在 Node 24.24.0 与 Bun 1.3.14 均为 26/26。本机 HTTPS 的业务行为不等同真实厂商 SDK；未用生产账户、商户证书或真实订单。新原生模块随生成工程复制，但本轮未编译 Android/iOS 原生插件、未用真机 Keystore/Secure Enclave、未完成商户沙箱链路；这些在合包后由对应设备/合规宿主验收。
