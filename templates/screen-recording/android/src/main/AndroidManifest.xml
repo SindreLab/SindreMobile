@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- 只有构建时选装此模块才合入；不申请音频、网络、媒体库或无障碍服务权限。 -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <application>
+    <activity android:name="sindre.mobile.screen.CaptureConsentActivity" android:exported="false"
+      android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" android:excludeFromRecents="true"
+      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+    <service android:name="sindre.mobile.screen.CaptureService" android:exported="false"
+      android:foregroundServiceType="mediaProjection" android:stopWithTask="true" />
+  </application>
+</manifest>

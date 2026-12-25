@@ -53,7 +53,7 @@ permission.request(name)/ensure(name)/getStatus(name)/openSettings(name)/request
 ## 综合能力扩展（候选 API）
 - 应用基础：state.set、router.push、app.onError、logger.info、i18n.setLanguage、theme.set、app.checkUpdate/getCrashReport/openLink/openApp。
 - 文件数据：file.pick/read/zip/unzip/preview、pdf.open、db.query、secureStorage.set、storage.backup/restore、sync.start、download.resume。
-- 图像智能：[OCR、文档扫描、背景移除](AI_OPTIONAL_TASKS.md) 与已选配视觉任务；[图片裁剪、压缩、标注和通用二维码](IMAGE_TOOLS.md) 已接统一入口；screen.record 仍按实际平台能力核对，不将系统录屏候选写成支持。
+- 图像智能：[OCR、文档扫描、背景移除](AI_OPTIONAL_TASKS.md) 与已选配视觉任务；[图片裁剪、压缩、标注和通用二维码](IMAGE_TOOLS.md) 已接统一入口；[screen.record](SCREEN_RECORDING.md) 提供 Android 10+ 显式选装的本地无声录屏；默认不装，iOS/微信/H5 明确降级，实体机另验。
 - 语音 AI：speech.recognize/synthesize、audio.denoise、ai.chat/stream/infer 见 [选配任务](AI_OPTIONAL_TASKS.md)；本地视觉与模型下载见 [AI_TASKS](AI_TASKS.md)。其他候选调用不作为已实现声明。
 - 设备互联：lan.scan/discover/sendFile、network.check、tcp.connect、udp.send、mqtt.connect、bluetooth.write、serial.connect、server.start、p2p.connect、remote.connect；后期评估 SindreLink 集成。
 - 系统集成：widget、overlay、pip、shortcut、share、intent、keyboard、display、cast、printer、health、map、payment、purchase。按平台授权、政策及设备能力验证，不承诺全部支持。

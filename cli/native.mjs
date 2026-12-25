@@ -102,6 +102,10 @@ export function prepareNativeProject(root, host, env, { install = true } = {}) {
   }
   const modules = realpathSync(join(template, 'node_modules'))
   mkdirSync(host)
+  if (env.SINDRE_SCREEN_RECORD === '1') {
+    cpSync(join(root,'templates','screen-recording'),join(host,'modules','sindre-screen-recording'),
+      {recursive:true,force:false,errorOnExist:true,filter:isStarterSource})
+  }
   const speechSelected=stageSpeech(root,host,env)
   const languageSelected=stageMediaPipeLanguage(root, host, env.SINDRE_MEDIAPIPE_LANGUAGE_MODELS)
   stageMediaPipe(root, host, env.SINDRE_MEDIAPIPE_MODEL, env.SINDRE_MEDIAPIPE_MODELS,languageSelected)

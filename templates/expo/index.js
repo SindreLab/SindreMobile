@@ -4,6 +4,7 @@ import { AppState, NativeModules, PermissionsAndroid, Platform } from 'react-nat
 import Zeroconf from 'react-native-zeroconf'
 import { setNativeActionHosts } from 'sindremobile/system/actions'
 import { configureNativeNearby, configureNativeChat, configureNativeHttps } from 'sindremobile/connect'
+import { setScreenRecordingHost } from 'sindremobile/hardware/controls'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { CameraHost } from 'sindremobile/hardware/camera/expo'
 import FieldNotes from './examples/field-notes/pages/index/index'
@@ -19,6 +20,12 @@ if (Platform.OS === 'android' || Platform.OS === 'ios') configureNativeNearby({
     if (s === 'background') stop()
   }); return () => listener.remove() },
 })
+
+// 显式选装才有原生模块。此处只读取能力，不弹窗、不录音、不采集屏幕。
+if (Platform.OS === 'android') {
+  const projection = require('expo-modules-core').requireOptionalNativeModule('SindreScreenRecording')
+  if (projection) setScreenRecordingHost(projection)
+}
 
 // 注册剪贴板方法不读取任何内容；只会在前台用户点击复制 / 读取预览时加载官方 Expo 模块。
 if (Platform.OS === 'android' || Platform.OS === 'ios') setNativeActionHosts({clipboard:{

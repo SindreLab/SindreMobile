@@ -53,6 +53,6 @@ if (enabled.ok) await automation.tap('preview-order')
 | 打开声明的应用 | 系统应用链接或 Android 可选应用宿主 | 已声明小程序目标 | 已声明 HTTPS 页面 |
 | 跨应用各位置注入、全局 Home、屏幕读取、输入法接管 | 本通用库不安装辅助服务、不默认支持 | 不支持 | 不支持 |
 
-Android 公共 `AccessibilityService` 是特殊授权与分发政策能力：只有具备相应业务资格、明确披露并获得用户同意的独立应用才可评估启用，需要专门服务配置、可见状态及停止，不能作为通用自动运行助手。此版本没有 Android AccessibilityService / MediaProjection 驱动，不得宣称跨应用手势、文字搜索或通用系统截屏已实现；iOS 与微信也无通用公共跨应用输入接口。开发测试使用显式注册的合成业务回调，不访问系统界面、实际用户资料或目标应用。
+Android 公共 `AccessibilityService` 是特殊授权与分发政策能力：只有具备相应业务资格、明确披露并获得用户同意的独立应用才可评估启用，需要专门服务配置、可见状态及停止，不能作为通用自动运行助手。此版本没有通用 Android AccessibilityService；[显式选装的 Android 系统录屏](SCREEN_RECORDING.md)逐次使用 MediaProjection、可见通知和独立停止入口，不授予跨应用手势、文字搜索或静默截屏能力；iOS 与微信也无通用公共跨应用输入接口。开发测试使用显式注册的合成业务回调，不访问系统界面、实际用户资料或目标应用。
 
 官方依据：[React Native PermissionsAndroid](https://reactnative.dev/docs/permissionsandroid)、[React Native Linking](https://reactnative.dev/docs/linking)、[Expo Camera](https://docs.expo.dev/versions/v58.0.0/sdk/camera/)、[Google Play AccessibilityService](https://support.google.com/googleplay/android-developer/answer/10964491)。

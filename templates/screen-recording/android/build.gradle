@@ -1,0 +1,7 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'sindre.mobile.screen'
+version = '0.0.0'
+android { namespace 'sindre.mobile.screen' }
