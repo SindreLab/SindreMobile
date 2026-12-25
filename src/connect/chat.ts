@@ -41,16 +41,39 @@ function privateAddress(address:string) {
   const [a,b]=parts.map(Number)
   return a===10||a===127||a===169&&b===254||a===172&&b>=16&&b<=31||a===192&&b===168
 }
-function description(source:unknown,type:'offer'|'answer') {
+export type CallMode = 'audio'|'video'|'screen'
+export function callKinds(mode:CallMode): readonly ('audio'|'video')[] {
+  return mode==='video'?['audio','video']:mode==='audio'?['audio']:['video']
+}
+const callPrefix=(mode:CallMode)=>'sindre-call/1 '+mode+' '
+function description(source:unknown,type:'offer'|'answer',mode?:CallMode) {
   if(typeof source!=='string'||source.length>32768)throw bad()
-  const version=source.startsWith(marker)?marker:source.startsWith(oldMarker)?oldMarker:undefined
+  const version=mode?(source.startsWith(callPrefix(mode))?callPrefix(mode):undefined):source.startsWith(marker)?marker:source.startsWith(oldMarker)?oldMarker:undefined
   if(!version)throw bad()
   const doc=JSON.parse(source.slice(version.length))
   if(doc?.type!==type||typeof doc.sdp!=='string'||doc.sdp.length>31000)throw bad()
   const lines:string[]=doc.sdp.split(/\r?\n/)
   const media=lines.filter(l=>l.startsWith('m='))
-  if(media.length!==1||!/^m=application \d+ UDP\/DTLS\/SCTP webrtc-datachannel$/.test(media[0])||
+  const control=media.filter(m=>/^m=application \d+ UDP\/DTLS\/SCTP webrtc-datachannel$/.test(m))
+  const kinds=mode?callKinds(mode):[]
+  if(control.length!==1||media.length!==kinds.length+1||
     lines.some(l=>l.startsWith('a=ice-lite')||l.startsWith('a=remote-candidates:')))throw bad()
+  const session=lines.slice(0,lines.indexOf(media[0]))
+  const inherited=session.filter(l=>l.startsWith('a=fingerprint:'))
+  for (const kind of kinds) {
+    const allowed=mode==='screen'?(type==='offer'?'sendonly':'recvonly'):'sendrecv'
+    const found=media.filter(m=>/^m=(audio|video) \d+ UDP\/TLS\/RTP\/SAVPF \d+(?: \d+)*$/.exec(m)?.[1]===kind)
+    if(found.length!==1)throw bad()
+    const ix=lines.indexOf(found[0]),next=lines.findIndex((l,i)=>i>ix&&l.startsWith('m='))
+    const section=lines.slice(ix+1,next<0?undefined:next)
+    const directions=section.filter(l=>/^a=(?:sendrecv|sendonly|recvonly|inactive)$/.test(l))
+    if(directions.length!==1||directions[0]!=='a='+allowed||!section.includes('a=rtcp-mux'))throw bad()
+  }
+  // 每种已协商媒体必须使用和控制通道完全一致的 DTLS 身份；允许会话级或分节声明。
+  if(mode && media.some(m=>{
+    const ix=lines.indexOf(m),next=lines.findIndex((l,i)=>i>ix&&l.startsWith('m='))
+    return !inherited.length&&!lines.slice(ix+1,next<0?undefined:next).some(l=>l.startsWith('a=fingerprint:'))
+  }))throw bad()
   const candidates=lines.filter(l=>l.startsWith('a=candidate:'))
   if(!candidates.length||candidates.length>32)throw new JoinFault('unavailable')
   for(const candidate of candidates){
@@ -62,13 +85,16 @@ function description(source:unknown,type:'offer'|'answer') {
     if(ip!=='0.0.0.0'&&ip!=='::'&&!privateAddress(ip))throw bad()
   }
   const fingerprints=lines.filter(l=>l.startsWith('a=fingerprint:'))
-  if(fingerprints.length!==1)throw bad()
+  if(!fingerprints.length||new Set(fingerprints).size!==1||(!mode&&fingerprints.length!==1))throw bad()
   const fp=/^a=fingerprint:sha-256 ((?:[0-9a-f]{2}:){31}[0-9a-f]{2})$/i.exec(fingerprints[0])
   if(!fp)throw bad()
   return { version,compact:doc.code==='hash', rtc:{type,sdp:doc.sdp} as RTCSessionDescriptionInit, fingerprint:fp[1].replaceAll(':','').toUpperCase() }
 }
 /** 校验输入确为本库当面交换的受约束 SDP，不解释为 URL 或命令。 */
-export function inspectChatSignal(source:string,role:'invite'|'reply'){description(source,role==='invite'?'offer':'answer')}
+export function inspectChatSignal(source:string,role:'invite'|'reply'){
+  const kind=/^sindre-call\/1 (audio|video|screen) /.exec(source)?.[1] as CallMode|undefined
+  description(source,role==='invite'?'offer':'answer',kind)
+}
 function currentNative(){
   try{return nativeRuntime?.available()?nativeRuntime:undefined}catch{return undefined}
 }
@@ -87,8 +113,13 @@ async function comparison(offer:string,answer:string,compact:boolean,digest:Chat
   return digits.match(/.{4}/g)!.join(' ')
 }
 /** 用户选定的两端离线交换信令并核对同一码；不使用公网服务器、媒体采集或静默信任。 */
-export async function chat(options:NearbyChatOptions):Promise<Result<NearbyChat>> {
-  const fail=(reason:Reason)=>capabilityFailure<NearbyChat>('nearby.chat','peer',reason,{
+export function chat(options:NearbyChatOptions):Promise<Result<NearbyChat>> { return connectPeer(options) }
+/** 共享配对过程。普通聊天只接受数据，媒体邀请使用独立版本、类型和 SDP 约束。 */
+export async function connectPeer(options:NearbyChatOptions, media?:{
+  mode:CallMode
+  prepare:(pc:RTCPeerConnection,caller:boolean)=>void
+}):Promise<Result<NearbyChat>> {
+  const fail=(reason:Reason)=>capabilityFailure<NearbyChat>(media?'nearby.call':'nearby.chat','peer',reason,{
     unsupported:'当前端没有已接入的 WebRTC 数据通道；不会改用云中转。',permission_denied:'双方尚未确认同一码，未建立会话。',
     unavailable:'没有可用的局域网连接，或等待超时。',execution_failed:'邀请/答复或连接不符合此局域网会话要求。',cancelled:'本次会话已取消。',
   }[reason])
@@ -101,6 +132,7 @@ export async function chat(options:NearbyChatOptions):Promise<Result<NearbyChat>
   if(typeof AbortController!=='function' || !open)return fail('unsupported')
   const ms=options.timeoutMs??120000
   if(!Number.isInteger(ms)||ms<1||ms>300000)return fail('execution_failed')
+  const channelProtocol=media?'sindremobile.call.1.'+media.mode:protocol
   const offerer=options.invite===undefined,ctl=new AbortController(),end=deferred<never>()
   const ready=deferred<RTCDataChannel>(),approved=deferred<void>()
   let pc:RTCPeerConnection|undefined,dc:RTCDataChannel|undefined,session:NearbyChat|undefined,closed=false,localOk=false,remoteOk=false
@@ -127,7 +159,7 @@ export async function chat(options:NearbyChatOptions):Promise<Result<NearbyChat>
   function bind(channel:RTCDataChannel,fixed:boolean) {
     // 原生 libwebrtc 将可靠通道的未设置值返回 -1；只对本端显式建立的固定通道接受该约定。
     const unlimited=(value:number|null)=>value==null||(fixed&&value===-1)
-    if(closed||dc||channel.label!==protocol||channel.protocol!==protocol||!channel.ordered||
+    if(closed||dc||channel.label!==channelProtocol||channel.protocol!==channelProtocol||!channel.ordered||
       (fixed&&(!channel.negotiated||channel.id!==0))||!unlimited(channel.maxRetransmits)||!unlimited(channel.maxPacketLifeTime)){try{channel.close()}catch{};interrupt('execution_failed');return}
     dc=channel
     dc.binaryType='arraybuffer'
@@ -137,7 +169,7 @@ export async function chat(options:NearbyChatOptions):Promise<Result<NearbyChat>
     if(dc.readyState==='open')ready.resolve(dc);else dc.addEventListener('open',()=>ready.resolve(channel),{once:true})
   }
   async function connect():Promise<NearbyChat>{
-    const incoming=!offerer?description(options.invite,'offer'):undefined
+    const incoming=!offerer?description(options.invite,'offer',media?.mode):undefined
     pc=open!(local)
     const current=pc;live()
     const gathered=deferred<void>()
@@ -146,11 +178,11 @@ export async function chat(options:NearbyChatOptions):Promise<Result<NearbyChat>
     current.addEventListener('connectionstatechange',()=>{if(current.connectionState==='failed'&&!closed)interrupt('unavailable')})
     // Android 的 DCEP 入站元数据不含子协议。双方各自显式建立同一个可靠通道，
     // 不用“相信未知协议”作为兼容方式；浏览器仍可接收本分支的早期 v1 邀请。
-    const version=incoming?.version??marker, fixed=version===marker
+    const version=incoming?.version??(media?callPrefix(media.mode):marker), fixed=version!==oldMarker
     current.addEventListener('datachannel',e=>{if(fixed||offerer){e.channel.close();interrupt('execution_failed')}else bind(e.channel,false)})
-    if(fixed)bind(current.createDataChannel(protocol,{ordered:true,protocol,negotiated:true,id:0}),true)
+    if(fixed)bind(current.createDataChannel(channelProtocol,{ordered:true,protocol:channelProtocol,negotiated:true,id:0}),true)
     if(!offerer)await current.setRemoteDescription(incoming!.rtc)
-    live()
+    live();media?.prepare(current,offerer);live()
     await current.setLocalDescription(offerer?await current.createOffer():await current.createAnswer());live();gather()
     const iceDeadline=setTimeout(()=>gathered.reject(new JoinFault('unavailable')),Math.min(8000,ms))
     try{await Promise.race([gathered.promise,end.promise])}finally{clearTimeout(iceDeadline)}
@@ -159,9 +191,9 @@ export async function chat(options:NearbyChatOptions):Promise<Result<NearbyChat>
     const localDescription=current.localDescription
     if(!localDescription)throw bad()
     const packed=version+JSON.stringify({type:localDescription.type,sdp:localDescription.sdp,code:digest?'hash':'full'})
-    const own=description(packed,offerer?'offer':'answer')
+    const own=description(packed,offerer?'offer':'answer',media?.mode)
     const reply=await options.exchange(packed,offerer?'invite':'reply',ctl.signal);live()
-    const remote=offerer?description(reply,'answer'):incoming!
+    const remote=offerer?description(reply,'answer',media?.mode):incoming!
     if(own.version!==remote.version)throw bad()
     if(offerer)await current.setRemoteDescription(remote.rtc)
     live()

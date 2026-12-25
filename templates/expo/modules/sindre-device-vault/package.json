@@ -1,0 +1,6 @@
+{
+  "name": "sindre-device-vault",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Application-local native file key custody; no exported key bytes."
+}

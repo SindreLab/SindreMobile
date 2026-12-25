@@ -3,6 +3,7 @@ import {Action,Entry,Group} from 'sindremobile/ui'
 import type {MemberOverview} from 'sindremobile/membership'
 import {configuredDesk,type Desk} from './workspace/adapter'
 import {Password} from './workspace/parts'
+import {LiveMemberBenefits} from './LiveMemberBenefits'
 
 /** 样例卡继续离线可用。只有明确打开并登录后，才请求用户自己的账户服务。 */
 export function LiveMemberCenter() {
@@ -45,6 +46,7 @@ export function LiveMemberCenter() {
       <Entry title={value.points===null?'积分未接入':'积分余额：'+value.points}/>
       {value.plans===null?<Entry title="付费方案未接入"/>:value.plans.length?value.plans.map(p=><Entry key={p.id} title={p.title} note={p.amountMinor+' 最小货币单位（'+p.currency+'） · '+p.period+' · '+(p.autoRenew?'自动续费':'不自动续费')+' · '+p.cancelGuide}/>):<Entry title="暂无可选方案"/>}
       {value.orders===null?<Entry title="账单未接入"/>:value.orders.length?value.orders.map(o=><Entry key={o.reference} title={o.reference} note={o.state+' · '+o.amountMinor+' 最小货币单位（'+o.currency+'）'}/>):<Entry title="暂无交易账单"/>}
+      {client.current&&<LiveMemberBenefits api={client.current} sessions={value.sessions} onOverview={setValue}/>}
     </>}
     {note&&<Entry tone="info" title={note}/>}
   </Group>

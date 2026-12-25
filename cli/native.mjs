@@ -9,7 +9,7 @@ import { arch } from 'node:os'
 import { androidSdk, findProgram, inspectToolchains, NATIVE_ANDROID } from './doctor.mjs'
 import getSampleEndpoint from '../config/sample-endpoint.cjs'
 
-export const EXPO_HOST_FILES = ['package.json', 'bun.lock', 'app.json', 'index.js', 'babel.config.js', 'metro.config.js']
+export const EXPO_HOST_FILES = ['package.json', 'bun.lock', 'app.json', 'index.js', 'babel.config.js', 'metro.config.js', 'with-call-projection.cjs']
 
 const generated = new Set(['node_modules', 'dist', '.expo', '.taro', '.swc', '.git', '.cache', 'test-results'])
 /** 生成 starter 时仅保存源码，不携带本机依赖、产物或环境配置。 */
@@ -102,6 +102,14 @@ export function prepareNativeProject(root, host, env, { install = true } = {}) {
   }
   const modules = realpathSync(join(template, 'node_modules'))
   mkdirSync(host)
+  if (env.SINDRE_SCREEN_RECORD === '1') {
+    cpSync(join(root,'templates','screen-recording'),join(host,'modules','sindre-screen-recording'),
+      {recursive:true,force:false,errorOnExist:true,filter:isStarterSource})
+  }
+  if (env.SINDRE_NATIVE_PERIPHERALS === '1') {
+    cpSync(join(root, 'native', 'peripherals'), join(host, 'modules', 'sindremobile-peripherals'),
+      { recursive: true, force: false, errorOnExist: true, filter: isStarterSource })
+  }
   const speechSelected=stageSpeech(root,host,env)
   const languageSelected=stageMediaPipeLanguage(root, host, env.SINDRE_MEDIAPIPE_LANGUAGE_MODELS)
   stageMediaPipe(root, host, env.SINDRE_MEDIAPIPE_MODEL, env.SINDRE_MEDIAPIPE_MODELS,languageSelected)

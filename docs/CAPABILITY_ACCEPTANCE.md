@@ -1,15 +1,26 @@
 # 哪些能用，哪些还没验过？
 
-本页针对[原始文档清单及历史 CI](INTEGRATION_STATUS.md)的同一批 29 份文件。源码基线是[已合并的 #31](https://github.com/SindreLab/SindreMobile/pull/31)，不是安装包或发布承诺。下表的“入口”是可以追到的源码；“待验”是仍然缺的证据，**不是该平台已通过**。没有把 29 个文件当成 29 个功能算百分比。
+本页针对[原始文档清单及历史 CI](INTEGRATION_STATUS.md)的同一批 29 份文件。本轮在[已合并的 #31](https://github.com/SindreLab/SindreMobile/pull/31)之上集中补实现；候选源码、安装包、真实设备通过是不同的状态。下表的“入口”是可以追到的源码；“待验”是仍然缺的证据，**不是该平台已通过**。没有把 29 个文件当成 29 个功能算百分比。
 
 ## 看结论前，先区分四件事
 
-- **尚缺实现**：主线只在当前进程保存的下载恢复信息，不能叫“退出再打开自动续传”；共享网络只提供了显式绑定的连接/文件/消息，不等于移动 VPN；变换模型或删面不等于布尔和任意拓扑编辑。
+- **#31 之后已补的源码**：HTTP 下载可以跨重启恢复；当面配对通话支持音频、视频与共享画面；STL 支持局部雕刻及可选实体布尔。这不等于进程退出后仍运行、手机 VPN 或任意拓扑修复。详见下表。
 - **平台有意不同**：微信的扫码组件并不是 MediaPipe；iOS 不提供任意应用枚举，Android 录屏需每次系统确认。无等价接口时返回不支持，不以演示桩、OCR、隐式公网服务或 app 自身截图冒充。
-- **明确列为后期/按需**：UWB、LiDAR、专业设备 SDK、LiteRT-LM、Google Nearby 和 SindreLink 移动数据面是评估项。音视频通信、录屏、网格编辑等有独立增量候选时，也须逐项列明平台、支持的操作和限制。
+- **明确列为后期/按需**：UWB、LiDAR、专业设备 SDK、LiteRT-LM、Google Nearby 和 SindreLink 移动数据面是评估项。音视频通信、录屏、网格编辑已补有明确范围的实现，不能替代这些评估项。
 - **代码已有、证据仍缺**：真机手势/权限、微信生产 AppID、第三方真实账号/地图、官方 LocalSend 首次配对、授权语音权重与设备速度不能由构建、模拟器或者合成回执证明。用户只授权合并源码，当前不发布。
 
-## 按文档查
+## 本轮能直接用什么？
+
+| 用户目标 | 源码与调用指南 | 仍不能据此声称 |
+|---|---|---|
+| 大文件关闭应用后继续 | [带 `resumeKey` 的 HTTP 下载](SYNC_RESUME_STREAM.md)。应用重开并重新调用，校验已提交的分块；业务同步依据服务确认的变更 ID。 | 后台常驻、自动续此前的 LocalSend 传输或任意服务器可续传 |
+| STL 局部雕刻、实体布尔 | [网格编辑](graphics.md)；局部修改工作副本，实体布尔按需使用 Manifold。 | 所有破损模型都能作布尔，或有真实牙模在实体设备上的帧率 |
+| 当面语音、视频及共享画面 | [双方同意后开始](NEARBY_CALL.md)，H5/原生使用已登记的 WebRTC 宿主。 | 移动 VPN；微信默认本地音视频通话；iOS 默认具有发送屏幕的扩展 |
+| Android 系统录屏与硬件 | [选装录屏](SCREEN_RECORDING.md)每次经系统确认、有持续通知与停止；[外设](DEVICE_CONTROLS.md)可单独被 starter 打包。 | 进入无障碍设置就是跨应用自动化，或 SDK 编译等同实体录制验证 |
+| 本地账户资料与可选收银 | [文件保险箱](APP_SECURITY.md)、[服务端确认的会员与渠道](MEMBERSHIP.md)。 | 沙箱账单是生产扣费或商店收据，或没有支持模块的设备可使用原生密钥 |
+| 扫码、模型缓存、摄像头实时预览 | [微信可见连续扫码](CAMERA.md)、[微信模型缓存](AI_TASKS.md)、[可见实时预览](MEDIA_LIVE.md)；不能逐帧分析不妨碍单独预览。 | H5 图库截图等于真实微信摄像头；缓存一个模型就能在微信运行 MediaPipe |
+
+## 按原始文档查
 
 | 原始文档 | 可追溯入口 | 不应误读为 |
 |---|---|---|
@@ -42,6 +53,16 @@
 | [STRUCTURE](STRUCTURE.md) | [模块源码](../src)、[公开包路径](../package.json) | 每个设想中的子目录都必须创建空模块 |
 | [WIRELESS](WIRELESS.md) | [Wi-Fi/蓝牙及权限](../src/hardware)、[权限恢复](../src/system/permission) | 连接 SDK 设备等于系统配对；普通应用可无提示切换任意网络 |
 | [graphics](graphics.md) | [STL、测量和几何](../src/graphics)、[基础网格编辑](../src/graphics/mesh-edit.ts) | 仿射/删面等于任意实体布尔；合成模型帧率代表真实牙模 |
+
+### 后续工程指南也要分清
+
+这些指南说明如何调用和验证上表，不是新的原始需求。支持条件以具体平台和宿主为准：
+
+- **界面、应用、账户：**[主题与手势](UI.md)、[应用基础](APP_FOUNDATION.md)、[业务能力](BUSINESS_CAPABILITY_STATUS.md)。实际手机的触感、性能和主观审美仍须单独验。
+- **硬件、权限：**[系统服务](SYSTEM_SERVICES.md)、[外设](DEVICE_CONTROLS.md)、[配对/NFC/生物认证](HARDWARE_ACTIONS.md)、[权限与应用内操作](PERMISSIONS_AUTOMATION.md)、[Android 录屏](SCREEN_RECORDING.md)。生成工程不是已经许可访问设备。
+- **媒体、图形：**[播放控制](MEDIA_CONTROLS.md)、[编辑](MEDIA_EDITING.md)、[实时预览](MEDIA_LIVE.md)、[图片及二维码](IMAGE_TOOLS.md)、[原生 STL 试验](native-stl-lab.md)。受控输入不是实体手机现场采集。
+- **AI：**[原生宿主](AI_NATIVE.md)、[可选任务与服务](AI_OPTIONAL_TASKS.md)、[视觉、文本、音频和模型](AI_TASKS.md)。不替用户选外部服务、上传资料或下载受许可约束的权重。
+- **文件、同步、通信：**[数据与传输](FILE_DATA_STREAMS.md)、[HTTP 恢复及业务同步](SYNC_RESUME_STREAM.md)、[附近聊天](NEARBY_CHAT.md)、[自愿通话](NEARBY_CALL.md)。不同协议的进度和回执不能互换。
 
 ### 本批独立开发自检（不是集中验收）
 

@@ -4,6 +4,10 @@ import { controls, notSupported, unit, type NativeControlHost, type ControlDrive
 export type { Battery, Strength, DeviceInfo } from './core.ts'
 
 export type { NativeControlHost } from './core.ts'
+export type { ScreenClip, ScreenRecordOptions, ScreenRecordingHost } from './recording.ts'
+let recording: import('./recording.ts').ScreenRecordingHost | undefined
+/** 原生启动入口可选绑定；不申请授权，也不读屏。默认 CLI 在选装后自动绑定。 */
+export function setScreenRecordingHost(host?: import('./recording.ts').ScreenRecordingHost) { recording = host }
 let hosts: NativeControlHost = {}
 /** 仅应用原生入口配置一次：setNativeControlHosts({battery: Battery, haptics: Haptics, brightness: Brightness})。 */
 export function setNativeControlHosts(value:NativeControlHost={}){hosts={...value};return {ok:true as const,value:undefined}}
@@ -11,7 +15,7 @@ const wakeTag='sindremobile:controls:'+Math.random().toString(36).slice(2)
 function driver():ControlDriver {
   const h=hosts
   return {
-    platform:Platform.OS, active:()=>AppState.currentState==='active',
+    platform:Platform.OS, recording: Platform.OS === 'android' ? recording : undefined, active:()=>AppState.currentState==='active',
     info(){return {platform:Platform.OS==='android'?'android':Platform.OS==='ios'?'ios':'unknown',
       ...(h.device?.osVersion?{osVersion:h.device.osVersion}:Platform.Version!=null?{osVersion:String(Platform.Version)}:{}),
       ...(h.device?.modelName?{model:h.device.modelName}:{})}},

@@ -45,7 +45,7 @@ if (await m.hasAccess('file.upload')) showUpload()
 
 ### 微信小程序收银台（显式按需）
 
-`import {createWechatPaymentPresenter} from 'sindremobile/membership/wechat'`。把宿主已鉴权的 `getTicket(reference)` 交给该适配，再提供给 `createMembership`。它只把服务端为本笔订单签发的参数白名单交给 `wx.requestPayment`；不会向商户代签或接触私钥，不支持时不改跳其他供应商。收银台成功回调仍须查询服务端核过的订单。此 PR 只做了合成参数的桥接测试，**不是商户小程序在线支付验收**。其他渠道需由应用注入自己的官方适配。见[微信支付官方小程序说明](https://pay.wechatpay.cn/doc/v3/merchant/4012791898)。
+`import {createWechatPaymentPresenter} from 'sindremobile/membership/wechat'`。把宿主已鉴权的 `getTicket(reference)` 交给该适配，再提供给 `createMembership`。它只把服务端为本笔订单签发的参数白名单交给 `wx.requestPayment`；不会向商户代签或接触私钥，不支持时不改跳其他供应商。收银台成功回调仍须查询服务端核过的订单。此 PR 只做了合成参数的桥接测试，**不是商户小程序在线支付验收**。其他渠道可用下方内置适配，或注册自己的一个渠道。见[微信支付官方小程序说明](https://pay.wechatpay.cn/doc/v3/merchant/4012791898)。
 
 **账号变化期间的收银台。** 收到新登录或退出时调用 `invalidate()`：旧账号仍在等待确认的报价不再打开渠道；已向系统提交的交易不能由客户端撤销，但迟到的回执和待核对编号不会显示到新账号。原账号再次登录后从自己的服务端订单列表恢复，不能用界面状态推断已付款。
 
@@ -60,3 +60,43 @@ if (await m.hasAccess('file.upload')) showUpload()
 `account.getInfo()` 向账号服务重新读取；`await account.updateInfo({displayName:'我的工作室'})` 仅发送显示名，然后重新取回本人资料。角色和权益不可借此修改。`account.resetPassword(identifier)` 是由宿主发起的正式找回请求，SMS、邮件、凭据校验仍属于认证提供方；返回不表示密码已经更改。
 
 `const sub=createSubscription(mySubscriptionService)`；`await sub.cancel(intent=>showConsent(intent.explanation))` 停**未来自动续费**，而不是即刻收回已付权益；`await sub.restore(intent=>showConsent(intent.explanation))` 向宿主核对已有购买，不发起新购买。服务端的 `prepare/apply/receipt/status` 必须属于同一账号和官方渠道，动作按一次性 ticket 幂等。取消、恢复均需用户确认；断网保留 `sub.getPending()`，用 `sub.getReceipt(ticket)` 核对。状态 applied 只来自服务端核过的操作回执；没有提供方时不要启用按钮。本次路径使用合成服务验证，没有操作真实订阅。
+
+### 同一个入口，按设备选择渠道
+
+```ts
+import { createMembership } from 'sindremobile/membership'
+import { createAlipayPresenter, createHuaweiPaymentPresenter } from 'sindremobile/membership/channels'
+import { createApplePaymentPresenter } from 'sindremobile/membership/apple'
+
+const pay = createMembership(myMemberService, [
+  createAlipayPresenter({host: aliSdk, getTicket: api.getAliTicket}),
+  createHuaweiPaymentPresenter({host: hmsIap, getTicket: api.getHuaweiTicket, deliver: api.deliverHuawei}),
+  createApplePaymentPresenter({getTicket: api.getAppleTicket, deliver: api.deliverApple}),
+])
+const channels = await pay.getChannels()  // 用于画渠道选择器；不代表商户已获准售卖
+// 用户选中渠道后调用，不能用未选渠道替换：
+await pay.checkout({planId, channel: selectedChannel, confirm: showFullPriceAndRenewal})
+```
+
+* **支付宝（App Pay）**：原生宿主提供 `alipay(signedOrder)`，如 [React Native 桥](https://github.com/uiwjs/react-native-alipay)；业务后台按[支付宝 App 支付规范](https://opendocs.alipay.com/open/204/105051)签发本单完整订单串。客户端核对金额、币种和方案后原样传递，不实现免密代扣，收银结果不替代商户异步通知。这里不是小程序、H5 收单或 iOS 数字商品规则的替代方案。
+* **Apple IAP（StoreKit 2）**：生成的 Expo iOS 宿主自动链接原生模块；SKU、店面标准价格、币种、商品类型与本人 `appAccountToken` 均须匹配。未接促销价或特殊优惠时不要向用户承诺该价。服务端核验[交易凭证](https://developer.apple.com/documentation/storekit/transaction)，按商家目录把它归属到本人已确认订单，履约并按交易号幂等回执后才 finish。启动或回前台调用 `apple.recoverUnfinished(accountToken)`，也可监听 `apple.onTransactionsChanged(...)`；只有已核实的交易会结束，不自动开启新购买。模拟器测试与 App Store 商户验收是两件事。
+* **华为 IAP（可选 Android HMS）**：业务选择 [HMS 官方 React Native 插件](https://github.com/HMS-Core/hms-react-native-plugin/tree/master/react-native-hms-iap)，把它的 IAP 模块传入 `host`；未加载时不显示此渠道，不影响其他端。核对已选 SKU、绑定、价格及续订属性后打开系统收银台，向服务端原样提交签名数据。只有收到匹配的已履约回执才消耗可消耗商品；`huawei.recoverOrder(reference)` 分页核对本单购买记录，不重新购买。
+* **取消、断线、切账号**：技术可用性由宿主检测，可卖哪些商品由商户及商店决定。确认后发现商品或金额变化会在弹收银台前报错；已交给厂商但结果未知时只核对原单。不要将“已提交”显示成“已付款”。退出或换用户后调用 `pay.invalidate()` 并丢弃本账户的恢复任务。
+* **验收边界**：接口测试只用本机服务与模拟厂商回执；未使用商户证书、苹果/华为/微信账号，未完成厂商沙箱或真机购买、续费、退款的端到端验收。本库不签发支付订单、实现收据验证后端或自动部署商户服务。
+
+### 会员活动、设备限制与删除账号
+
+```ts
+import { createMemberBenefits } from 'sindremobile/membership'
+const activity = createMemberBenefits(currentUser.id, api.myRewards)
+const view = await activity.getStatus()
+const receipt = await activity.checkIn(i => showConfirm(i.title, i.explanation))
+// receipt.state === 'applied' 才能提示成功；余额重读 getStatus()，不在客户端 +1。
+activity.close() // 退出登录或切换用户
+```
+
+`getStatus()` 一次取得当前账号的积分、签到、券、邀请码及活跃设备数量与上限。未开通的单项为 `null`；可选的动作有 `claimCoupon(券ID,confirm)`、`acceptInvitation(对方邀请码,confirm)` 和 `revokeDeviceSession(公开会话ID,confirm)`。不读取通讯录、不群发邀请、不把访问令牌当设备号。**真正的设备上限由登录服务在签发会话前执行**；客户端只展示和请求撤销。结果不明保留 `getPending()?.ticket`，用 `getReceipt(ticket)` 查证，不自动重复。跨进程恢复从自己的已鉴权服务列出待办；公开编号不构成授权。
+
+服务实现 `status/prepare/apply/receipt`：准备时不写；在后台把账号、动作、目标、有效期和一次性 ticket 绑定，提交与发奖幂等，核对回执再读最新视图。仓库内 `templates/orders/member-benefits.mjs` 是可选择的**合成 HTTPS 回环沙箱**，验证一次签到、体验券、邀请码与设备会话上限，进程退出即清空；不是商业积分系统。真实业务的邀请奖励、防刷、跨账户访问控制、积分台账/过期、服务持久化必须在后台执行。
+
+`createAccount` 的可选 `deletion(token)` 返回同样的准备／幂等执行／查询服务。调用 `account.deleteAccount(intent=>showConfirm(intent.title,intent.explanation))`，取消不写，待审核或掉线不显示已删除，只有本人后端返回 `applied` 才清除客户端会话。原单可 `getDeletionReceipt(ticket)`，服务端应按自身合规要求重新验证身份、处理已撤销会话的后续通知；本库不在手机上冒充删除云端数据。

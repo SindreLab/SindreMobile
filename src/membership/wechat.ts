@@ -1,3 +1,4 @@
+import {CheckoutNotPresented,beforePresentation} from './checkout-guard.ts'
 import type { PaymentPresenter } from './index'
 export type WechatPaymentTicket = Readonly<{
   reference: string
@@ -29,13 +30,17 @@ export function createWechatPaymentPresenter(options: {
     throw Error('收银回调超时配置无效。')
   return {
     channel: 'wechat-pay',
+    isAvailable() {
+      const h = options.host ?? (globalThis as typeof globalThis & { wx?: WechatPaymentHost }).wx
+      return typeof h?.requestPayment === 'function'
+    },
     async present(reference, signal) {
       const h = options.host ?? (globalThis as typeof globalThis & { wx?: WechatPaymentHost }).wx
       if (!h || typeof h.requestPayment !== 'function')
-        throw Error('仅在已接入商户的微信小程序中提供该渠道。')
-      if (signal?.aborted) throw Error('操作已取消。')
-      const p = await options.getTicket(reference, signal)
-      if (signal?.aborted) throw Error('操作已取消。')
+        throw new CheckoutNotPresented('仅在已接入商户的微信小程序中提供该渠道。')
+      if (signal?.aborted) throw new CheckoutNotPresented('操作已取消。')
+      const p = await beforePresentation(()=>options.getTicket(reference, signal))
+      if (signal?.aborted) throw new CheckoutNotPresented('操作已取消。')
       if (
         !p ||
         p.reference !== reference ||
@@ -45,7 +50,7 @@ export function createWechatPaymentPresenter(options: {
         !/^prepay_id=[A-Za-z0-9_\-=]{1,115}$/.test(p.package) ||
         !/^[A-Za-z0-9+/=]{1,512}$/.test(p.paySign)
       )
-        throw Error('收银参数无效，不会弹出支付。')
+        throw new CheckoutNotPresented('收银参数无效，不会弹出支付。')
       await new Promise<void>((resolve, reject) => {
         let done = false
         const cleanup = () => {
@@ -69,8 +74,7 @@ export function createWechatPaymentPresenter(options: {
         const timer = setTimeout(fail, timeout)
         signal?.addEventListener('abort', fail, { once: true })
         if (signal?.aborted) {
-          fail()
-          return
+          done=true;cleanup();reject(new CheckoutNotPresented('操作已取消。'));return
         }
         try {
           h.requestPayment({

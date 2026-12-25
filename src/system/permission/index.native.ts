@@ -1,4 +1,5 @@
 import * as RN from 'react-native'
+import { afterSettingsReturn } from './return.native.ts'
 import { hosts } from '../../hardware/wireless/index.ts'
 import {
   AppState,
@@ -136,43 +137,9 @@ async function request(name: PermissionName) {
   if (after.state !== 'granted') throw new NativeIssue('unavailable', '系统尚未确认授权。')
   return after
 }
-async function open(
-  name: PermissionName,
-  { timeoutMs = 90_000, signal }: { timeoutMs?: number; signal?: AbortSignal },
-) {
+async function open(name: PermissionName, options: { timeoutMs?: number; signal?: AbortSignal }) {
   valid(name)
-  if (AppState.currentState !== 'active') throw new NativeIssue('unavailable', '请在应用前台点击设置。')
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000)
-    throw new NativeIssue('execution_failed', '等待时间不在支持范围。')
-  if (signal?.aborted) throw new NativeIssue('cancelled')
-  let away = false,
-    finish!: () => void
-  const resumed = new Promise<void>((yes) => {
-    finish = yes
-  })
-  // iOS 只 inactive 不证明离开过应用；只认实际 background -> active。
-  const sub = AppState.addEventListener('change', (next) => {
-    if (next === 'background') away = true
-    else if (next === 'active' && away) finish()
-  })
-  let timer: ReturnType<typeof setTimeout> | undefined,
-    onAbort = () => {}
-  try {
-    const stop = new Promise<never>((_, no) => {
-      timer = setTimeout(
-        () => no(new NativeIssue('unavailable', '尚未确认返回应用，可稍后重新检查。')),
-        timeoutMs,
-      )
-      onAbort = () => no(new NativeIssue('cancelled'))
-      signal?.addEventListener('abort', onAbort, { once: true })
-    })
-    await Promise.race([Promise.all([Linking.openSettings(), resumed]), stop])
-    return read(name)
-  } finally {
-    if (timer) clearTimeout(timer)
-    signal?.removeEventListener('abort', onAbort)
-    sub.remove()
-  }
+  return afterSettingsReturn(() => Linking.openSettings(), () => read(name), options)
 }
 const port = { read, request, open }
 function guided(options: PermissionOptions): PermissionOptions {

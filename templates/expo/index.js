@@ -3,7 +3,10 @@ import { registerRootComponent } from 'expo'
 import { AppState, NativeModules, PermissionsAndroid, Platform } from 'react-native'
 import Zeroconf from 'react-native-zeroconf'
 import { setNativeActionHosts } from 'sindremobile/system/actions'
-import { configureNativeNearby, configureNativeChat, configureNativeHttps } from 'sindremobile/connect'
+import { configureNativeNearby, configureNativeChat, configureNativeCall, configureNativeHttps } from 'sindremobile/connect'
+import { setNativePeripheralHost } from 'sindremobile/hardware/peripherals'
+import { setExpoSensorHost } from 'sindremobile/hardware/sensor'
+import { setScreenRecordingHost } from 'sindremobile/hardware/controls'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { CameraHost } from 'sindremobile/hardware/camera/expo'
 import FieldNotes from './examples/field-notes/pages/index/index'
@@ -20,6 +23,21 @@ if (Platform.OS === 'android' || Platform.OS === 'ios') configureNativeNearby({
   }); return () => listener.remove() },
 })
 
+// 只登记模块；首次启动不点亮手电筒、不访问外设，也不开始传感器采样。
+if (Platform.OS === 'android' || Platform.OS === 'ios') {
+  const device = require('expo-modules-core').requireOptionalNativeModule('SindreMobilePeripherals')
+  if (device) {
+    setNativePeripheralHost(device)
+    setExpoSensorHost({ Proximity: device })
+  }
+}
+
+// 显式选装才有原生模块。此处只读取能力，不弹窗、不录音、不采集屏幕。
+if (Platform.OS === 'android') {
+  const projection = require('expo-modules-core').requireOptionalNativeModule('SindreScreenRecording')
+  if (projection) setScreenRecordingHost(projection)
+}
+
 // 注册剪贴板方法不读取任何内容；只会在前台用户点击复制 / 读取预览时加载官方 Expo 模块。
 if (Platform.OS === 'android' || Platform.OS === 'ios') setNativeActionHosts({clipboard:{
   setStringAsync: text => require('expo-clipboard').setStringAsync(text),
@@ -31,6 +49,17 @@ if (Platform.OS === 'android' || Platform.OS === 'ios') configureNativeChat({
   available: () => !!NativeModules.WebRTCModule,
   createConnection: config => { const { RTCPeerConnection } = require('react-native-webrtc'); return new RTCPeerConnection(config) },
   sha256: bytes => { const { digest, CryptoDigestAlgorithm } = require('expo-crypto'); return digest(CryptoDigestAlgorithm.SHA256, bytes) },
+})
+
+// 仅显式进入通话才访问官方 WebRTC。接收屏幕不需要相机/麦克风；iOS 不假装已安装 Broadcast Extension。
+if (Platform.OS === 'android' || Platform.OS === 'ios') configureNativeCall({
+  available: () => !!NativeModules.WebRTCModule,
+  foreground: () => AppState.currentState === 'active',
+  onBackground: stop => { const sub = AppState.addEventListener('change', s => { if (s === 'background') stop() }); return () => sub.remove() },
+  createStream: tracks => { const { MediaStream } = require('react-native-webrtc'); return new MediaStream(tracks) },
+  captureUser: constraints => require('react-native-webrtc').mediaDevices.getUserMedia(constraints),
+  ...(Platform.OS === 'android' ? {captureDisplay: () => require('react-native-webrtc').mediaDevices.getDisplayMedia({video:true})} : {}),
+  release: (stream, owned) => stream.release(owned),
 })
 
 // Android / iOS 前台收件桥：只登记工厂。不在首屏生成证书、请求网络权限或开启端口。

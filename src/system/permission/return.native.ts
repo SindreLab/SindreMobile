@@ -1,0 +1,38 @@
+import { AppState } from '../../hardware/wireless/runtime.native.ts'
+import { NativeIssue } from '../../platform/wechat.ts'
+
+/** 复用系统设置往返逻辑；成功展示页面不代表用户改变了设置或授予了权限。 */
+export async function afterSettingsReturn<T>(
+  show: () => Promise<unknown>,
+  read: () => Promise<T>,
+  { timeoutMs = 90_000, signal }: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<T> {
+  if (AppState.currentState !== 'active') throw new NativeIssue('unavailable', '请在应用前台点击设置。')
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000)
+    throw new NativeIssue('execution_failed', '等待时间不在支持范围。')
+  if (signal?.aborted) throw new NativeIssue('cancelled')
+  let away = false
+  let returned!: () => void
+  const resumed = new Promise<void>(resolve => { returned = resolve })
+  // inactive 不能证明用户离开过应用，只认 background → active。
+  const sub = AppState.addEventListener('change', next => {
+    if (next === 'background') away = true
+    else if (next === 'active' && away) returned()
+  })
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let abort = () => {}
+  try {
+    const stopped = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new NativeIssue('unavailable', '尚未确认返回应用，可稍后重新检查。')), timeoutMs)
+      abort = () => reject(new NativeIssue('cancelled'))
+      signal?.addEventListener('abort', abort, { once: true })
+    })
+    await Promise.race([Promise.all([show(), resumed]), stopped])
+    if (signal?.aborted) throw new NativeIssue('cancelled')
+    return await read()
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
+    sub.remove()
+  }
+}

@@ -42,6 +42,8 @@ P0 优先验证扫码、Wi-Fi 检测、BLE 搜索连接及权限拒绝/不支持
 - 计时器基于目标时间恢复显示，不依赖后台 JS 持续运行。测试前后台切换、进程退出、重启、时区变化、权限撤销、重复提醒与取消；无法保证触发时明确警告，不伪造成功。
 
 ## 辅助自动化与主动授权引导
+
+`accessibility.getStatus()` 获取平台能公开报告的辅助偏好；`accessibility.openSettings()` 从用户点击打开 Android 的系统无障碍设置，实际返回后复查。两者都不是读取系统窗口或自动开启辅助服务。
 [已接入的权限批量、设置确认及应用内辅助接口与明确限制](PERMISSIONS_AUTOMATION.md)。Android 系统级辅助服务是单独待评估能力，不属于通用应用默认入口。
 automation.tap/doubleTap/longPress/swipe/scroll/back/home/screenshot/find/tapText/input/openApp/isEnabled/enable：区分应用内部操作与系统级辅助操作。Android 在用户明确开启辅助服务且符合系统及分发政策时适配；iOS 和微信小程序不假设支持跨应用自动化。截图等能力独立检查授权。自动化须由用户明确授权和控制，提供可见运行状态、停止机制，不自动点击系统授权确认、不绕过安全限制。
 permission.request(name)/ensure(name)/getStatus(name)/openSettings(name)/requestAll(names)：默认检查能力与授权状态，优先调用系统授权弹窗；需要手动开启时解释用途并提供直达对应设置的按钮，无法直达则打开应用设置或提供操作指引。返回应用时自动重新检测，授权成功后在适当情况下恢复原操作；拒绝或取消不循环弹窗。区分未授权、永久拒绝、系统限制、设备缺失。只请求当前任务必要权限，不擅自开启权限。
@@ -53,7 +55,7 @@ permission.request(name)/ensure(name)/getStatus(name)/openSettings(name)/request
 ## 综合能力扩展（候选 API）
 - 应用基础：state.set、router.push、app.onError、logger.info、i18n.setLanguage、theme.set、app.checkUpdate/getCrashReport/openLink/openApp。
 - 文件数据：file.pick/read/zip/unzip/preview、pdf.open、db.query、secureStorage.set、storage.backup/restore、sync.start、download.resume。
-- 图像智能：[OCR、文档扫描、背景移除](AI_OPTIONAL_TASKS.md) 与已选配视觉任务；[图片裁剪、压缩、标注和通用二维码](IMAGE_TOOLS.md) 已接统一入口；screen.record 仍按实际平台能力核对，不将系统录屏候选写成支持。
+- 图像智能：[OCR、文档扫描、背景移除](AI_OPTIONAL_TASKS.md) 与已选配视觉任务；[图片裁剪、压缩、标注和通用二维码](IMAGE_TOOLS.md) 已接统一入口；[screen.record](SCREEN_RECORDING.md) 提供 Android 10+ 显式选装的本地无声录屏；默认不装，iOS/微信/H5 明确降级，实体机另验。
 - 语音 AI：speech.recognize/synthesize、audio.denoise、ai.chat/stream/infer 见 [选配任务](AI_OPTIONAL_TASKS.md)；本地视觉与模型下载见 [AI_TASKS](AI_TASKS.md)。其他候选调用不作为已实现声明。
 - 设备互联：lan.scan/discover/sendFile、network.check、tcp.connect、udp.send、mqtt.connect、bluetooth.write、serial.connect、server.start、p2p.connect、remote.connect；后期评估 SindreLink 集成。
 - 系统集成：widget、overlay、pip、shortcut、share、intent、keyboard、display、cast、printer、health、map、payment、purchase。按平台授权、政策及设备能力验证，不承诺全部支持。

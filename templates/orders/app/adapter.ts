@@ -1,5 +1,5 @@
 import {createMapData} from 'sindremobile/map/data'
-import {createMemberCenter,createMembership,type MembershipStatus} from 'sindremobile/membership'
+import {createMemberBenefits,createMemberCenter,createMembership,type BenefitsService,type BenefitView,type MembershipStatus} from 'sindremobile/membership'
 import { http } from 'sindremobile/network'
 import type { MobileFile } from 'sindremobile/storage/file'
 import { businessOrigin } from './endpoint'
@@ -43,13 +43,33 @@ export function createDesk(origin:string) {
   }
   const rights=createMembership({status:async()=>(await readMembership()).status})
   const center=createMemberCenter(signal=>call<unknown>('/member-center','GET',undefined,signal))
+  let rewards:ReturnType<typeof createMemberBenefits>|null=null
+  async function openBenefits(){
+    if(rewards)return rewards
+    const rev=generation
+    async function payload<T>(path:string,method:'GET'|'POST'='GET',body?:unknown,signal?:AbortSignal):Promise<T>{
+      const data=await call<T>(path,method,body,signal)
+      if(data===undefined||data===null)throw Error('活动服务没有返回数据。')
+      return data
+    }
+    const first=await payload<BenefitView>('/member-benefits');same(rev)
+    const path=(ticket:string)=>'/member-benefits/'+encodeURIComponent(ticket)
+    let initial:BenefitView|undefined=first
+    const host:BenefitsService={
+      async status(signal){if(initial){const v=initial;initial=undefined;return v}return payload<BenefitView>('/member-benefits','GET',undefined,signal)},
+      prepare:(op,signal)=>payload('/member-benefits/prepare','POST',op,signal),
+      apply:(ticket,signal)=>call(path(ticket),'POST',{},signal),
+      receipt:(ticket,signal)=>payload(path(ticket),'GET',undefined,signal),
+    }
+    return rewards??=createMemberBenefits(first.accountId,host)
+  }
   function clear(){
-    token='';const next=++generation
+    rewards?.close();rewards=null;token='';const next=++generation
     rights.invalidate();center.invalidate();return next
   }
   const revoke=(key:string)=>wire<unknown>(key,'/session','DELETE')
   return {
-    rights,center,
+    rights,center,openBenefits,
     mapData:createMapData((query,signal)=>call<unknown>('/map','POST',query,signal)),
     async login(code:string) {
       const previous=token,started=clear()

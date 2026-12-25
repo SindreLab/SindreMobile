@@ -1,3 +1,5 @@
+import {createConfirmedActions} from './benefits.ts'
+import type {Consent,MemberActionService} from './benefits.ts'
 export type Viewer = Readonly<{ id: string; displayName: string }>
 export type AccountView = Readonly<{ state: 'anonymous' } | { state: 'authenticated'; user: Viewer }>
 export interface AccountService<Credential> {
@@ -7,6 +9,8 @@ export interface AccountService<Credential> {
   revoke(token: string, signal?: AbortSignal): Promise<void>
   register?(form: Credential, signal?: AbortSignal): Promise<void>
   requestReset?(identifier: string, signal?: AbortSignal): Promise<void>
+  /** 后台需重新验证账号；准备不删除数据，提交幂等，仅服务端回执可证明删除成功。 */
+  deletion?: (token:string)=>MemberActionService<'delete-account'>
   /** 此接口只允许昵称；角色、权益、凭据不能以资料更新方式写入。 */
   updateInfo?(token: string, update: {displayName:string}, signal?:AbortSignal): Promise<void>
 }
@@ -31,6 +35,7 @@ export function createAccount<Credential>(service: AccountService<Credential>) {
   let generation = 0,
     token = '',
     current = signedOut as AccountView
+  let deletions: ReturnType<typeof createConfirmedActions<'delete-account'>> | null = null
   const listeners = new Set<() => void>()
   function set(value: AccountView) {
     current = value
@@ -42,6 +47,7 @@ export function createAccount<Credential>(service: AccountService<Credential>) {
       }
   }
   function clear() {
+    deletions?.close(); deletions=null
     ++generation
     token = ''
     set(signedOut)
@@ -55,6 +61,7 @@ export function createAccount<Credential>(service: AccountService<Credential>) {
     }
   }
   async function login(credential: Credential, signal?: AbortSignal): Promise<Viewer> {
+    deletions?.close(); deletions=null
     const rev = ++generation,
       old = token
     token = ''
@@ -113,7 +120,26 @@ export function createAccount<Credential>(service: AccountService<Credential>) {
     if(signal?.aborted||generation!==rev||t!==token) throw Error('账号已切换或操作已取消。')
     return refresh(signal)
   }
+  function deletion() {
+    if(!token||current.state!=='authenticated')throw Error('请先登录本人账号。')
+    if(!service.deletion)throw Error('本应用未配置账户删除服务。')
+    return deletions??=createConfirmedActions(current.user.id,service.deletion(token),['delete-account'])
+  }
   return {
+    /** 只有服务端完成清除后才返回 applied；仅排队时保留 pending，未确认不会删除。 */
+    async deleteAccount(ask:Consent<'delete-account'>,signal?:AbortSignal) {
+      const rev=generation,action=deletion(),r=await action.act({action:'delete-account',target:null},ask,signal)
+      if(rev!==generation)throw Error('账号已切换。')
+      if(r.state==='applied')clear()
+      return r
+    },
+    async getDeletionReceipt(ticket:string,signal?:AbortSignal){
+      const rev=generation,r=await deletion().getReceipt(ticket,signal)
+      if(rev!==generation)throw Error('账号已切换。')
+      if(r.state==='applied')clear()
+      return r
+    },
+    getPendingDeletion:()=>deletions?.getPending()?.ticket??null,
     get: () => current,
     subscribe(l: () => void) {
       const cb = () => l()

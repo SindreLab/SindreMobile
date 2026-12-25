@@ -1,3 +1,4 @@
+import { captureControls, type ScreenRecordingHost } from './recording.ts'
 import { NativeIssue, optional } from '../../platform/wechat.ts'
 
 /** level 是 0..1；不能确定是否充电时用 unknown，不把未知当作未充电。 */
@@ -7,6 +8,7 @@ export type Brightness = { value: number; followsSystem?: boolean }
 export type DeviceInfo = { platform: 'android'|'ios'|'web'|'weapp'|'unknown'; osVersion?:string; model?:string }
 export type WakeHold = { release():Promise<void>; released?():boolean }
 export type ControlDriver = {
+  recording?: ScreenRecordingHost
   info?():DeviceInfo
   wake?():Promise<WakeHold>
   platform: string
@@ -84,6 +86,7 @@ export function controls(driver: () => ControlDriver) {
       light:()=>haptic('light'), medium:()=>haptic('medium'), heavy:()=>haptic('heavy'),
     },
     screen: {
+      ...captureControls(driver),
       /** 例如预览过程中调用 await screen.keepAwake()，离开页面调用返回的 release()。多个持有人互不打断。 */
       keepAwake(){
         const d=driver(), key=Symbol()

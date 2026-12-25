@@ -29,7 +29,7 @@ await nearby.shareClipboard();
 多设备时支持显式目标或会话，未选目标时打开选择界面；不得静默发送给错误设备。提供发现、配对、消息监听、断开、取消、进度、自动重连、断点续传及明确错误；消息与文件传输共享会话，协议适配独立。
 
 ## 产品组件
-FileTransfer、TouchTransfer、NearbyChat、DeviceDiscovery、DeviceConnector。默认完整业务流程、权限引导、设备选择、接收确认、进度、失败重试、保存位置、触觉反馈及统一主题。支持局域网聊天（单聊优先，群聊按需）、文件与剪贴板分享；屏幕共享及音视频后续扩展。
+FileTransfer、TouchTransfer、NearbyChat、DeviceDiscovery、DeviceConnector。默认完整业务流程、权限引导、设备选择、接收确认、进度、失败重试、保存位置、触觉反馈及统一主题。支持局域网聊天、文件与剪贴板分享；[前台一对一语音、视频和屏幕共享](NEARBY_CALL.md)有独立的媒体邀请、双方核对和本机启动按钮。微信无默认通话宿主；iOS 默认模板只能接收共享画面，不提供未签名的整机广播扩展。
 ```tsx
 import { FileTransfer } from "sindremobile";
 export default function App() {

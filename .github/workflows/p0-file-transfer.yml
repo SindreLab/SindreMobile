@@ -7,6 +7,8 @@ on:
       - 'src/platform/capability.ts'
       - 'src/index.ts'
       - 'qa/file-transfer.mjs'
+      - 'qa/durable-download-browser.mjs'
+      - 'tests/durable-download.test.mjs'
       - 'qa/fixtures/file-consumer.tsx'
       - 'tests/file-transfer.test.mjs'
       - 'qa/package.json'
@@ -41,3 +43,4 @@ jobs:
             node node_modules/playwright-core/cli.js install --only-shell chromium
           fi
           node file-transfer.mjs
+          CHROME_BIN="$PLAYWRIGHT_CHROMIUM_EXECUTABLE" node durable-download-browser.mjs
